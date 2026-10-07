@@ -1,0 +1,39 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build Agent Sweep Debug.app",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/build-app.sh",
+      "options": {
+        "env": { "CONFIG": "debug" }
+      },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": {
+        "owner": "swift",
+        "fileLocation": "absolute",
+        "pattern": {
+          "regexp": "^(.+?):(\\d+):(\\d+): (error|warning): (.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "message": 5
+        }
+      }
+    },
+    {
+      "label": "Test AgentSweepCore",
+      "type": "shell",
+      "command": "swift test --package-path ${workspaceFolder}/app/AgentSweepCore",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Clean",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/clean.sh",
+      "problemMatcher": []
+    }
+  ]
+}
