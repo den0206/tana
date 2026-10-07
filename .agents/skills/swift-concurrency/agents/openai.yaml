@@ -1,0 +1,6 @@
+interface:
+  display_name: "Swift Concurrency"
+  short_description: "agent-sweep のactor分離・boundedなscan・取消と解放を確認する"
+  icon_small: "./assets/logo-small.png"
+  icon_large: "./assets/logo.png"
+  brand_color: "#F05138"

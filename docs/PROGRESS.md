@@ -8,7 +8,7 @@
 
 v0.1（`design.md` §40、スコープ候補A）の実装中。
 Scan・分類・表示と、Safe 対象の Cleanup（Trash 移動）まで実装した。
-`.agents/skills` は参照先と方針が古いため未コミット（下記「次の候補」）。
+設計書・Core・アプリ・開発用 Skill はコミット済み。
 
 ## 実装済み
 
@@ -58,8 +58,6 @@ Scan・分類・表示と、Safe 対象の Cleanup（Trash 移動）まで実装
 
 - Sandbox で Cleanup を実際に1回実行し、`trashItem` の動作と Finder からの復元を確認する。
 - Codex の旧 daemon release を検証し、Review の Cleanup 対象に加える（容量面で最も効果が大きい）。
-- `.agents/skills` を更新してコミットする。存在しない `docs/design.md` を参照しており、「directory 丸ごと移動しない」「状態照会 CLI の例外」など、今の `design.md`（§2・§14）と食い違う記述が残っている。
-
 ## メモ
 
 - 誤って Codex 用に登録した `~/.cargo` は、Settings または Overview の Remove で削除する。

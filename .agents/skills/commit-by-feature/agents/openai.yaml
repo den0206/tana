@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Sweep Commits"
+  short_description: "agent-sweep の変更をレビューし、機能単位のコミットに分割する"
+  default_prompt: "$commit-by-feature で、このPJの変更をレビューして機能ごとにコミットしてください。"

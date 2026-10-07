@@ -1,0 +1,6 @@
+interface:
+  display_name: "SwiftUI Expert"
+  short_description: "agent-sweep のmacOS画面・状態管理・上限付き結果表示を実装する"
+  icon_small: "./assets/logo-small.png"
+  icon_large: "./assets/logo.png"
+  brand_color: "#006BFF"
