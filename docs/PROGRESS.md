@@ -1,0 +1,67 @@
+# Progress (temporary)
+
+> 一時的な進捗メモ。v0.1 完成時、または内容を `design.md` / `docs/FEASIBILITY.md` に移した時点で削除する。
+
+最終更新: 2026-10-07
+
+## 現在地
+
+v0.1（`design.md` §40、スコープ候補A）の実装中。
+Scan・分類・表示と、Safe 対象の Cleanup（Trash 移動）まで実装した。
+`.agents/skills` は参照先と方針が古いため未コミット（下記「次の候補」）。
+
+## 実装済み
+
+| 領域 | 内容 | 主なファイル |
+|---|---|---|
+| Build | F5（CodeLLDB）で Debug build と起動。`scripts/build-app.sh` | `.vscode/`, `scripts/` |
+| Sandbox | entitlements、実際の home の取得、許可前の存在確認 | `app/Config/`, `Utilities/RealHome.swift` |
+| フォルダ許可 | NSOpenPanel → security-scoped bookmark。誤ったフォルダは登録時にエラー（別 Agent のフォルダなら案内）。登録済みで認識できないフォルダは赤表示し、Scan から除外 | `Services/BookmarkStore.swift`, `App/AppModel.swift` |
+| Scan | pull 型の `ScanSession`（batch 単位、autoreleasepool、キャンセル、件数上限） | `AgentSweepCore/Services/ScanService.swift` |
+| Agent 単位の Scan | Agent ごとに Scan し、その Agent の結果だけを置き換える | `AppModel.startScan(agents:)` |
+| 結果の保持 | 集計は全件。一覧は Agent × Safety ごとに上位500件 | `ScanResultStore.swift` |
+| 分類 | Claude Code / Codex の path ルール。symlink は Protected。Codex の `.tmp/plugins`・`marketplaces`・`tmp/arg0`・`shell_snapshots` は Protected | `Providers/*.swift` |
+| 稼働判定 | Codex の thread lock（`fcntl(F_GETLK)`）。Session と Session 関連が対象 | `ActivityProbe.swift`, `CodexProvider.swift` |
+| Safe | `codex.git-staging.v1`（Codex `.tmp/git-*`。根拠は Codex のソース。更新から1時間未満は Unknown） | `CodexProvider.swift` |
+| 画面 | Overview（Agent ごとの状態と Scan）、Agent 詳細（Can Be Removed / Check Before Removing / Not Verified Yet / Keep の4区分）、Inspector（縦並びで折り返し） | `Features/`, `Inspector/` |
+| Cleanup | Safe のみ。Plan 作成時と移動直前に preflight（root、経路の symlink、fingerprint、ルールの一致、稼働）。directory 単位の移動（全 entry を検証、上限10,000件）。結果は Moved / Failed / Skipped / Not attempted。終了後にその Agent を再 Scan | `Services/CleanupService.swift`, `Features/Cleanup/` |
+
+テスト: `AgentSweepCore` 24件が成功（`swift test`）。
+
+## 検証状況
+
+| 項目 | 状態 | 記録 |
+|---|---|---|
+| Sandbox: 許可前の存在確認・一覧の拒否 | 確認済み | FEASIBILITY §5 |
+| Sandbox: bookmark の再起動後の解決 | 確認済み | FEASIBILITY §5 |
+| Sandbox: lock の照会 | 確認済み | FEASIBILITY §5 |
+| Sandbox: `trashItem` による実際の移動 | 未確認 | アプリから Cleanup を1回実行して確認する |
+| Sandbox: bookmark 失効時の再選択 | 未確認 | |
+| Codex: lock がない thread = 書き込み終了か | 未確認（Agent を動かす検証が必要） | design §21 |
+| Claude: 稼働の根拠 | 未確認。`~/.claude/sessions` は空で、lock に当たるものがない | design §21 |
+| Codex 旧 daemon release を Trash に移した後の挙動 | 未確認（Agent を動かす検証が必要） | FEASIBILITY §1 |
+| Trash から復元した後の Agent の挙動 | 未確認 | design §42 |
+
+## 実データでの分類結果（2026-10-07、集計のみ）
+
+- Claude Code: 約344MB。Not Verified Yet 約251MB（session 関連）、Keep 約92MB。Safe・Review はなし。
+- Codex: Safe は `.tmp/git-*` 約1,350件（合計約28KB）。Review は旧 daemon release 約1.55GB。Unknown（not identified）は `cache` 約51MB など。
+
+## 未実装（v0.1 の残り）
+
+1. セッションの冒頭プレビュー（`MAX_PREVIEW_BYTES` 256KB、操作したときだけ）
+2. Cleanup History（集計のみ、直近100回、手動で消去）
+3. Filters（今は4区分のタイルで代用）
+4. 署名済み Sandbox build での resource 上限の再測定（`ResourceLimits` は暫定値）
+
+## 次の候補
+
+- Sandbox で Cleanup を実際に1回実行し、`trashItem` の動作と Finder からの復元を確認する。
+- Codex の旧 daemon release を検証し、Review の Cleanup 対象に加える（容量面で最も効果が大きい）。
+- `.agents/skills` を更新してコミットする。存在しない `docs/design.md` を参照しており、「directory 丸ごと移動しない」「状態照会 CLI の例外」など、今の `design.md`（§2・§14）と食い違う記述が残っている。
+
+## メモ
+
+- 誤って Codex 用に登録した `~/.cargo` は、Settings または Overview の Remove で削除する。
+- 古い container `~/Library/Containers/dev.agentsweep.AgentSweep`（空）が残っている。
+- `app/AgentSweepCore/.build`・`.swiftpm` は build の生成物。

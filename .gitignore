@@ -1,0 +1,5 @@
+.DS_Store
+.build/
+app/AgentSweepCore/.build/
+app/AgentSweepCore/.swiftpm/
+xcuserdata/
