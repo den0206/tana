@@ -219,14 +219,22 @@ struct TranscriptView: View {
                 Label(session.inUse ? "In use" : "Not movable yet", systemImage: "lock.fill")
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.faint)
             } else {
+                // Selecting adds the conversation to the cleanup and returns to the list, where it shows
+                // as ticked. Pressing again while selected removes it and stays here.
                 Button {
-                    if on { model.cleanupSelection.subtract(ids) } else { model.cleanupSelection.formUnion(ids) }
+                    if on {
+                        model.cleanupSelection.subtract(ids)
+                    } else {
+                        model.cleanupSelection.formUnion(ids)
+                        onClose()
+                    }
                 } label: {
                     Label(on ? "Selected" : "Select", systemImage: on ? "checkmark" : "circle")
                 }
                 .buttonStyle(SweepButtonStyle(prominent: on, height: 34, padding: 14, radius: 8))
                 .disabled(model.isScanning || model.cleanup != nil)
                 .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityHint(on ? "Removes it from Move to Trash" : "Adds it to Move to Trash and returns to the list")
             }
         }
         .padding(.leading, 12).padding(.trailing, 20).frame(height: 56)
