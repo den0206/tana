@@ -45,6 +45,28 @@ public struct SessionInfo: Sendable, Hashable {
         return line.count > maxTitleLength ? line.prefix(maxTitleLength) + "…" : line
     }
 
+    /// Blocks an agent adds to a user turn that the user did not type.
+    private static let injectedBlocks = ["system-reminder", "local-command-caveat", "local-command-stdout", "local-command-stderr"]
+
+    /// A whole message for the transcript view, keeping its line breaks. Slash commands are shown
+    /// as typed and injected blocks are dropped. Length is bounded by `TranscriptReader`.
+    static func messageText(from text: String) -> String? {
+        if let name = content(of: "command-name", in: text) {
+            let command = (name + " " + (content(of: "command-args", in: text) ?? "")).trimmingCharacters(in: .whitespacesAndNewlines)
+            return command.isEmpty ? nil : command
+        }
+        var text = text
+        for tag in injectedBlocks {
+            while let open = text.range(of: "<\(tag)>"),
+                let close = text.range(of: "</\(tag)>", range: open.upperBound..<text.endIndex)
+            {
+                text.removeSubrange(open.lowerBound..<close.upperBound)
+            }
+        }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
     private static func content(of tag: String, in text: String) -> String? {
         guard let open = text.range(of: "<\(tag)>"),
             let close = text.range(of: "</\(tag)>", range: open.upperBound..<text.endIndex)

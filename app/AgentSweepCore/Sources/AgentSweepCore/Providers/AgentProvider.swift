@@ -45,6 +45,10 @@ public protocol AgentProvider: Sendable {
 
     /// Project and first message of a conversation, from a bounded read of the start of its transcript.
     func sessionInfo(components: [String], url: URL) -> SessionInfo?
+
+    /// What one transcript record says, for the transcript view. Unknown records return nothing;
+    /// they are never guessed at (design §12).
+    func transcriptEntries(from record: [String: Any]) -> [TranscriptEntry]
 }
 
 extension AgentProvider {
@@ -63,6 +67,8 @@ extension AgentProvider {
     public func sessionPart(components: [String]) -> SessionPartKind { .other }
 
     public func sessionInfo(components: [String], url: URL) -> SessionInfo? { nil }
+
+    public func transcriptEntries(from record: [String: Any]) -> [TranscriptEntry] { [] }
 
     /// The quiescence gate (design §48): unchanged for the rule's quiet period, and no lock evidence.
     public func activity(
