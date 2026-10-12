@@ -28,15 +28,38 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { model.cleanup != nil }, set: { if !$0 { model.closeCleanup() } })) {
             CleanupReviewView()
         }
-        .alert(
-            model.folderNotice?.title ?? "",
-            isPresented: Binding(get: { model.folderNotice != nil }, set: { if !$0 { model.folderNotice = nil } }),
-            presenting: model.folderNotice
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { notice in
-            Text(notice.message)
+        .sheet(isPresented: Binding(get: { model.folderNotice != nil }, set: { if !$0 { model.folderNotice = nil } })) {
+            if let notice = model.folderNotice { FolderNoticeSheet(notice: notice) { model.folderNotice = nil } }
         }
+    }
+}
+
+/// Result of adding or removing a folder: a green check for success, a red mark for failure.
+private struct FolderNoticeSheet: View {
+    let notice: FolderNotice
+    let close: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: notice.isError ? "exclamationmark" : "checkmark")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(notice.isError ? Palette.danger : Palette.okInk)
+                .frame(width: 48, height: 48)
+                .background(notice.isError ? Color(hex: 0xfdecea) : Palette.okFill, in: .circle)
+                .accessibilityLabel(notice.isError ? "Failed" : "Done")
+                .padding(.bottom, 4)
+            Text(notice.title).font(.system(size: 17, weight: .bold)).multilineTextAlignment(.center)
+            Text(notice.message).font(.system(size: 13)).foregroundStyle(Palette.body).lineSpacing(3)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Button(action: close) { Text("OK").frame(maxWidth: .infinity) }
+                .buttonStyle(SweepButtonStyle(prominent: true, height: 36, radius: 8, weight: .bold))
+                .keyboardShortcut(.defaultAction)
+                .padding(.top, 10)
+        }
+        .padding(24)
+        .frame(width: 340)
+        .background(Palette.card)
+        .foregroundStyle(Palette.ink)
     }
 }
 
