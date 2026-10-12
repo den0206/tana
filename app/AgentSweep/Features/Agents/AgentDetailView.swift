@@ -20,6 +20,14 @@ enum AgentTab: String, CaseIterable, Identifiable {
         case .kept: [.protected, .inUse]
         }
     }
+    var kind: ItemKind {
+        switch self {
+        case .conversations: .conversation
+        case .safe: .safe
+        case .unknown: .unverified
+        case .kept: .kept
+        }
+    }
 }
 
 struct AgentDetailView: View {
@@ -28,64 +36,52 @@ struct AgentDetailView: View {
     @State private var tab: AgentTab = .conversations
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(agent.displayName).font(.largeTitle.bold())
-                    Text(model.roots(for: agent).compactMap(\.url).map(RealHome.abbreviate).joined(separator: " · "))
-                        .font(.callout).foregroundStyle(Palette.muted).lineLimit(1).truncationMode(.middle)
+        let picked = picked
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 20) {
+                Text(agent.displayName).font(.system(size: 26, weight: .bold)).tracking(-0.5)
+                    .accessibilityAddTraits(.isHeader)
+                    .help(model.roots(for: agent).compactMap(\.url).map(RealHome.abbreviate).joined(separator: " · "))
+                Spacer()
+                HStack(spacing: 4) {
+                    ForEach(AgentTab.allCases) { candidate in tabButton(candidate, picked: picked[candidate]?.count ?? 0) }
                 }
+                .padding(4)
+                .background(Palette.chip, in: .rect(cornerRadius: 12))
+            }
+            .padding(.horizontal, 40).padding(.top, 24).padding(.bottom, 18)
+
+            HStack(spacing: 16) {
+                let bytes = picked.values.reduce(Int64(0)) { $0 + $1.bytes }
+                Text(bytes.fileSize).font(.system(size: 16, weight: .bold)).monospacedDigit()
+                Text(summary(picked)).foregroundStyle(Palette.muted).lineLimit(1)
                 Spacer()
                 Button(model.isScanning(agent) ? "Cancel Scan" : "Rescan", systemImage: model.isScanning(agent) ? "stop.circle" : "arrow.clockwise") {
                     if model.isScanning(agent) { model.cancelScan() } else { model.startScan(agents: [agent]) }
                 }
-                .buttonStyle(SweepButtonStyle())
+                .buttonStyle(SweepButtonStyle(padding: 14))
                 .disabled(!model.isScanning(agent) && !model.canScan(agent))
-            }
-            HStack(spacing: 8) {
-                ForEach(AgentTab.allCases) { candidate in
-                    Button { tab = candidate } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(candidate.title).font(.body.weight(.semibold))
-                            let total = total(for: candidate)
-                            Text("\(total.count.formatted()) · \(total.bytes.formatted(.byteCount(style: .file)))")
-                                .font(.caption).monospacedDigit()
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .background(candidate == tab ? Palette.bubbleSelected : Palette.card, in: .rect(cornerRadius: 10))
-                        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Palette.line) }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(candidate == tab ? .isSelected : [])
-                }
-            }
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(model.results.total(agent: agent).bytes.formatted(.byteCount(style: .file))) in scanned folders").font(.headline)
-                    let ids = model.cleanupSelection(for: agent)
-                    let conversationCount = model.results.sessions(agent: agent).filter {
-                        $0.transcript.flatMap(model.cleanupGroupID).map(ids.contains) == true
-                    }.count
-                    Text("\(conversationCount) conversations · \(max(0, ids.count - conversationCount)) file groups selected")
-                        .font(.caption).foregroundStyle(Palette.muted)
-                }
-                Spacer()
+                .accessibilityLabel(model.isScanning(agent) ? "Cancel Scan" : "Rescan \(agent.displayName)")
                 let selected = model.cleanupSelection(for: agent).count
                 Button(selected > 0 ? "Move \(selected) Selected to Trash…" : "Move to Trash…", systemImage: "trash") {
                     model.reviewCleanup(for: agent)
                 }
                 .buttonStyle(SweepButtonStyle(prominent: true))
-                .disabled(model.isScanning || model.cleanup != nil || model.lastCompletion[agent] == nil)
+                .disabled(selected == 0 || model.isScanning || model.cleanup != nil || model.lastCompletion[agent] == nil)
             }
+            .padding(.leading, 18).padding(.trailing, 12).padding(.vertical, 12)
+            .paperCard(radius: 12)
+            .padding(.horizontal, 40).padding(.bottom, 14)
+
             if model.isScanning(agent) {
-                HStack {
+                HStack(spacing: 10) {
                     ProgressView().controlSize(.small)
                     if case .scanning(_, let count) = model.scanState { Text("Scanning… \(count.formatted()) items") }
                 }
+                .padding(.horizontal, 44).padding(.bottom, 14)
             } else if let completion = model.lastCompletion[agent], completion != .complete {
-                Label("Partial results — unscanned or unreadable files are excluded.", systemImage: "exclamationmark.triangle")
-                    .font(.callout).foregroundStyle(Palette.review)
+                WarningBanner(text: "Partial results — unscanned or unreadable files are excluded.")
+                    .padding(.horizontal, 40).padding(.bottom, 14)
             }
             if model.lastCompletion[agent] == nil && !model.isScanning(agent) {
                 ContentUnavailableView {
@@ -95,14 +91,71 @@ struct AgentDetailView: View {
                 } actions: {
                     Button("Folder settings") { model.showFolders() }.buttonStyle(SweepButtonStyle())
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 switch tab {
                 case .conversations: ConversationsPane(agent: agent)
-                case .safe, .unknown, .kept: AgentContentList(agent: agent, safeties: tab.safeties)
+                case .safe, .unknown, .kept: AgentContentList(agent: agent, tab: tab).id(tab)
                 }
             }
         }
-        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func tabButton(_ candidate: AgentTab, picked: Int) -> some View {
+        let selected = candidate == tab
+        let total = total(for: candidate)
+        return Button { tab = candidate } label: {
+            HStack(spacing: 8) {
+                Circle().fill(candidate.kind.dot).frame(width: 8, height: 8)
+                Text(candidate.title).fontWeight(selected ? .semibold : .medium)
+                    .foregroundStyle(selected ? Palette.ink : Palette.body)
+                Text(total.bytes.fileSize).font(.system(size: 12)).monospacedDigit().foregroundStyle(Palette.muted)
+                if picked > 0 {
+                    Text(picked.formatted()).font(.system(size: 11, weight: .bold)).monospacedDigit()
+                        .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                        .background(Palette.lime, in: .capsule)
+                }
+            }
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, 14).frame(height: 40)
+            .background(selected ? Palette.card : .clear, in: .rect(cornerRadius: 9))
+            .shadow(color: selected ? Palette.ink.opacity(0.1) : .clear, radius: 1, y: 1)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityValue("\(total.count.formatted()) items, \(total.bytes.fileSize)\(picked > 0 ? ", \(picked) selected" : "")")
+        .help("\(total.count.formatted()) \(candidate == .conversations ? "conversations" : "files") · \(total.bytes.fileSize)")
+    }
+
+    /// What is ticked for this agent, per tab: conversations, then listed Safe and Not verified files.
+    private var picked: [AgentTab: ScanTotal] {
+        let ids = model.cleanupSelection(for: agent)
+        var result: [AgentTab: ScanTotal] = [:]
+        guard !ids.isEmpty else { return result }
+        for session in model.results.sessions(agent: agent) {
+            guard let transcript = session.transcript, model.cleanupGroupID(for: transcript).map(ids.contains) == true else { continue }
+            result[.conversations, default: ScanTotal()].count += 1
+            result[.conversations, default: ScanTotal()].bytes += session.bytes
+        }
+        for artifact in model.results.retainedItems where artifact.agent == agent {
+            guard model.results.session(for: artifact)?.transcript == nil,
+                model.cleanupGroupID(for: artifact).map(ids.contains) == true else { continue }
+            let tab: AgentTab = model.displaySafety(for: artifact) == .unknown ? .unknown : .safe
+            result[tab, default: ScanTotal()].count += 1
+            result[tab, default: ScanTotal()].bytes += artifact.sizeBytes
+        }
+        return result
+    }
+
+    private func summary(_ picked: [AgentTab: ScanTotal]) -> String {
+        func part(_ tab: AgentTab, _ noun: String) -> String? {
+            guard let count = picked[tab]?.count, count > 0 else { return nil }
+            return "\(count.formatted()) \(noun)\(count == 1 ? "" : "s")"
+        }
+        let parts = [part(.conversations, "conversation"), part(.safe, "safe file"), part(.unknown, "unverified file")].compactMap { $0 }
+        return parts.isEmpty ? "Nothing selected" : parts.joined(separator: " + ")
     }
 
     private func total(for tab: AgentTab) -> ScanTotal {

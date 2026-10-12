@@ -6,259 +6,376 @@ struct OverviewView: View {
     @State private var keepDays = 30
 
     var body: some View {
-        let estimate = SweepEstimate(store: model.results, keepDays: keepDays)
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    OverviewHeader()
-                    if model.grantedRoots.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Choose your agent folders").font(.title2.bold())
-                            Text("Grant access to a Claude Code or Codex data folder below. Only the folders you choose are scanned.")
-                                .foregroundStyle(Palette.muted)
-                            Button("Choose folders") { proxy.scrollTo("folders", anchor: .top) }
-                                .buttonStyle(SweepButtonStyle(prominent: true))
-                        }.frame(maxWidth: .infinity, alignment: .leading).paperCard()
-                    } else {
-                        KeepDaysCard(keepDays: $keepDays, estimate: estimate)
-                        VStack(spacing: 0) {
-                            ForEach(AgentID.allCases) { agent in
-                                AgentSummaryRow(agent: agent)
-                                if agent != AgentID.allCases.last { Divider() }
-                            }
-                        }.paperCard()
+        // The chosen days survive a rescan; only the value in use is capped by the oldest conversation.
+        let scanned = !model.lastCompletion.isEmpty && !model.isScanning
+        let oldest = SweepEstimate(store: model.results, keepDays: keepDays).maximumKeepDays
+        let days = scanned ? min(keepDays, oldest) : keepDays
+        let estimate = SweepEstimate(store: model.results, keepDays: days)
+        let completion = ScanCompletion.combined(Array(model.lastCompletion.values))
+        GeometryReader { geometry in
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        ScanStatusRow(completion: completion)
+                        if !model.isScanning, !model.lastCompletion.isEmpty, completion != .complete {
+                            WarningBanner(text: partialNote(completion), radius: 12)
+                        }
+                        if model.grantedRoots.isEmpty {
+                            FirstRunIntro()
+                        } else {
+                            KeepDaysSection(keepDays: Binding(get: { days }, set: { keepDays = $0 }), estimate: estimate)
+                                .opacity(model.isScanning ? 0.4 : 1)
+                        }
+                        Spacer(minLength: 0)
+                        FolderAccessSection().id("folders")
                     }
-                    FolderAccessSection().id("folders")
-                    Text("Logical sizes in granted folders. Moving items to the Trash does not immediately free disk space.")
-                        .font(.caption).foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 56).padding(.top, 26).padding(.bottom, 24)
+                    .frame(minHeight: geometry.size.height, alignment: .top)
                 }
-                .padding(28)
-            }
-            .onChange(of: model.folderFocusRequest, initial: true) {
-                if model.folderFocusRequest > 0 { proxy.scrollTo("folders", anchor: .top) }
-            }
-            .onChange(of: estimate.maximumKeepDays, initial: true) {
-                keepDays = min(max(1, keepDays), estimate.maximumKeepDays)
+                .onChange(of: model.folderFocusRequest, initial: true) {
+                    if model.folderFocusRequest > 0 { proxy.scrollTo("folders", anchor: .bottom) }
+                }
             }
         }
     }
+
+    private func partialNote(_ completion: ScanCompletion) -> String {
+        var note = completion == .cancelled ? "The scan was cancelled, so results cover only what was read." : "Results cover only the folders that could be read."
+        if case .incomplete(let reasons) = completion { note += " " + reasons.map(\.message).joined(separator: " ") }
+        return note + " Totals are partial, and anything depending on unread items is not offered for cleanup."
+    }
 }
 
-private struct OverviewHeader: View {
+private struct ScanStatusRow: View {
     @Environment(AppModel.self) private var model
+    let completion: ScanCompletion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Overview").font(.largeTitle.bold())
-                    if let date = model.lastScanAt {
-                        Text("Last scan · \(date.formatted(date: .abbreviated, time: .shortened))")
-                            .font(.callout).foregroundStyle(Palette.muted)
-                    }
-                }
+        HStack(spacing: 12) {
+            if case .scanning(let agents, let count) = model.scanState {
+                ProgressView().controlSize(.small)
+                Text("Scanning \(AgentID.allCases.filter(agents.contains).map(\.displayName).formatted())…").fontWeight(.semibold)
+                Text("\(count.formatted()) items so far").foregroundStyle(Palette.muted)
                 Spacer()
-                if model.isScanning {
-                    Button("Cancel Scan", systemImage: "stop.circle") { model.cancelScan() }
-                        .buttonStyle(SweepButtonStyle())
-                } else {
-                    Button("Scan All Agents", systemImage: "arrow.clockwise") { model.startScan() }
-                        .buttonStyle(SweepButtonStyle())
-                        .disabled(model.grantedRoots.isEmpty || model.cleanup != nil)
-                }
+                Button("Cancel Scan") { model.cancelScan() }.buttonStyle(SweepButtonStyle())
+            } else {
+                let status = status
+                Circle().fill(status.dot).frame(width: 10, height: 10).accessibilityHidden(true)
+                Text(status.text).fontWeight(.semibold).foregroundStyle(status.ink)
+                Text(status.detail).foregroundStyle(Palette.muted).lineLimit(1)
+                Spacer()
+                Button("Scan All Agents", systemImage: "arrow.clockwise") { model.startScan() }
+                    .buttonStyle(SweepButtonStyle())
+                    .disabled(model.grantedRoots.isEmpty || model.cleanup != nil)
             }
-            switch model.scanState {
-            case .idle:
-                Text("Ready to scan").foregroundStyle(Palette.muted)
-            case .scanning(let agents, let count):
-                HStack {
-                    ProgressView().controlSize(.small)
-                    Text("Scanning \(AgentID.allCases.filter(agents.contains).map(\.displayName).formatted())… \(count.formatted()) items")
-                }
-            case .finished:
-                let completion = ScanCompletion.combined(Array(model.lastCompletion.values))
-                if completion == .complete {
-                    Label("Scan complete", systemImage: "checkmark.circle.fill").foregroundStyle(Palette.limeInk)
-                } else {
-                    Label(completion == .cancelled ? "Scan cancelled · partial results" : "Scan incomplete · partial results", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(Palette.review)
-                    Text("Amounts cover scanned files only. Unreadable or unscanned files are excluded.")
-                        .font(.callout).foregroundStyle(Palette.muted)
-                    if case .incomplete(let reasons) = completion {
-                        Text(reasons.map(\.message).joined(separator: "\n"))
-                            .font(.caption).foregroundStyle(Palette.review)
-                    }
-                }
-            }
+        }
+    }
+
+    private var status: (text: String, detail: String, dot: Color, ink: Color) {
+        guard let date = model.lastScanAt, !model.lastCompletion.isEmpty else {
+            return (
+                "Ready to scan", model.grantedRoots.isEmpty ? "Select at least one agent folder first" : "Scan to see what your agents are keeping",
+                Palette.grey, Palette.ink
+            )
+        }
+        let when = Calendar.current.isDateInToday(date) ? "Today \(date.clock)" : "\(date.shortDay) \(date.clock)"
+        let amount = "\(model.results.total().bytes.fileSize) in \(model.results.aggregatedCount.formatted()) files"
+        switch completion {
+        case .complete: return ("Scan complete", "\(when) · \(amount)", Palette.green, Palette.okInk)
+        case .cancelled: return ("Scan cancelled", "\(when) · partial results: \(amount)", Palette.orange, Palette.warnInk)
+        case .incomplete: return ("Scan incomplete", "\(when) · partial results: \(amount)", Palette.orange, Palette.warnInk)
         }
     }
 }
 
-private struct KeepDaysCard: View {
+private struct Headline: View {
+    let lead: String
+    var chip: String?
+    let rest: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(lead)
+                if let chip {
+                    Text(chip).padding(.horizontal, 10).background(Palette.lime, in: .rect(cornerRadius: 8))
+                }
+            }
+            .font(.system(size: 44, weight: .heavy)).tracking(-1.5)
+            Text(rest).font(.system(size: 30, weight: .semibold)).tracking(-1).foregroundStyle(Palette.muted)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct FirstRunIntro: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Headline(lead: "Choose your agents’ folders", rest: "to see what they are keeping.")
+            Text("Agent Sweep only reads the folders you pick, never sends anything off this Mac, and only ever moves files to the Trash. Select each folder below — they are hidden, so the picker opens right inside your home folder.")
+                .font(.system(size: 16)).foregroundStyle(Palette.body).lineSpacing(5)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: 760, alignment: .leading)
+        .padding(.top, 40).padding(.bottom, 10)
+    }
+}
+
+private struct KeepDaysSection: View {
     @Environment(AppModel.self) private var model
     @Binding var keepDays: Int
     let estimate: SweepEstimate
 
-    private var daysLabel: String {
-        keepDays >= 14 && keepDays % 7 == 0 ? "\(keepDays / 7) weeks" : "\(keepDays) days"
+    private var agoLabel: String {
+        keepDays <= 1 ? "24 hours" : keepDays >= 14 && keepDays % 7 == 0 ? "\(keepDays / 7) weeks" : "\(keepDays) days"
     }
 
     var body: some View {
+        let scanned = !model.lastCompletion.isEmpty && !model.isScanning
+        let maximum = max(2, estimate.maximumKeepDays)
         VStack(alignment: .leading, spacing: 18) {
-            if keepDays == 1 {
-                Text("Move conversations older than 24 hours.").font(.title2.bold())
+            if keepDays <= 1 {
+                Headline(lead: "Sweep", chip: "every", rest: "conversation older than 24 hours.")
             } else {
-                Text("Keep the last \(Text(daysLabel).foregroundColor(Palette.limeInk)) of conversations. Move the rest.")
-                    .font(.title2.bold())
+                Headline(lead: "Keep the last", chip: "\(keepDays) days", rest: "of conversations. Sweep the rest.")
             }
-            if !model.lastCompletion.isEmpty {
-                ConversationHistogram(weeks: estimate.weeks, keepDays: keepDays)
+            VStack(alignment: .leading, spacing: 8) {
+                ConversationHistogram(weeks: estimate.weeks, keepDays: keepDays, dimmed: !scanned)
+                // Oldest on the left, today on the right, so the thumb sits under the bar it splits.
                 Slider(
-                    value: Binding(get: { Double(keepDays) }, set: { keepDays = Int($0) }),
-                    in: 1...Double(max(2, estimate.maximumKeepDays)), step: 1
+                    value: Binding(get: { Double(maximum + 1 - keepDays) }, set: { keepDays = maximum + 1 - Int($0) }),
+                    in: 1...Double(maximum), step: 1
                 )
-                .disabled(!estimate.canAdjustDays || model.isScanning)
+                .tint(Palette.ink)
+                .disabled(!estimate.canAdjustDays || !scanned)
                 .accessibilityLabel("Days of conversations to keep")
-                .accessibilityValue(keepDays == 1 ? "Keep the last 24 hours" : daysLabel)
+                .accessibilityValue(keepDays <= 1 ? "Keep the last 24 hours" : "\(keepDays) days")
                 HStack {
-                    Text("24 hours")
+                    if let oldest = estimate.oldest {
+                        Text("Oldest · \(oldest.formatted(.dateTime.month(.abbreviated).day())) (\(estimate.maximumKeepDays) days ago)")
+                    }
                     Spacer()
-                    Text("Oldest · \(estimate.maximumKeepDays) days")
-                }.font(.caption).foregroundStyle(Palette.muted)
-                HStack(spacing: 8) {
+                    Text("Today")
+                }.font(.system(size: 12)).foregroundStyle(Palette.muted)
+                Group {
+                    if scanned, !estimate.canAdjustDays {
+                        Text("No conversations older than 24 hours. Safe files can still be moved.")
+                    } else {
+                        Text("Conversations last changed more than \(Text(agoLabel).bold().foregroundStyle(Palette.ink)) ago (orange) move to the Trash in one go, along with the safe-to-remove files. You can put them back for 30 days. The amount is an estimate: the review checks every item again, and Not verified files are never included.")
+                    }
+                }
+                .foregroundStyle(Palette.body).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 2)
+                if model.results.omittedSessionCount > 0 {
+                    Text("\(model.results.omittedSessionCount.formatted()) conversations exceed the summary limit and are excluded from this estimate.")
+                        .font(.system(size: 12)).foregroundStyle(Palette.warnInk)
+                }
+            }
+            HStack(spacing: 12) {
+                HStack(spacing: 6) {
                     ForEach([7, 30, 90, 1], id: \.self) { days in
+                        let on = keepDays == days
                         Button(days == 1 ? "All" : "\(days) days") { keepDays = days }
-                            .buttonStyle(SweepButtonStyle(prominent: keepDays == days))
-                            .disabled(!estimate.canAdjustDays || days > estimate.maximumKeepDays || model.isScanning)
+                            .buttonStyle(.plain)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(on ? Palette.paper : Palette.ink)
+                            .padding(.horizontal, 16).frame(height: 38)
+                            .background(on ? Palette.ink : Palette.card, in: .capsule)
+                            .overlay { Capsule().strokeBorder(Palette.line, lineWidth: on ? 0 : 1) }
+                            .contentShape(.capsule)
+                            .disabled(!estimate.canAdjustDays || days > estimate.maximumKeepDays || !scanned)
+                            .accessibilityAddTraits(on ? .isSelected : [])
                             .help(days == 1 ? "All conversations older than 24 hours" : "Keep the last \(days) days")
                     }
                 }
-                if !estimate.canAdjustDays {
-                    Text("No conversations older than 24 hours. Safe files can still be moved.")
-                        .font(.callout).foregroundStyle(Palette.muted)
-                }
-            } else {
-                Text("Scan your agents to estimate what can move.").foregroundStyle(Palette.muted)
-            }
-            Divider()
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(estimate.bytes.formatted(.byteCount(style: .file))) estimated")
-                        .font(.title2.bold()).monospacedDigit()
-                    Text("\(estimate.conversations.count.formatted()) conversations + \(estimate.safeFiles.count.formatted()) Safe files")
+                .accessibilityElement(children: .contain).accessibilityLabel("Presets")
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(scanned ? "\(estimate.bytes.fileSize) estimated" : "—")
+                        .font(.system(size: 24, weight: .heavy)).tracking(-0.5).monospacedDigit()
+                    Text(scanned
+                        ? "\(estimate.conversations.count.formatted()) conversations + \(estimate.safeFiles.bytes.fileSize) safe to remove"
+                        : "Appears when the scan finishes")
                         .foregroundStyle(Palette.muted)
                 }
-                Spacer()
                 Button("Move to Trash…", systemImage: "trash") { model.reviewSweep(keepDays: keepDays) }
-                    .buttonStyle(SweepButtonStyle(prominent: true))
-                    .disabled(model.isScanning || model.cleanup != nil || estimate.conversations.count + estimate.safeFiles.count == 0)
+                    .buttonStyle(SweepButtonStyle(prominent: true, height: 46, padding: 20, radius: 10, weight: .bold))
+                    .disabled(!scanned || model.cleanup != nil || estimate.conversations.count + estimate.safeFiles.count == 0)
             }
-            Text("The review checks each item again. Limits, recent changes, or missing access may reduce the actual amount. Not verified files are excluded.")
-                .font(.caption).foregroundStyle(Palette.muted)
-            if model.results.omittedSessionCount > 0 {
-                Text("\(model.results.omittedSessionCount.formatted()) conversations exceed the summary limit and are excluded from this estimate.")
-                    .font(.caption).foregroundStyle(Palette.review)
-            }
-        }.paperCard()
+        }
     }
 }
 
 private struct ConversationHistogram: View {
     let weeks: [SessionAgeBucket]
     let keepDays: Int
+    let dimmed: Bool
+    @State private var hovered: Int?
 
     var body: some View {
         let maximum = max(Int64(1), weeks.map { $0.total.bytes }.max() ?? 1)
-        HStack(alignment: .bottom, spacing: 5) {
+        HStack(alignment: .bottom, spacing: 4) {
             ForEach(weeks) { week in
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(week.week * 7 >= keepDays ? Palette.lime : Palette.line)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: max(4, 58 * Double(week.total.bytes) / Double(maximum)))
-                    .help("\(week.week == 25 ? "25+" : String(week.week)) weeks ago · \(week.total.count) conversations · \(week.total.bytes.formatted(.byteCount(style: .file)))")
+                let moves = week.week * 7 >= keepDays
+                // The whole column reacts to the pointer, so a 2pt bar is as easy to hit as a tall one.
+                UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
+                    .fill(dimmed ? Color(hex: 0xe6e3da) : moves ? Palette.orange : Palette.grey)
+                    .brightness(hovered == week.week ? -0.12 : 0)
+                    .frame(height: max(2, 116 * Double(week.total.bytes) / Double(maximum)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .contentShape(.rect)
+                    .onHover { inside in
+                        if inside { hovered = week.week } else if hovered == week.week { hovered = nil }
+                    }
             }
         }
-        .frame(height: 62)
+        .frame(height: 120)
+        .overlay {
+            GeometryReader { chart in
+                if let index = weeks.firstIndex(where: { $0.week == hovered }) {
+                    let week = weeks[index]
+                    VStack(spacing: 1) {
+                        Text(period(week)).fontWeight(.semibold)
+                        Text("\(week.total.bytes.fileSize) · \(week.total.count.formatted()) conversation\(week.total.count == 1 ? "" : "s")")
+                            .foregroundStyle(Palette.muted)
+                    }
+                    .font(.system(size: 12)).monospacedDigit().fixedSize()
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .paperCard(radius: 8)
+                    .shadow(color: Palette.ink.opacity(0.12), radius: 6, y: 2)
+                    // Follows the bar, but stays inside the chart at either end.
+                    .position(
+                        x: min(max((Double(index) + 0.5) / Double(weeks.count) * chart.size.width, 90), chart.size.width - 90),
+                        y: 22)
+                    .allowsHitTesting(false)
+                }
+            }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Conversation size by week, oldest to newest")
         .accessibilityValue(weeks.map { "\($0.week) weeks ago: \($0.total.count) conversations" }.joined(separator: ", "))
     }
-}
 
-private struct AgentSummaryRow: View {
-    @Environment(AppModel.self) private var model
-    let agent: AgentID
-
-    var body: some View {
-        let sessions = model.results.sessions(agent: agent).filter { $0.transcript != nil }
-        Button { model.selectedRoute = .agent(agent) } label: {
-            HStack(spacing: 18) {
-                Text(agent.displayName).font(.headline).frame(minWidth: 130, alignment: .leading)
-                Spacer()
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text(model.results.total(agent: agent).bytes.formatted(.byteCount(style: .file))).font(.headline)
-                    Text("\(sessions.count) conversations · \(model.results.fileTreeTotal(agent: agent, safeties: [.safe]).bytes.formatted(.byteCount(style: .file))) Safe")
-                        .font(.caption).foregroundStyle(Palette.muted)
-                }
-                Image(systemName: "chevron.right").foregroundStyle(Palette.muted)
-            }.padding(.vertical, 14).contentShape(.rect)
-        }.buttonStyle(.plain)
+    /// "Sep 28 – Oct 5". The last of 26 bars also holds everything older.
+    private func period(_ week: SessionAgeBucket) -> String {
+        let end = Date().addingTimeInterval(-Double(week.week) * 7 * 86_400)
+        let start = end.addingTimeInterval(-7 * 86_400)
+        let day = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        if week.week == 25 { return "Before \(end.formatted(day))" }
+        return "\(start.formatted(day)) – \(week.week == 0 ? "Today" : end.formatted(day))"
     }
 }
 
 struct FolderAccessSection: View {
     @Environment(AppModel.self) private var model
+    @State private var changing: RootEntry?
+    @State private var addsFolder = false
+
+    private struct Row: Identifiable {
+        let id: String
+        let agent: String
+        let path: String
+        let status: String
+        let statusColor: Color
+        let dot: Color
+        var size = ""
+        let action: String
+        var prominent = false
+        let run: () -> Void
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Agent folders").font(.title2.bold())
-            ForEach(AgentID.allCases) { agent in
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(agent.displayName).font(.headline)
-                            if model.roots(for: agent).isEmpty {
-                                Text(model.foundBeforeGrant.contains(agent) ? "Found — access not granted" : "Access not granted")
-                                    .font(.callout).foregroundStyle(Palette.muted)
-                            }
-                        }
-                        Spacer()
-                        Button(model.roots(for: agent).isEmpty ? "Choose Folder…" : "Add Folder…") { model.addFolder(for: agent) }
-                            .buttonStyle(SweepButtonStyle())
+        let firstRun = model.grantedRoots.isEmpty
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("Agent folders").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+                Text("Agent Sweep only reads folders you choose.").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                Spacer()
+            }
+            .padding(.horizontal, 18).padding(.vertical, 12).hairline()
+            ForEach(rows) { row in
+                HStack(spacing: 14) {
+                    Text(row.agent).fontWeight(.semibold).frame(width: 110, alignment: .leading)
+                    HStack(spacing: 8) {
+                        Circle().fill(row.dot).frame(width: 8, height: 8).accessibilityHidden(true)
+                        Text(row.path).font(.system(size: 13, design: .monospaced)).lineLimit(1).truncationMode(.middle)
+                            .layoutPriority(1)
+                        Text(row.status).font(.system(size: 12)).foregroundStyle(row.statusColor).lineLimit(1).help(row.status)
                     }
-                    ForEach(model.roots(for: agent)) { root in RootStatusLine(root: root) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(row.size).monospacedDigit().foregroundStyle(Palette.muted).frame(width: 72, alignment: .trailing)
+                    Button(row.action, action: row.run)
+                        .buttonStyle(SweepButtonStyle(prominent: row.prominent, height: 32, padding: 12, radius: 8, size: 13))
+                }
+                .padding(.horizontal, 18).padding(.vertical, 12).hairline(Color(hex: 0xf6f5f1))
+            }
+        }
+        .paperCard(ring: firstRun ? Palette.lime : Palette.ring, lineWidth: firstRun ? 2 : 1)
+        .disabled(model.cleanup != nil)
+        .confirmationDialog(
+            "Change \(changing?.url.map(RealHome.abbreviate) ?? "this folder")?",
+            isPresented: Binding(get: { changing != nil }, set: { if !$0 { changing = nil } }), presenting: changing
+        ) { root in
+            Button("Select Another Folder…") { model.addFolder(for: root.agent, replacing: root.id) }
+            Button("Remove from Agent Sweep", role: .destructive) { model.removeRoot(root.id) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Removing a folder only stops Agent Sweep from reading it. Nothing in the folder changes.")
+        }
+        .confirmationDialog("Add a folder for which agent?", isPresented: $addsFolder) {
+            ForEach(AgentID.allCases) { agent in
+                Button(agent.displayName) { model.addFolder(for: agent) }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private var rows: [Row] {
+        var rows: [Row] = []
+        for agent in AgentID.allCases {
+            let roots = model.roots(for: agent)
+            if roots.isEmpty {
+                let found = model.foundBeforeGrant.contains(agent)
+                let path = AgentFolders.suggested(for: agent)
+                rows.append(Row(
+                    id: agent.rawValue, agent: agent.displayName, path: path ?? "—",
+                    status: found ? "Found — access not granted" : "Access not granted",
+                    statusColor: Palette.warnInk, dot: found ? Palette.orange : Palette.grey,
+                    action: path.map { "Select \($0)…" } ?? "Select Folder…", prominent: true
+                ) { model.addFolder(for: agent) })
+            }
+            for (index, root) in roots.enumerated() {
+                let path = root.url.map(RealHome.abbreviate) ?? AgentFolders.suggested(for: agent) ?? "Unavailable folder"
+                let size = index == 0 && model.lastCompletion[agent] != nil ? model.results.total(agent: agent).bytes.fileSize : ""
+                switch root.status {
+                case .needsReselect(let message):
+                    rows.append(Row(
+                        id: root.id.uuidString, agent: agent.displayName, path: path, status: message,
+                        statusColor: Palette.danger, dot: Palette.dangerDot, action: "Select Again…", prominent: true
+                    ) { model.addFolder(for: agent, replacing: root.id) })
+                case .granted(let detected):
+                    var status = ("Access granted", Palette.okInk, Palette.green)
+                    if !detected {
+                        status = ("Not an agent data folder — not scanned", Palette.warnInk, Palette.orange)
+                    } else if case .scanning(let agents, _) = model.scanState, agents.contains(agent) {
+                        status = ("Scanning…", Palette.body, Palette.green)
+                    } else if let completion = model.lastCompletion[agent], completion != .complete {
+                        status = ("Scanned · partial results", Palette.warnInk, Palette.orange)
+                    }
+                    rows.append(Row(
+                        id: root.id.uuidString, agent: agent.displayName, path: path, status: status.0,
+                        statusColor: status.1, dot: status.2, size: size, action: "Change…"
+                    ) { changing = root })
                 }
             }
         }
-        .paperCard()
-        .disabled(model.cleanup != nil)
-    }
-}
-
-private struct RootStatusLine: View {
-    @Environment(AppModel.self) private var model
-    let root: RootEntry
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: root.status == .granted(detected: true) ? "checkmark.circle.fill" : "exclamationmark.triangle")
-                .foregroundStyle(root.status == .granted(detected: true) ? Palette.limeInk : Palette.review)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(root.url.map(RealHome.abbreviate) ?? "Unavailable folder").lineLimit(1).truncationMode(.middle)
-                Text(statusText).font(.caption).foregroundStyle(Palette.muted)
-            }
-            Spacer()
-            Button("Reselect…") { model.addFolder(for: root.agent, replacing: root.id) }.buttonStyle(SweepButtonStyle())
-            Button("Remove", role: .destructive) { model.removeRoot(root.id) }.buttonStyle(SweepButtonStyle())
-        }
-    }
-
-    private var statusText: String {
-        switch root.status {
-        case .granted(detected: true): "Access granted"
-        case .granted(detected: false): "Not an agent data folder — not scanned"
-        case .needsReselect(let message): message
-        }
+        rows.append(Row(
+            id: "other", agent: "Other folder", path: "—",
+            status: model.grantedRoots.isEmpty ? "Not found? Add any agent folder by hand" : "Add another agent folder, e.g. a second CODEX_HOME",
+            statusColor: Palette.muted, dot: Palette.grey, action: "Add Folder…"
+        ) { addsFolder = true })
+        return rows
     }
 }
 

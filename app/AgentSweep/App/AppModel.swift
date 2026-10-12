@@ -232,10 +232,6 @@ final class AppModel {
                     scanState = .finished(merged)
                     for agent in scope { lastCompletion[agent] = merged }
                     lastScanAt = Date()
-                    // Safe starts selected, but only for file groups retained in this scan.
-                    for artifact in results.retainedItems where scope.contains(artifact.agent) && displaySafety(for: artifact) == .safe {
-                        if let id = cleanupGroupID(for: artifact) { cleanupSelection.insert(id) }
-                    }
                     return
                 }
             }

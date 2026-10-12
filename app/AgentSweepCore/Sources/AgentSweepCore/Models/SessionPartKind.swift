@@ -4,11 +4,11 @@ public enum SessionPartKind: String, CaseIterable, Sendable {
 
     public var displayName: String {
         switch self {
-        case .transcript: "Transcript"
+        case .transcript: "Conversation"
         case .subagents: "Subagents"
         case .toolResults: "Tool results"
         case .fileHistory: "File history"
-        case .sessionEnvironment: "Session environment"
+        case .sessionEnvironment: "Session env"
         case .rollout: "Rollout"
         case .generatedImages: "Generated images"
         case .other: "Other dedicated files"
