@@ -96,11 +96,16 @@ private struct SessionBubbleRow: View {
                     Image(systemName: "lock.fill").foregroundStyle(Palette.muted)
                         .accessibilityLabel("Cannot select this conversation")
                 } else {
-                    SelectionBox(ids: ids, label: "Select conversation: \(info?.title ?? session.sessionID)")
+                    SelectionBox(ids: ids, label: "Select conversation: \(info?.displayTitle ?? session.sessionID)")
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(info?.title ?? "Conversation without messages").font(.body.weight(.medium))
+                    Text(info?.displayTitle ?? "Title unavailable").font(.body.weight(.medium))
                         .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                    if let notice = info?.titleNotice {
+                        Label(notice, systemImage: "exclamationmark.triangle")
+                            .font(.caption).foregroundStyle(Palette.review)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     HStack {
                         Text(session.modifiedAt?.formatted(date: .omitted, time: .shortened) ?? "Unknown time")
                         Text("· \(String(session.sessionID.prefix(8)))")

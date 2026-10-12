@@ -7,7 +7,7 @@
 ## 現在地
 
 v0.1 の実装中。Scan・分類・表示、4関門の安全モデル（`design.md` §48）による Cleanup、アプリからの復元まで実装した。
-macOS CIで `swift test` 全67件成功（11 suite）、署名なしSwiftUI Debug buildも成功。過去の署名済みSandbox Debug build検証は `FEASIBILITY.md` を参照。リデザイン後の画面操作は未確認。
+macOS CIで Core 全テストと署名なしSwiftUI Debug buildを検証する。最新結果はPRのチェックを参照。過去の署名済みSandbox Debug build検証は `FEASIBILITY.md` を参照。リデザイン後の画面操作は未確認。
 
 ## 実装済み
 
@@ -74,3 +74,11 @@ macOS CIで `swift test` 全67件成功（11 suite）、署名なしSwiftUI Debu
 - Linux 上の Swift 6.2 で全 Swift ファイルを構文検査。Core の Linux 向け一時コピーで63テスト成功。Darwin→Glibc、statのfield、autoreleasepool、Trash API、ディレクトリURL比較、volume属性を一時コピーだけで置換。macOS固有のlock・volume判定4テストは除外し、原本のテストは削除・skipしていない。
 - AppModel はOS APIをスタブ化した一時コピーで Swift 6 / MainActor の型検査を通過。これはAppKit / SwiftUIのネイティブ型検査ではない。
 - `.github/workflows/macos.yml` で macOS 26 の Core 全テストと署名なしSwiftUI buildを実行。全67テスト・SwiftUI build成功（[CI](https://github.com/den0206/agent-sweep/actions/runs/38215044746)、macOS 26.6.2 / arm64）。Sandbox / 描画の実機確認は別途必要。
+
+## タイトル取得状態と回帰テスト（2026-10-12）
+
+- タイトルの取得済み・ユーザーテキストなし・読み取り上限・解析不能・未対応形式・読取不能を区別。会話一覧・詳細・確認シートで共通表示。
+- 先頭1MiB・1record 64KiBの上限を厳密化。LF / CRLF・末尾改行なしを扱い、上限で切れたrecordを解析しない。symlink・FIFO等は開いて読まない。
+- Codexでmetadataがない場合にも最初のユーザー発言を保持。取得状態は分類・静止期間・Cleanup可否には影響しない。
+- 独自の合成データによる22回帰テストを追加。Unicode、破損、byte/record境界、読取不能、非通常file、繰り返しscan・取消、保持上限後の会話集計を検証。
+- Linux向け一時コピーのタイトル関連27テスト（既存5＋追加22）と全42ファイルのSwift構文検査に成功。ネイティブの全テスト・SwiftUI buildはPRのmacOS CIで確認する。

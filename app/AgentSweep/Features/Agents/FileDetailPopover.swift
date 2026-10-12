@@ -26,7 +26,8 @@ struct FileDetailPopover: View {
                         if let path = session.projectPath {
                             DetailField("Project") { Text(RealHome.abbreviate(URL(fileURLWithPath: path))) }
                         }
-                        DetailField("First Message") { Text(session.title ?? "No messages") }
+                        DetailField("First Message") { Text(session.displayTitle) }
+                        DetailField("Title status") { Text(session.titleStatus.explanation) }
                     }
                 }
                 Section("Reason") {

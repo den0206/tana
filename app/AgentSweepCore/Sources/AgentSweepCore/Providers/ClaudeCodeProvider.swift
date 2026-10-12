@@ -159,18 +159,31 @@ public struct ClaudeCodeProvider: AgentProvider {
         guard c.count == 3 else { return nil }
         var path: String?
         var title: String?
-        SessionHead.scan(url) { record in
+        var recognizedFormat = false
+        var unsupportedContent = false
+        let report = SessionHead.scan(url) { record in
             if path == nil { path = record["cwd"] as? String }
-            if title == nil, record["type"] as? String == "user", record["isSidechain"] as? Bool != true,
-                record["isMeta"] as? Bool != true, let message = record["message"] as? [String: Any]
-            {
-                let text = message["content"] as? String
-                    ?? (message["content"] as? [[String: Any]])?.lazy.compactMap { $0["text"] as? String }.first
-                title = text.flatMap(SessionInfo.title(from:))
+            let kind = record["type"] as? String
+            if ["user", "assistant", "system", "progress", "mode", "summary", "file-history-snapshot",
+                "queue-operation", "last-prompt", "custom-title"].contains(kind ?? "") {
+                recognizedFormat = true
+            } else {
+                unsupportedContent = true
+            }
+            if title == nil, kind == "user", record["isSidechain"] as? Bool != true, record["isMeta"] as? Bool != true {
+                if let message = record["message"] as? [String: Any] {
+                    let result = SessionMessageText.extract(message["content"])
+                    unsupportedContent = unsupportedContent || result.unsupported
+                    title = result.text.flatMap(SessionInfo.title(from:))
+                } else {
+                    unsupportedContent = true
+                }
             }
             return path == nil || title == nil
         }
-        return SessionInfo(projectID: c[1], projectPath: path, title: title, isSubagent: false)
+        return SessionInfo(
+            projectID: c[1], projectPath: path, title: title, isSubagent: false,
+            titleStatus: report.titleStatus(title: title, recognizedFormat: recognizedFormat, unsupportedContent: unsupportedContent))
     }
 
     private func classifyProjects(_ c: [String], context: ProviderContext) -> ArtifactClassification {
