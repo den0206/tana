@@ -16,10 +16,10 @@ description: agent-sweep の変更をマージ前にレビューし、design.md�
 
 - **配布・構成**: macOS 26以降、初回からApp Store / Sandbox、Swift-only。独自Helper / 常駐processなし。MVPでは外部CLIを実行しない（design §2）。
 - **権限・境界**: 明示選択した内蔵の通常local rootのみ。read/write bookmark、失効、root / parent / symlinkの直前検証、全経路でのscope解放。root / Full Disk Accessに依存しない。
-- **対象・紐付け**: sessionはReview・初期選択OFF。本体と専用関連regular fileを個別に提示し、紐付け不能・未許可・未調査・共有memory・設定・認証・未知対象を巻き込まない。directory単位の移動は、ruleで定義した対象に限り§14の条件（全entryの列挙・検証、上限、直前の再列挙）を満たす場合だけ認める。
-- **終了・変更確認**: Agent終了要求に加えproviderごとの終了根拠を再確認。ユーザーcheckbox・mtime・接続先のidleだけで許可しない。identity / type / size / mtime / ctime / rule / rootを各file直前に検証し、TOCTOU完全排除と誤記しない。
-- **Trash・回復**: TrashServiceだけが標準Trash APIを使用。途中失敗と取消は後続を停止し、実行中操作の結果を確定。移動済み・失敗・skip・未実行を区別。再試行は再scan / Review、復元はFinder。DB更新なしでのAgent一覧・再開・復元・部分移動の互換性根拠があるか。
-- **resource・privacy**: pull型batch、bounded Task / queue / Artifact Store / Plan / JSONL record / preview / CLI出力。本文・path・credentialを診断や永続cacheへ残さない。履歴は集計のみ直近100回。取消・対象変更・終了でresourceを解放する。
+- **対象・紐付け**: 会話はReview・初期選択OFF。本体と専用関連directoryを1単位で提示・移動し、1件でも検証に落ちれば単位ごと移動しない（§48）。紐付け不能・共有memory・設定・認証・DBを巻き込まない。Unknownはユーザーの選択とReviewでの確認がある個別fileに限る。directory単位の移動は、ruleで定義した対象に限り§14の条件（全entryの列挙・検証、上限、直前の再列挙、外を指すsymlinkなし）を満たす場合だけ認める。
+- **静止・変更確認**: 終了の証明は要求しない。静止期間（会話・Unknownは24時間、Safeは7日）とproviderのlock照会で判定し、照会不能はIn Use。mtimeや名前だけをSafeの根拠にしない。identity / type / size / mtime / ctime / rule / rootを各unit直前に検証し、TOCTOU完全排除や終了確認済みと誤記しない。
+- **Trash・回復**: TrashServiceだけが標準Trash APIを使用。途中失敗と取消は後続を停止し、実行中操作の結果を確定。移動済み・失敗・skip・未実行を区別。再試行は再scan / Review。復元は記録した移動先から単位ごとに行い、上書きしない。DB更新なしでのAgent一覧・再開・復元の互換性根拠があるか。
+- **resource・privacy**: pull型batch、bounded Task / queue / Artifact Store / Plan / JSONL record / preview / CLI出力。本文・credentialを診断や永続cacheへ残さない。永続化するpathは復元記録（直近20回・30日）だけ。会話の題名とprojectはメモリ内のみ。履歴は集計のみ直近100回。取消・対象変更・終了でresourceを解放する。
 - **表示**: 未完了と調査範囲、論理サイズと移動成功量を正しく表示。未完了を総使用量、Trash移動を解放容量としない。本文は操作時だけboundedな冒頭preview。アクセシビリティを保つ。
 - **実現性gate**: 設計§45の証拠と上限値が未確定なら、その部分を検証未完了と報告。安全要件を弱めて実装済み・リリース可能と扱わない。
 
