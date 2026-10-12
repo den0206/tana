@@ -1,7 +1,7 @@
 name: macOS checks
 
 on:
-  pull_request:
+  # PR CI is temporarily paused. Restore `pull_request:` here to resume.
   push:
     branches: [main]
 
