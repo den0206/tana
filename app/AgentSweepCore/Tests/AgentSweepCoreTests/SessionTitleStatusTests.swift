@@ -255,6 +255,30 @@ private final class TitleFixture {
         #expect(TitleFixture.info(file, agent: .codex)?.titleStatus == .unsupportedFormat)
     }
 
+    @Test(arguments: [AgentID.claudeCode, .codex])
+    func unknownBookkeepingRecordDoesNotQualifyAFoundTitle(agent: AgentID) throws {
+        let fixture = try TitleFixture()
+        let file = try fixture.write("{\"type\":\"future_bookkeeping\"}\n" + (try TitleFixture.user("Hello", agent: agent)) + "\n")
+        let info = try #require(TitleFixture.info(file, agent: agent))
+        #expect(info.title == "Hello")
+        #expect(info.titleStatus == .available)
+    }
+
+    @Test func codexInjectedContextIsNotTheTitle() throws {
+        let fixture = try TitleFixture()
+        func user(_ blocks: [String]) throws -> String {
+            try TitleFixture.json(["type": "response_item", "payload": [
+                "type": "message", "role": "user", "content": blocks.map { ["type": "input_text", "text": $0] },
+            ]])
+        }
+        let metadata = try TitleFixture.json(["type": "session_meta", "payload": ["cwd": "/synthetic"]])
+        let injected = try user(["# AGENTS.md instructions for /synthetic\n\nBe brief.", "<environment_context>\n</environment_context>"])
+        let file = try fixture.write([metadata, injected, try user(["Fix the build"])].joined(separator: "\n") + "\n")
+        let info = try #require(TitleFixture.info(file, agent: .codex))
+        #expect(info.title == "Fix the build")
+        #expect(info.titleStatus == .available)
+    }
+
     @Test func cancellationStopsBeforeReadingTheRemainingTranscripts() async throws {
         let fixture = try TitleFixture()
         let project = fixture.root.appending(path: "projects/synthetic")
