@@ -8,7 +8,7 @@
 
 - Codex `.tmp/git-*` はUnknownへ変更。HEADのmtimeは作成時刻の目安にすぎず、1時間を超えるGit commandの終了を証明しない。任意内容のHEADと未知の空directoryも旧preflightを通るため、名前だけで用途・内容を保証できない。
 - `current` 未参照のdaemon releaseはUnknownへ変更。旧版とは限らず、更新準備中の新版や実行中の旧daemonの利用を除外できない。
-- 現在の同梱ProviderにはCleanupを許可するSafe ruleはない。Cleanup engineはテスト専用Providerと隔離した疑似Trashで検証する。
+- 現在の同梱ProviderにはCleanupを許可するSafe ruleはない。Safe Cleanup engineはテスト専用Providerと隔離した疑似Trashで検証する。会話本体の手動整理は下記の別操作。
 - CleanupPlanは暫定500 unit / 10,000 entry / accounting上4MiB。entryごとに256 byteとpathのUTF-8 byte数の2倍、unitにもpathと固定overheadを計上する。RSSの保証ではなく、Sandboxでの測定は未完了。
 - Claudeのagent-memory・tasks・uploads・paste-cacheの用途を分類し、保護する。plans・session-env・shell-snapshots・todosは用途を表示し、削除許可はUnknownのままとする。
 
@@ -170,3 +170,13 @@
 3. Provider consistency（Trash移動後の一覧・再開・復元）は未検証。
 4. Sandbox で bookmark が失効した場合の再選択（§5）。
 5. directory 単位の移動（`design.md` §14 で条件付き採用を決定済み）の実装と、旧 release を Trash に移した後の Codex daemon の挙動確認。
+
+## 2026-10-12 手動の会話履歴整理
+
+`design.md` §47の合意により、機械的な終了証明を前提とする通常Cleanupとは別に、ユーザーがリスクを確認して本体をゴミ箱へ移動する方式を追加。
+Claudeの本体JSONL、Codexの通常・アーカイブ済みrollout JSONLだけを対象とし、関連file・共有履歴・DBは残す。
+CodexのDB / indexは更新しないため一覧に項目が残る場合がある。参照関係のある別の会話にも影響しうることを画面に示す。
+初期選択OFF、実行前の手動確認、変更・symlink・hard link・稼働lock検出時の拒否をsynthetic dataで検証する。
+Core 37 test / 6 suiteとSandbox設定のDebug buildが成功。終了保証、実Agentの一覧・再開・復元、署名済みSandbox Trash動作は未検証。確認checkboxを終了証明とは扱わない。
+
+参照: [Claudeのsession保存・再開](https://code.claude.com/docs/en/sessions)、[Codex rolloutとstate DBの実装](https://github.com/openai/codex/blob/main/codex-rs/rollout/src/state_db.rs)。

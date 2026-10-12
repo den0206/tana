@@ -80,6 +80,12 @@ public struct ArtifactClassification: Sendable, Hashable {
         self.reason = reason
     }
 
+    /// Only the two transcript rules participate in manual history cleanup.
+    public var isConversationTranscript: Bool {
+        category == .session && safety == .review && groupKey.map(PathRules.isUUID) == true
+            && ["claude.session.v1", "codex.rollout.v1"].contains(ruleID)
+    }
+
     public static func unknown(_ ruleID: String, category: ArtifactCategory = .other) -> Self {
         .init(category: category, safety: .unknown, ruleID: ruleID, reason: "No supported rule describes this item.")
     }

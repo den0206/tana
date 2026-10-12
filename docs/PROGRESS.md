@@ -6,11 +6,19 @@
 
 ## 2026-10-12 修正
 
-- 根拠不足の `.tmp/git-*` Safeと未参照daemon releaseのReviewをUnknownに変更。現在のProviderに削除許可対象はない。
+- 根拠不足の `.tmp/git-*` Safeと未参照daemon releaseのReviewをUnknownに変更。通常のSafe Cleanupについて、現在のProviderに削除許可対象はない。
 - Claudeの共有subagent memory、task、attachment、paste履歴を明示分類・保護。session metadata・plans・legacy stateの用途説明を修正。
 - Overviewの完了表示は、保持している全Agentの結果から判定し、過去の未完了・取消を維持する。
 - CleanupPlanは全体で500 unit / 10,000 entry / accounting上4MiBに制限。上限超過は除外件数に含める。
 - 以下の2026-10-07時点の実データ集計と実装表は履歴。Safe / Reviewの記述はこの修正で失効する。
+
+## 会話履歴の手動整理
+
+- Claude / Codexの会話本体を初期選択OFFで提示し、Agent終了・履歴喪失・参照影響・一覧残存の手動確認後にゴミ箱へ移動する。
+- 「整理：会話履歴」は通常のSafe Cleanupとは別操作。関連file・DB・共有履歴は変更しない。
+- 稼働lock検出・fingerprint変更・symlink・hard linkは拒否する。機械的な終了保証はなく、元の場所への復元後のAgent挙動は未検証。
+- 永久削除・Direct版・外部CLIは追加していない。ゴミ箱を空にする操作はユーザーが行う。
+- 検証: `swift test` 37件成功（6 suite、2026-10-12）。Sandbox設定のDebugアプリbuild成功。GUI・実Agentの一覧/再開/復元・実Trash移動は未確認。
 
 ## 現在地
 

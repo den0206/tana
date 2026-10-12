@@ -1,7 +1,7 @@
 import AgentSweepCore
 import SwiftUI
 
-/// Review, run and report a cleanup of one agent's Safe items (design §33, §34, §20).
+/// Review and report Safe cleanup or explicitly acknowledged manual history cleanup.
 struct CleanupReviewView: View {
     @Environment(AppModel.self) private var model
 
@@ -17,7 +17,7 @@ struct CleanupReviewView: View {
             }
         }
         .padding(20)
-        .frame(width: 600, height: 520)
+        .frame(width: 660, height: model.cleanup?.mode == .conversationHistory ? 720 : 520)
         .interactiveDismissDisabled(model.cleanup?.phase == .running)
     }
 }
@@ -47,12 +47,31 @@ private struct CleanupContent: View {
             )
             .foregroundStyle(.orange)
             .fixedSize(horizontal: false, vertical: true)
+            if state.mode == .conversationHistory {
+                Text("会話履歴の本体のみを移動します。関連ファイルは残ります。移動した履歴は再開できなくなり、別の会話にも影響する場合があります。元の場所への復元後も、Agentでの再開・一覧復旧は保証できません。")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                if state.agent == .codex {
+                    Text("Codexの一覧・DB情報は更新しないため、開けない項目が一覧に残る場合があります。")
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Toggle("AgentのCLI・IDE・アプリ・バックグラウンド処理を終了し、履歴の喪失・他の会話への影響・一覧情報が残る可能性を確認しました", isOn: Binding(
+                    get: { state.historyConfirmed },
+                    set: { model.cleanup?.historyConfirmed = $0 }))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .disabled(state.phase != .reviewing)
+                Text("このアプリでは終了を保証できません。整理が終わるまでAgentを再起動しないでください。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
 
         if plan.units.isEmpty {
             ContentUnavailableView(
                 "Nothing to Move", systemImage: "checkmark.circle",
-                description: Text("No Safe items passed the checks. Scan again and retry."))
+                description: Text("No matching files passed the checks. In-use or changed files are excluded. Scan again and retry."))
         } else {
             List(plan.units) { unit in
                 CleanupUnitRow(unit: unit, state: state)
@@ -62,10 +81,10 @@ private struct CleanupContent: View {
 
         VStack(alignment: .leading, spacing: 2) {
             if plan.unplannableCount > 0 {
-                Text("\(plan.unplannableCount.formatted()) Safe files were left out because verification failed or the cleanup plan reached its limit.")
+                Text("\(plan.unplannableCount.formatted()) files were left out because verification failed or the cleanup plan reached its limit.")
             }
-            if state.unlistedSafeCount > 0 {
-                Text("\(state.unlistedSafeCount.formatted()) more Safe files were not listed. Scan again after this cleanup to include them.")
+            if state.unlistedItemCount > 0 {
+                Text("\(state.unlistedItemCount.formatted()) more files were not listed. Scan again after this cleanup to include them.")
             }
             Text("Restore items from the Trash in Finder if needed. Disk space is freed when the Trash is emptied.")
         }
@@ -80,7 +99,7 @@ private struct CleanupContent: View {
                     .keyboardShortcut(.cancelAction)
                 Button("Move to Trash") { model.runCleanup() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(selected.isEmpty)
+                    .disabled(selected.isEmpty || (state.mode == .conversationHistory && !state.historyConfirmed))
             case .running:
                 ProgressView().controlSize(.small)
                 Button("Stop") { model.stopCleanup() }
@@ -93,7 +112,8 @@ private struct CleanupContent: View {
 
     private var title: String {
         switch state.phase {
-        case .preparing, .reviewing: "Move \(state.agent.displayName) Items to Trash"
+        case .preparing, .reviewing:
+            state.mode == .conversationHistory ? "会話履歴を手動で整理：\(state.agent.displayName)" : "Move \(state.agent.displayName) Items to Trash"
         case .running: "Moving to Trash…"
         case .finished: "Cleanup Finished"
         }

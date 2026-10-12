@@ -1,5 +1,18 @@
 import Foundation
 
+public enum CleanupMode: Sendable, Equatable {
+    case safeItems
+    /// User accepts unverified activity and possible stale agent indexes; never treated as Safe.
+    case conversationHistory
+
+    public func accepts(_ artifact: Artifact) -> Bool {
+        switch self {
+        case .safeItems: artifact.effectiveSafety == .safe
+        case .conversationHistory: artifact.classification.isConversationTranscript && artifact.activity != .active
+        }
+    }
+}
+
 public enum CleanupUnitKind: Sendable, Hashable {
     case file(ArtifactFingerprint)
     /// Every entry below a rule-defined directory keyed by its path relative to that directory.
@@ -28,8 +41,9 @@ public struct CleanupUnit: Identifiable, Sendable, Hashable {
 /// Valid only within the scan that produced it (design §17, §19).
 public struct CleanupPlan: Sendable {
     public let scanID: Int
+    public let mode: CleanupMode
     public let units: [CleanupUnit]
-    /// Safe items left out because verification failed or the plan reached a resource limit.
+    /// Matching items left out because verification failed or the plan reached a resource limit.
     public let unplannableCount: Int
     let rootIdentities: [UUID: ArtifactFingerprint]
 
@@ -42,6 +56,7 @@ public enum CleanupSkipReason: Sendable, Equatable {
     case itemChanged
     case ruleChanged
     case inUse
+    case confirmationRequired
 
     public var message: String {
         switch self {
@@ -50,6 +65,7 @@ public enum CleanupSkipReason: Sendable, Equatable {
         case .itemChanged: "The item changed after the scan."
         case .ruleChanged: "The item no longer matches a removable rule."
         case .inUse: "The agent may be using this item."
+        case .confirmationRequired: "Confirm agent shutdown and history loss before moving conversation files."
         }
     }
 }
@@ -61,15 +77,16 @@ public enum CleanupOutcome: Sendable, Equatable {
     case notAttempted
 }
 
-public enum CleanupStep: Sendable {
+public enum CleanupStep: Sendable, Equatable {
     case result(unitID: String, outcome: CleanupOutcome)
     case finished
 }
 
 public enum CleanupPlanner {
-    /// Plans Safe artifacts only (design §40). Must run inside scoped access to `roots`.
+    /// Builds a bounded plan. History mode requires explicit confirmation at execution.
     public static func plan(
-        artifacts: [Artifact], roots: [AuthorizedRoot], providers: [AgentID: any AgentProvider], scanID: Int
+        artifacts: [Artifact], roots: [AuthorizedRoot], providers: [AgentID: any AgentProvider], scanID: Int,
+        mode: CleanupMode = .safeItems
     ) -> CleanupPlan {
         let rootsByID = Dictionary(uniqueKeysWithValues: roots.map { ($0.id, $0) })
         var units: [String: CleanupUnit] = [:]
@@ -77,7 +94,7 @@ public enum CleanupPlanner {
         var plannedBytes = 0
         var unplannable = 0
 
-        for artifact in artifacts where artifact.effectiveSafety == .safe {
+        for artifact in artifacts where mode.accepts(artifact) {
             guard let root = rootsByID[artifact.rootID], let provider = providers[artifact.agent],
                 let fingerprint = artifact.fingerprint, fingerprint.isRegularFile
             else {
@@ -88,7 +105,8 @@ public enum CleanupPlanner {
                 unplannable += 1
                 continue
             }
-            guard let directory = provider.cleanupDirectory(for: artifact.classification) else {
+            let directory = mode == .safeItems ? provider.cleanupDirectory(for: artifact.classification) : nil
+            guard let directory else {
                 if units[artifact.id] != nil { continue }
                 let bytes = 768 + 2 * (artifact.relativePath.utf8.count + artifact.url.path.utf8.count)
                 guard plannedEntries < ResourceLimits.maxPlanEntries,
@@ -144,12 +162,12 @@ public enum CleanupPlanner {
             else { return false }
             return autoreleasepool {
                 CleanupPreflight.check(
-                    unit, root: root, rootIdentity: identities[unit.rootID], provider: provider, context: context)
+                    unit, root: root, rootIdentity: identities[unit.rootID], provider: provider, context: context, mode: mode)
                     == nil
             }
         }
         return CleanupPlan(
-            scanID: scanID, units: verified.sorted { ($0.sizeBytes, $1.relativePath) > ($1.sizeBytes, $0.relativePath) },
+            scanID: scanID, mode: mode, units: verified.sorted { ($0.sizeBytes, $1.relativePath) > ($1.sizeBytes, $0.relativePath) },
             unplannableCount: unplannable + units.count - verified.count, rootIdentities: identities)
     }
 }
@@ -165,13 +183,18 @@ public actor CleanupSession {
     private let rootIdentities: [UUID: ArtifactFingerprint]
     private let providers: [AgentID: any AgentProvider]
     private let trash: Trash
+    private let mode: CleanupMode
+    private let historyConfirmed: Bool
     private var contexts: [UUID: ProviderContext] = [:]
     private var stopped = false
 
     public init(
         plan: CleanupPlan, units: [CleanupUnit]? = nil, roots: [AuthorizedRoot],
-        providers: [AgentID: any AgentProvider], trash: @escaping Trash = TrashService.moveToTrash
+        providers: [AgentID: any AgentProvider], trash: @escaping Trash = TrashService.moveToTrash,
+        historyConfirmed: Bool = false
     ) {
+        mode = plan.mode
+        self.historyConfirmed = historyConfirmed
         pending = units ?? plan.units
         self.roots = Dictionary(uniqueKeysWithValues: roots.map { ($0.id, $0) })
         rootIdentities = plan.rootIdentities
@@ -186,6 +209,10 @@ public actor CleanupSession {
             stopped = true
             return .result(unitID: unit.id, outcome: .notAttempted)
         }
+        guard mode != .conversationHistory || historyConfirmed else {
+            stopped = true
+            return .result(unitID: unit.id, outcome: .skipped(.confirmationRequired))
+        }
         guard let root = roots[unit.rootID], let provider = providers[unit.agent] else {
             return .result(unitID: unit.id, outcome: .skipped(.rootChanged))
         }
@@ -194,7 +221,7 @@ public actor CleanupSession {
 
         let outcome: CleanupOutcome = autoreleasepool {
             if let reason = CleanupPreflight.check(
-                unit, root: root, rootIdentity: rootIdentities[root.id], provider: provider, context: context)
+                unit, root: root, rootIdentity: rootIdentities[root.id], provider: provider, context: context, mode: mode)
             {
                 return .skipped(reason)
             }
@@ -224,13 +251,16 @@ public enum TrashService {
 enum CleanupPreflight {
     static func check(
         _ unit: CleanupUnit, root: AuthorizedRoot, rootIdentity: ArtifactFingerprint?, provider: any AgentProvider,
-        context: ProviderContext
+        context: ProviderContext, mode: CleanupMode
     ) -> CleanupSkipReason? {
         guard let rootIdentity, let current = ArtifactFingerprint.read(path: root.url.path), current.isDirectory,
             current.deviceID == rootIdentity.deviceID, current.inode == rootIdentity.inode
         else { return .rootChanged }
 
-        let components = unit.relativePath.split(separator: "/").map(String.init)
+        let components = unit.relativePath.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
+            unit.url.standardizedFileURL == root.url.appending(path: unit.relativePath).standardizedFileURL
+        else { return .pathChanged }
         var parent = root.url
         for component in components.dropLast() {
             parent.append(path: component)
@@ -239,25 +269,36 @@ enum CleanupPreflight {
 
         switch unit.kind {
         case .file(let expected):
+            guard expected.isRegularFile, mode != .conversationHistory || expected.linkCount == 1 else { return .ruleChanged }
             guard ArtifactFingerprint.read(path: unit.url.path) == expected else { return .itemChanged }
-            return checkRule(components, unit: unit, provider: provider, context: context)
+            return checkRule(components, unit: unit, provider: provider, context: context, mode: mode)
         case .directory(let expected):
+            guard mode == .safeItems else { return .ruleChanged }
             guard let entries = DirectorySnapshot.read(unit.url), entries == expected else { return .itemChanged }
             for (relative, fingerprint) in entries where !relative.isEmpty && !fingerprint.isDirectory {
                 guard fingerprint.isRegularFile else { return .ruleChanged }
                 let path = components + relative.split(separator: "/").map(String.init)
-                if let reason = checkRule(path, unit: unit, provider: provider, context: context) { return reason }
+                if let reason = checkRule(path, unit: unit, provider: provider, context: context, mode: mode) { return reason }
             }
             return nil
         }
     }
 
     private static func checkRule(
-        _ components: [String], unit: CleanupUnit, provider: any AgentProvider, context: ProviderContext
+        _ components: [String], unit: CleanupUnit, provider: any AgentProvider, context: ProviderContext,
+        mode: CleanupMode
     ) -> CleanupSkipReason? {
         let classification = provider.classify(components: components, isSymbolicLink: false, context: context)
-        guard classification.ruleID == unit.ruleID, classification.safety == .safe else { return .ruleChanged }
-        return provider.activityStatus(for: classification, context: context) == .notApplicable ? nil : .inUse
+        guard classification.ruleID == unit.ruleID, classification.category == unit.category else { return .ruleChanged }
+        let activity = provider.activityStatus(for: classification, context: context)
+        switch mode {
+        case .safeItems:
+            guard classification.safety == .safe else { return .ruleChanged }
+            return activity == .notApplicable ? nil : .inUse
+        case .conversationHistory:
+            guard classification.isConversationTranscript else { return .ruleChanged }
+            return activity == .active ? .inUse : nil
+        }
     }
 }
 

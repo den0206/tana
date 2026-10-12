@@ -22,6 +22,7 @@ struct FolderNotice: Equatable {
 }
 
 struct CleanupState {
+    let id = UUID()
     enum Phase: Equatable {
         case preparing
         case reviewing
@@ -30,8 +31,10 @@ struct CleanupState {
     }
 
     let agent: AgentID
-    /// Safe files counted in totals but not listed, so not part of this plan.
-    let unlistedSafeCount: Int
+    /// Matching files counted in totals but not retained for this plan.
+    let unlistedItemCount: Int
+    let mode: CleanupMode
+    var historyConfirmed = false
     var phase: Phase = .preparing
     var plan: CleanupPlan?
     var deselected: Set<CleanupUnit.ID> = []
@@ -234,14 +237,18 @@ final class AppModel {
 
     // MARK: Cleanup
 
-    /// Builds a plan from this agent's Safe items and opens the review. Nothing moves until `runCleanup()`.
-    func reviewCleanup(for agent: AgentID) {
+    /// Opens a bounded review. History starts deselected and requires acknowledgement before execution.
+    func reviewCleanup(for agent: AgentID, mode: CleanupMode = .safeItems) {
         guard !isScanning, cleanup == nil else { return }
         let roots = grantedRoots.filter { $0.agent == agent }
-        let artifacts = results.items(agent: agent, safety: .safe)
-        let unlisted = results.total(agent: agent, safety: .safe).count - artifacts.count
+        let artifacts = results.retainedItems.filter { $0.agent == agent && mode.accepts($0) }
+        let total = mode == .safeItems
+            ? results.total(agent: agent, safety: .safe).count
+            : results.total(agent: agent, safeties: [.review, .unknown], category: .session).count
+        let unlisted = max(0, total - artifacts.count)
         let scanID = scanGeneration
-        cleanup = CleanupState(agent: agent, unlistedSafeCount: unlisted)
+        cleanup = CleanupState(agent: agent, unlistedItemCount: unlisted, mode: mode)
+        let requestID = cleanup?.id
 
         cleanupTask = Task {
             let access = ScopedAccess(urls: roots.map(\.url))
@@ -249,11 +256,12 @@ final class AppModel {
             let accessible = roots.filter { access.isAccessing($0.url) }
             let plan = await Task.detached {
                 CleanupPlanner.plan(
-                    artifacts: artifacts, roots: accessible, providers: AgentProviders.all, scanID: scanID)
+                    artifacts: artifacts, roots: accessible, providers: AgentProviders.all, scanID: scanID, mode: mode)
             }.value
+            guard !Task.isCancelled, cleanup?.id == requestID, cleanup?.phase == .preparing else { return }
             cleanupTask = nil
-            guard cleanup?.agent == agent, cleanup?.phase == .preparing else { return }
             cleanup?.plan = plan
+            if mode == .conversationHistory { cleanup?.deselected = Set(plan.units.map(\.id)) }
             cleanup?.phase = .reviewing
         }
     }
@@ -264,16 +272,19 @@ final class AppModel {
             cleanup = nil
             return
         }
+        guard state.mode != .conversationHistory || state.historyConfirmed else { return }
         let units = state.selectedUnits
         guard !units.isEmpty else { return }
         let roots = grantedRoots.filter { $0.agent == state.agent }
-        let session = CleanupSession(plan: plan, units: units, roots: roots, providers: AgentProviders.all)
-        cleanupSession = session
         cleanup?.phase = .running
 
         cleanupTask = Task {
             // Scoped access must outlive every move, so it is released only after `.finished`.
             let access = ScopedAccess(urls: roots.map(\.url))
+            let session = CleanupSession(
+                plan: plan, units: units, roots: roots.filter { access.isAccessing($0.url) },
+                providers: AgentProviders.all, historyConfirmed: state.historyConfirmed)
+            cleanupSession = session
             defer {
                 access.stop()
                 cleanupTask = nil

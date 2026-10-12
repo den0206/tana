@@ -33,7 +33,7 @@ enum Removability: CaseIterable, Identifiable {
         case .canRemove:
             "Verified to hold no conversations, settings or history. The agent recreates or no longer needs them."
         case .checkFirst:
-            "Recognized data whose removal loses history or output. Cleanup also requires verified eligibility; this version does not remove Review items."
+            "Recognized data whose removal loses history or output. Conversation transcripts can be moved through manual history cleanup after you confirm the risks. Other Review items remain unavailable."
         case .notVerified:
             "Not removable until verified. Sessions wait for proof the agent is no longer using them; other items have no supported rule yet."
         case .keep:
@@ -144,6 +144,13 @@ struct AgentDetailView: View {
             }
         }
         .navigationTitle(agent.displayName)
+        .toolbar {
+            Button("整理：会話履歴", systemImage: "clock.arrow.circlepath") {
+                model.reviewCleanup(for: agent, mode: .conversationHistory)
+            }
+            .disabled(model.isScanning || model.cleanup != nil
+                || !model.results.retainedItems.contains { $0.agent == agent && CleanupMode.conversationHistory.accepts($0) })
+        }
         .onChange(of: model.lastCompletion[agent], initial: true) { selectFirstNonEmptyGroup() }
         .onChange(of: agent) { selectFirstNonEmptyGroup() }
     }

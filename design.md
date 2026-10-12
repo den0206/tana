@@ -1,7 +1,7 @@
 # Agent Sweep — AI Agent Cleaner for macOS
 ## UI / Architecture Design — Swift-only Edition
 
-- Status: v0.1 in progress (§40 / §45 candidate A) — Scan / Inspector and Cleanup engine implemented; no verified cleanup categories; Sandbox Trash move pending verification
+- Status: v0.1 in progress (§40 / §45 candidate A) — Scan / Inspector and Cleanup engine implemented; manual conversation-file Trash cleanup added (§47); no verified Safe categories; Sandbox Trash move pending verification
 - Target: macOS GUI application / macOS 26+
 - Distribution: Mac App Store from v0.1
 - Primary Agents: Claude Code / Codex
@@ -45,7 +45,7 @@ Rust Core、独自Helper Process、Swift ↔ Rust IPCは使用しない。
 外部CLI（`claude` / `codex` 等）の実行はMVPでは行わない。
 Sandbox下の子processは親のSandboxを継承し、ユーザーがインストールしたCLI本体や依存runtimeを読めない可能性が高い。
 また状態照会にも副作用がある（例: Codex `thread/list` のmetadata repair）ため、App Store審査上のリスクも含めて採用しない。
-稼働確認はアプリ自身がAuthorized Root内のmetadataから行える範囲に限定し、確認不能はCleanupを禁止する（§21）。
+稼働確認はアプリ自身がAuthorized Root内のmetadataから行える範囲に限定し、確認不能は通常のCleanupを禁止する（§21）。ユーザーがリスクを承認した手動の会話履歴整理は§47に定義する。
 
 採用技術:
 
@@ -221,7 +221,7 @@ Scan は Agent 単位で実行でき、再Scanでは対象Agentの結果だけ�
 14. Agent CLIをwrapper化しない。
 15. Cleanup直前にfile identityを再検証する。
 16. Cleanup直前の再検証でScan後の変更を検出した対象は移動しない。
-17. 稼働中のsession、または終了状態を確認できないsessionは移動しない。
+17. 稼働中と検出したsessionは移動しない。終了確認不能のsessionは通常のCleanup不可とし、手動整理は§47の明示確認を必須とする。
 18. Security-scoped accessは必要最小限のscopeとする。
 19. User consentなしにアクセス範囲を拡張しない。
 20. 不明なケースでは削除しない。
@@ -767,7 +767,7 @@ In Use
 Safeは、既知ruleでユーザーの会話・設定・履歴を失わず再生成可能と確認した対象に限定する。
 古いmtime、`cache`という名前、session終了だけをSafeの根拠としない。
 session本体と専用関連fileは削除による損失があるためReview Required、初期選択OFFとする。
-稼働検出時はIn Use、確認不能時はUnknownとしてCleanup不可とする。
+稼働検出時はIn Use、確認不能時はUnknownとして通常のCleanup不可とする。§47の手動整理は安全性分類を変えず、識別済み会話本体のみを別経路で提示する。
 UIでは、ruleで識別できたが稼働状態を確認できないUnknown（「activity not verified」）と、ruleに一致しないUnknown（「not identified」）を分けて表示する。
 Safety表示とは別に、現在のpreflightに通ることが実行条件となる。
 
@@ -907,7 +907,7 @@ Trash内URLが変わる場合があるため、元pathをそのままTrash内pat
 # 21. Cleanup Preflight / Agent Activity
 
 対象AgentのCLI・IDE連携・Desktop・background sessionを終了してからCleanupするよう要求する。
-ユーザーの終了確認だけ、mtimeの古さだけ、アプリ一覧だけでは終了済みと判定しない。
+ユーザーの終了確認だけ、mtimeの古さだけ、アプリ一覧だけでは終了済みと判定しない。§47の手動整理でも機械的に終了確認済みとは表示しない。
 Provider別に、対応version・保存形式の終了確認根拠を定義し、署名済みSandbox buildで検証する。
 idle / notLoaded / process不在を、他の稼働経路まで終了した証明とは扱わない。
 
@@ -923,14 +923,14 @@ Sandbox下の観測制約:
 
 ```text
 session本体 / 専用関連file
-  対応versionで機械的な終了根拠を実証できた場合のみCleanup可。実証できなければCleanup不可
+  対応versionで機械的な終了根拠を実証できた場合のみCleanup可。実証できなければ通常のCleanup不可（§47の手動整理を除く）
 rotate済みlog / 書き込みが終了した既知のfile
   対応versionで「書き込み中のfileではない」とmetadataから判定できる根拠を実証した場合のみCleanup可
 上記以外
   Cleanup不可
 ```
 
-いずれもAgent終了要求は表示し、ユーザー確認だけでは代替しない。
+通常のCleanupではAgent終了要求を表示し、ユーザー確認だけでは代替しない。§47の手動整理はユーザーが未確認のリスクを承認する別操作とする。
 
 確認済みの根拠（Codex 0.160.1、非Sandbox。`docs/FEASIBILITY.md` §2）:
 
@@ -964,7 +964,7 @@ preflightに失敗したfileは移動せずskipとする。
 終了確認や紐付けがsession全体で成立しない場合は、そのsessionの選択fileをすべて対象外とする。
 plan全体を検証した後も、実際に移動する各fileを直前に再検証する。
 Agent再起動を原子的に阻止できるとは保証しない。
-実現性が成立しなければ、ユーザー確認だけの方式へ置換せず要件を再協議する。
+実現性が成立しなければ要件を再協議する。2026-10-12に合意した手動整理の条件は§47に記録する。
 
 ---
 
@@ -1294,7 +1294,7 @@ In Use      unavailable
 session本体・関連fileはReviewとして初期選択OFF。
 sessionごとに本体と関連fileの紐付け・用途・影響を表示し、各fileを明示選択する。
 Agent終了要求とpreflightを満たさない対象は選択や実行を許可しない。
-v0.1ではsession本体・関連fileをCleanup画面に出さない（§40）。
+通常のCleanupにはsession本体・関連fileを出さない。手動の会話本体整理は§47に従う。
 
 ---
 
@@ -1553,8 +1553,8 @@ Settings
 
 v0.1は§45のスコープ候補Aを採用する。
 Cleanupの対象は、§21の稼働根拠と§45の検証を満たしたcategoryに限る。
-session本体と関連fileのCleanupはv0.1では提供しない。表示・Inspector・previewは提供する。
-Cleanup処理はSafeのみを受け付けるが、現時点で検証済みのCleanup対象categoryはない。
+通常のCleanupはsession本体・関連fileを対象にしない。会話本体に限り、§47の手動整理を提供する。表示・Inspector・previewも提供する。
+通常のCleanup処理はSafeのみを受け付けるが、現時点で検証済みのSafe対象categoryはない。手動の会話履歴整理は§47の別操作。
 Codexの `.tmp/git-*` は、名前・構造・HEADの古さだけで終了を証明できないためUnknownとする。
 `current` 未参照のdaemon releaseも、更新準備中や旧daemonによる使用を除外できないためUnknownとする。
 Cleanup対象の追加には、終了根拠・保存形式・Trash移動後と復元後のAgent挙動の検証を必要とする。
@@ -1611,7 +1611,7 @@ Version 0.1は以下を満たした場合のみ完成とする。
 - Finderで表示できる
 - macOS 26以降のApp Store Sandbox構成で動作する
 - 許可rootの手動追加とアクセス未許可の初回フローがある
-- sessionと関連fileを表示できるが、Cleanupの選択肢には出さない
+- sessionと関連fileを表示する。通常のCleanupには出さず、会話本体の手動整理は§47に従う
 - 本文は操作時だけboundedな冒頭プレビュー
 - 上限到達 / 取消 / 読取不能の未完了状態と調査範囲を表示する
 - 途中失敗 / 取消で移動済み・失敗・skip・未実行を区別する
@@ -1656,7 +1656,7 @@ Version 0.1は以下を満たした場合のみ完成とする。
 ## Feasibility Gate
 
 v0.1で提供する機能とCleanup対象categoryについて、§45の検証が成立していること。
-session Cleanupは§45のスコープ候補Aに従いv0.1の対象外とする。後のversionで追加する場合は、改めて§45を満たす。
+機械的な終了・整合性を保証するsession Cleanupは§45のスコープ候補Aに従いv0.1の対象外とする。手動の会話本体整理は§47に従う。
 
 ---
 
@@ -1784,3 +1784,21 @@ C. 上記が不成立ならCleanupを持たないInspectorとしてリリース�
 - [Claude session documentation](https://code.claude.com/docs/en/agent-sdk/sessions): transcriptによるsession再開。
 - [Claude agent view](https://code.claude.com/docs/en/agent-view): `agents --json` による状態照会。外部CLI実行はMVPで採用しない（§2）。
 - [Codex App Server](https://learn.chatgpt.com/docs/app-server): 公式 `thread/delete` はrollout・関連metadata・子threadを扱う。`thread/list` は既定でmetadata repairを行うため、純粋なread-only照会と仮定しない。外部CLI / App Server実行はMVPで採用しない（§2）。
+
+# 47. 手動の会話履歴整理（2026-10-12合意）
+
+ユーザーは永久削除を採用せず、ゴミ箱を自分で空にして容量を回収する方式を選択した。
+Agentの終了を機械的に保証できないことと、Codexの一覧・DB情報が残る可能性を了承し、手動整理として提供する。
+この節は§16 / §19 / §21 / §33 / §40 / §45の通常Cleanup制限に対する、会話本体に限った明示的な例外である。
+Safe分類や終了確認済みの保証には置き換えない。Direct版・外部CLI・公式永久削除は追加しない。
+
+- Agent詳細の「整理：会話履歴」から、識別済みのClaude会話JSONLとCodex rollout JSONL（通常・アーカイブ済み）を提示する。年齢による自動削除は行わない。
+- 元のUnknown / In Use / Review表示を維持する。手動整理は`claude.session.v1` / `codex.rollout.v1`の本体だけを対象にし、rule上Unknown / Protectedのfileは追加しない。
+- 本体は初期選択OFF。AgentのCLI・IDE・アプリ・background処理の終了、履歴喪失、別の会話への参照影響、一覧情報が残る可能性を確認するcheckboxも初期OFF。選択と確認が揃うまで実行不可とする。
+- 関連file・親子session・共有履歴・DB・memory・設定・認証情報を自動追加しない。関連fileは残るため、会話の完全削除や会話単位の容量回収とは表示しない。
+- CodexのDB / indexを更新しない。開けない項目がAgentの一覧に残る場合があり、元のpathへ戻した後のAgentによる再開・一覧復旧も保証しない。
+- Plan時と移動直前にroot・path・symlink・regular file・fingerprint・rule・稼働lockを再検証する。hard linkの本体は除外し、使用中と検出した本体は拒否する。未検出は終了の証明ではない。
+- UIだけでなくCleanupSessionでも手動確認を要求する。標準Trash APIのcheck-and-moveは原子的ではなく、Agent再起動との競合が残る。
+- 既存のPlan全体上限・取消・途中失敗停止・結果別集計を維持する。権限取得に失敗したrootは実行対象に渡さない。
+- 表示は「ゴミ箱へ移動した容量」。空き容量増加とは表示せず、ゴミ箱を空にする操作はユーザーが行う。
+- 検証は隔離した疑似Trashとsynthetic transcriptを使い、実ユーザーの会話を削除しない。署名済みSandboxでのTrash・実Agentの一覧・再開・復元確認は未完了。

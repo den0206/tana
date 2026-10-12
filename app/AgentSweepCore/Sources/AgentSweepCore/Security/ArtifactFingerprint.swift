@@ -13,6 +13,7 @@ public struct FileTimestamp: Hashable, Sendable {
 public struct ArtifactFingerprint: Hashable, Sendable {
     public let deviceID: UInt64
     public let inode: UInt64
+    public let linkCount: UInt64
     public let fileType: UInt32
     public let sizeBytes: Int64
     public let modifiedAt: FileTimestamp
@@ -25,6 +26,7 @@ public struct ArtifactFingerprint: Hashable, Sendable {
         return ArtifactFingerprint(
             deviceID: UInt64(UInt32(bitPattern: st.st_dev)),
             inode: UInt64(st.st_ino),
+            linkCount: UInt64(st.st_nlink),
             fileType: UInt32(st.st_mode & S_IFMT),
             sizeBytes: Int64(st.st_size),
             modifiedAt: FileTimestamp(st.st_mtimespec),

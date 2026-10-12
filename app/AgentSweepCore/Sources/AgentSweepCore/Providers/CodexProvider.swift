@@ -36,7 +36,11 @@ public struct CodexProvider: AgentProvider {
 
         switch first {
         case "sessions", "archived_sessions":
-            if let last = c.last, last.hasPrefix("rollout-"), last.hasSuffix(".jsonl") {
+            let expectedLayout = (first == "sessions" && c.count == 5
+                && c[1].count == 4 && c[2].count == 2 && c[3].count == 2
+                && c[1...3].allSatisfy { $0.allSatisfy { $0.isASCII && $0.isNumber } })
+                || (first == "archived_sessions" && c.count == 2)
+            if expectedLayout, let last = c.last, last.hasPrefix("rollout-"), last.hasSuffix(".jsonl") {
                 let stem = last.dropLast(6)
                 let threadID = String(stem.suffix(36))
                 if PathRules.isUUID(threadID) {
