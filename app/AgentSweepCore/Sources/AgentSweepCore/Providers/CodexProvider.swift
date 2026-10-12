@@ -192,13 +192,15 @@ public struct CodexProvider: AgentProvider {
         var sawMeta = false
         var recognizedFormat = false
         var unsupportedContent = false
+        // As in ClaudeCodeProvider: an unknown record type only matters if no title was found.
+        var unknownRecord = false
         let report = SessionHead.scan(url) { record in
             let kind = record["type"] as? String
             let payload = record["payload"] as? [String: Any]
             if ["session_meta", "event_msg", "response_item", "turn_context", "compacted"].contains(kind ?? "") {
                 if payload != nil { recognizedFormat = true } else { unsupportedContent = true }
             } else {
-                unsupportedContent = true
+                unknownRecord = true
             }
             switch (kind, payload?["type"] as? String) {
             case ("session_meta", _) where payload != nil:
@@ -209,11 +211,13 @@ public struct CodexProvider: AgentProvider {
                 if let text = payload?["message"] as? String { title = SessionInfo.title(from: text) }
                 else { unsupportedContent = true }
             case ("response_item", "message") where payload?["role"] as? String == "user" && title == nil:
-                let result = SessionMessageText.extract(payload?["content"])
-                unsupportedContent = unsupportedContent || result.unsupported
-                if let text = result.text, !text.drop(while: \.isWhitespace).hasPrefix("<") {
-                    title = SessionInfo.title(from: text)
+                // Codex opens a thread with its own "user" message: the AGENTS.md text and tagged context.
+                let result = SessionMessageText.extract(payload?["content"]) { text in
+                    let text = text.drop(while: \.isWhitespace)
+                    return text.hasPrefix("<") || text.hasPrefix("# AGENTS.md instructions for ")
                 }
+                unsupportedContent = unsupportedContent || result.unsupported
+                if let text = result.text { title = SessionInfo.title(from: text) }
             case ("response_item", "message"):
                 if !["user", "assistant", "system", "developer", "tool"].contains(payload?["role"] as? String ?? "") {
                     unsupportedContent = true
@@ -224,7 +228,8 @@ public struct CodexProvider: AgentProvider {
         }
         return SessionInfo(
             projectID: path ?? "", projectPath: path, title: title, isSubagent: isSubagent,
-            titleStatus: report.titleStatus(title: title, recognizedFormat: recognizedFormat, unsupportedContent: unsupportedContent))
+            titleStatus: report.titleStatus(
+                title: title, recognizedFormat: recognizedFormat, unsupportedContent: unsupportedContent || (title == nil && unknownRecord)))
     }
 
     private func classifyPackage(_ c: [String], context: ProviderContext) -> ArtifactClassification {

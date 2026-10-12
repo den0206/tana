@@ -87,15 +87,16 @@ public enum SessionTitleStatus: String, Sendable, Hashable, CaseIterable {
 
 /// Only known text blocks contribute titles; malformed or new shapes are reported separately.
 enum SessionMessageText {
-    static func extract(_ content: Any?) -> (text: String?, unsupported: Bool) {
-        if let text = content as? String { return (text, false) }
+    /// `skip` drops text the agent injected rather than the user typed.
+    static func extract(_ content: Any?, skip: (String) -> Bool = { _ in false }) -> (text: String?, unsupported: Bool) {
+        if let text = content as? String { return (skip(text) ? nil : text, false) }
         guard let blocks = content as? [[String: Any]] else { return (nil, true) }
         var text: String?
         var unsupported = false
         for block in blocks {
             let kind = block["type"] as? String
             if let value = block["text"] as? String {
-                if text == nil && !value.allSatisfy(\.isWhitespace) { text = value }
+                if text == nil && !value.allSatisfy(\.isWhitespace) && !skip(value) { text = value }
                 if let kind, !["text", "input_text", "output_text"].contains(kind) { unsupported = true }
             } else if !["image", "input_image", "image_url", "tool_use", "tool_result"].contains(kind ?? "") {
                 unsupported = true

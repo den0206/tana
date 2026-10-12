@@ -161,6 +161,9 @@ public struct ClaudeCodeProvider: AgentProvider {
         var title: String?
         var recognizedFormat = false
         var unsupportedContent = false
+        // Agents keep adding bookkeeping record types. One only matters if no title was found,
+        // because it might then be where the user's text lives.
+        var unknownRecord = false
         let report = SessionHead.scan(url) { record in
             if path == nil { path = record["cwd"] as? String }
             let kind = record["type"] as? String
@@ -168,7 +171,7 @@ public struct ClaudeCodeProvider: AgentProvider {
                 "queue-operation", "last-prompt", "custom-title"].contains(kind ?? "") {
                 recognizedFormat = true
             } else {
-                unsupportedContent = true
+                unknownRecord = true
             }
             if title == nil, kind == "user", record["isSidechain"] as? Bool != true, record["isMeta"] as? Bool != true {
                 if let message = record["message"] as? [String: Any] {
@@ -183,7 +186,8 @@ public struct ClaudeCodeProvider: AgentProvider {
         }
         return SessionInfo(
             projectID: c[1], projectPath: path, title: title, isSubagent: false,
-            titleStatus: report.titleStatus(title: title, recognizedFormat: recognizedFormat, unsupportedContent: unsupportedContent))
+            titleStatus: report.titleStatus(
+                title: title, recognizedFormat: recognizedFormat, unsupportedContent: unsupportedContent || (title == nil && unknownRecord)))
     }
 
     private func classifyProjects(_ c: [String], context: ProviderContext) -> ArtifactClassification {
