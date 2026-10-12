@@ -546,7 +546,7 @@ CodexProvider
 ```
 
 Providerは、既知の保存形式・分類rule・session関連ファイルの紐付け・終了確認根拠を定義する。
-未知の形式はUnknownとして表示し、Cleanup不可とする。
+未知の形式はUnknownとして表示し、自動提案から除外する。個別regular fileの手動選択とリスク確認による例外は§48に従う。
 新Agent用のProviderはMVPでは用意しない。
 
 ---
@@ -773,8 +773,8 @@ In Use
 Safeは、既知ruleで再取得可能、またはどこからも参照されていないと確認でき、4関門を通過した対象に限定する。初期選択ON。
 古いmtime、`cache`という名前だけをSafeの根拠としない。静止期間は必要条件であり、ruleの一致が先である。
 会話（本体と専用関連file）は削除による損失があるためReview Required、初期選択OFFとする。4関門を通過すれば通常のCleanupで選択できる。
-lock保持中、または静止期間内に変更がある対象はIn Use、ruleに一致しない・用途未確認の対象はUnknownとし、どちらもCleanup不可とする。
-UIでは、ruleで識別できたが稼働状態を確認できないUnknown（「activity not verified」）と、ruleに一致しないUnknown（「not identified」）を分けて表示する。
+lock保持中、静止期間内の変更、またはlockの照会不能はIn UseとしてCleanup不可。ruleに一致しない・用途未確認の対象はUnknownとし、手動選択とリスク確認の場合だけ移動できる（§48）。
+稼働状態の照会不能は In Use、用途の識別不能は Not verified として理由を表示する。
 Safety表示とは別に、現在のpreflightに通ることが実行条件となる。
 
 `inUse` は分類ruleの結果ではなく、`activityStatus` による実行時状態をSafety表示へ反映したものである。
@@ -836,7 +836,7 @@ codex.log.v1
 claude.session.review.v1
 ```
 
-未知schema / path / rule mismatch / provider failureはUnknownとしてCleanup不可。
+未知schema / path / rule mismatch / provider failureはUnknownとして自動提案から除外する。手動の例外でも静止・identity・root・pathの検証は省略しない（§48）。
 対応Agent version / 保存形式ごとに、一覧・再開・再起動・部分移動・復元を検証した範囲を記録する。
 単なるfile移動を、Agentの公式session削除と同じ整合性がある操作とは扱わない。
 
@@ -1301,7 +1301,7 @@ temporary storage growth
 
 ```text
 Protected cannot be selected
-Unknown cannot be cleaned
+Unknown cannot move without explicit selection and risk confirmation
 credential not opened
 root escape rejected
 symlink escape rejected
@@ -1430,7 +1430,7 @@ Version 0.1は以下を満たした場合のみ完成とする。
 - symlink escape不可
 - credential内容を読まない
 - Protected fileをCleanup不可
-- Unknown fileをCleanup不可
+- Unknown fileは手動選択とリスク確認なしではCleanup不可
 - Active / 静止を確認できないfileをCleanup不可
 - 紐付け不能・未許可の関連fileをCleanup不可
 - 各fileを移動する直前のidentity / root / parent / 変更検証あり

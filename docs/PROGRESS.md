@@ -7,7 +7,7 @@
 ## 現在地
 
 v0.1 の実装中。Scan・分類・表示、4関門の安全モデル（`design.md` §48）による Cleanup、アプリからの復元まで実装した。
-`swift test` は55件成功（9 suite）、Sandbox 設定の Debug アプリ build も成功。画面操作は一部しか確認していない。
+macOS CIで `swift test` 全67件成功（11 suite）、署名なしSwiftUI Debug buildも成功。過去の署名済みSandbox Debug build検証は `FEASIBILITY.md` を参照。リデザイン後の画面操作は未確認。
 
 ## 実装済み
 
@@ -70,7 +70,7 @@ v0.1 の実装中。Scan・分類・表示、4関門の安全モデル（`design
 ## UI リデザインの検証（2026-10-12）
 
 - 旧 Settings / Inspector / Agent 別 Restore / 日数メニュー / HTML モックは置き換え後に削除。
-- 仕様の正本は `UI_REDESIGN.md`。macOS / Xcode でのネイティブ型検査・build・描画・Sandbox 操作はこの Linux 環境では未実行。
+- 仕様の正本は `UI_REDESIGN.md`。ネイティブ型検査とbuildはGitHubのmacOS runnerで成功。リデザイン後の描画・Sandbox操作の実機確認は未実行。
 - Linux 上の Swift 6.2 で全 Swift ファイルを構文検査。Core の Linux 向け一時コピーで63テスト成功。Darwin→Glibc、statのfield、autoreleasepool、Trash API、ディレクトリURL比較、volume属性を一時コピーだけで置換。macOS固有のlock・volume判定4テストは除外し、原本のテストは削除・skipしていない。
 - AppModel はOS APIをスタブ化した一時コピーで Swift 6 / MainActor の型検査を通過。これはAppKit / SwiftUIのネイティブ型検査ではない。
-- `.github/workflows/macos.yml` で macOS 26 の Core 全テストと署名なしSwiftUI buildを実行。CI結果は作業完了時に更新。Sandbox / 描画の実機確認は別途必要。
+- `.github/workflows/macos.yml` で macOS 26 の Core 全テストと署名なしSwiftUI buildを実行。全67テスト・SwiftUI build成功（[CI](https://github.com/den0206/agent-sweep/actions/runs/38215044746)、macOS 26.6.2 / arm64）。Sandbox / 描画の実機確認は別途必要。

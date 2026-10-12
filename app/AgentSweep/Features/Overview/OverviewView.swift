@@ -108,7 +108,7 @@ private struct KeepDaysCard: View {
             if keepDays == 1 {
                 Text("Move conversations older than 24 hours.").font(.title2.bold())
             } else {
-                (Text("Keep the last ") + Text(daysLabel).foregroundColor(Palette.limeInk) + Text(" of conversations. Move the rest."))
+                Text("Keep the last \(Text(daysLabel).foregroundColor(Palette.limeInk)) of conversations. Move the rest.")
                     .font(.title2.bold())
             }
             if !model.lastCompletion.isEmpty {
