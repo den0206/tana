@@ -3,7 +3,7 @@ name: macOS checks
 on:
   pull_request:
   push:
-    branches: [main, docs/ui-redesign]
+    branches: [main]
 
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Core tests
         run: swift test --package-path app/AgentSweepCore
       - name: SwiftUI build
