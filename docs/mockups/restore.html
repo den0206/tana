@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recently moved</title>
+<script src="./runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#4a7a00}a:hover{color:#2f5200}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; background: #f7f6f2; font-family: 'Geist', system-ui, sans-serif; color: #17181b; font-size: 14px; display: flex; overflow: hidden">
+<nav aria-label="Sidebar" style="width: 220px; flex-shrink: 0; background: #efede6; padding: 24px 14px; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box">
+<span style="font-weight: 700; font-size: 15px; padding: 0 10px 22px; display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 10px; height: 18px; border-radius: 2px; background: #c8f560"></span>Agent Sweep</span>
+<a href="overview.html" style="padding: 10px; border-radius: 8px; color: #17181b; text-decoration: none">Overview</a>
+<a href="choose.html" style="padding: 10px; border-radius: 8px; color: #17181b; text-decoration: none">Claude Code</a>
+<a href="choose.html?agent=codex" style="padding: 10px; border-radius: 8px; color: #17181b; text-decoration: none">Codex</a>
+<a href="restore.html" aria-current="page" style="margin-top: auto; padding: 10px; border-radius: 8px; background: #e3e8d2; color: #17181b; text-decoration: none; font-weight: 600">Recently moved</a>
+</nav>
+<main style="flex: 1; min-width: 0; padding: 28px 48px 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: baseline; gap: 14px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Recently moved</h1>
+<span style="color: #66655f">Put items back to where they were, while they are still in the Trash.</span>
+</div>
+<div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #fdf4e6; color: #6f3d00; line-height: 1.45">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#a35800" stroke-width="1.6" style="flex-shrink: 0; margin-top: 2px"><path d="M8 1.8L15 14H1z"/><path d="M8 6.5v3.5M8 12v.01"/></svg>
+<span>Quit the agent first. Nothing is overwritten when putting back, but whether the agent lists or resumes a restored conversation is not guaranteed.</span>
+</div>
+
+<div style="flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #66655f">
+<svg aria-hidden="true" width="36" height="36" viewBox="0 0 16 16" fill="none" stroke="#b9b6ad" stroke-width="1.2"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4"/></svg>
+<span style="font-weight: 600; color: #17181b">Nothing to put back</span>
+<span>Items you move to the Trash appear here for 30 days.</span>
+</div>
+</sc-if>
+<sc-for list="{{batches}}" as="b" hint-placeholder-count="2">
+<section style="border-radius: 14px; background: #ffffff; box-shadow: 0 0 0 1px #e8e5dd; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid #f1f0eb; background: #faf9f6">
+<span style="font-weight: 700">{{b.date}}</span>
+<span style="padding: 2px 8px; border-radius: 8px; background: {{b.agentTint}}; font-size: 12px; font-weight: 600">{{b.agent}}</span>
+<span style="color: #66655f; font-size: 13px">{{b.summary}}</span>
+<span style="margin-left: auto; font-size: 12px; color: #8f8e87">{{b.expires}}</span>
+</div>
+<sc-for list="{{b.rows}}" as="r" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px; padding: 11px 18px; border-bottom: 1px solid #f6f5f1">
+<span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 6px; background: {{r.iconBg}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><span style="width: 8px; height: 8px; border-radius: 2px; background: {{r.dot}}"></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{r.fg}}">{{r.title}}</span>
+<span style="font-size: 12px; color: #8f8e87; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.detail}}</span>
+</span>
+<span style="color: #66655f; font-variant-numeric: tabular-nums">{{r.size}}</span>
+<sc-if value="{{r.canPut}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{r.put}}" style="width: 104px; height: 32px; border-radius: 8px; border: 1px solid #e2dfd6; background: #ffffff; font: inherit; font-size: 13px; font-weight: 600; color: #17181b; cursor: pointer">Put Back</button>
+</sc-if>
+<sc-if value="{{r.isBack}}" hint-placeholder-val="{{ false }}">
+<span style="width: 104px; text-align: center; font-size: 12px; font-weight: 600; color: #3f7a00">✓ Put back</span>
+</sc-if>
+<sc-if value="{{r.isGone}}" hint-placeholder-val="{{ false }}">
+<span style="width: 104px; text-align: center; font-size: 12px; color: #8f8e87">Not in Trash</span>
+</sc-if>
+</div>
+</sc-for>
+</section>
+</sc-for>
+</div>
+
+<div style="display: flex; align-items: center; gap: 14px; padding-top: 4px">
+<span style="font-size: 12px; color: #66655f; line-height: 1.5">Records cover the last 20 cleanups and expire after 30 days. Only paths are stored — Agent Sweep keeps no copies.</span>
+<button type="button" onClick="{{clear}}" style="margin-left: auto; height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #e2dfd6; background: #ffffff; font: inherit; color: #b42318; cursor: pointer; white-space: nowrap">Clear Records…</button>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const back = st.back || { r2: true };
+    const STY = { conv: ['#fdf0dc', '#e08a00'], safe: ['#eef5dc', '#7cb518'], unknown: ['#f1ecfb', '#8e63e0'] };
+    const row = (id, kind, title, detail, size, gone) => {
+      const isBack = !!back[id];
+      return { id, title, detail, size, iconBg: STY[kind][0], dot: STY[kind][1],
+        isBack, isGone: !!gone && !isBack, canPut: !gone && !isBack, fg: gone ? '#8f8e87' : '#17181b',
+        put: () => this.setState({ back: { ...back, [id]: true } }) };
+    };
+    const batches = st.cleared ? [] : [
+      { date: 'Today, 14:20', agent: 'Claude Code', agentTint: '#fbe3c2', summary: '5 items · 290 MB', expires: 'Expires Nov 11', rows: [
+        row('r1', 'conv', 'ScanService で directory を一括列挙しているので、batch 単位で UI に流すように直したい', 'agent-sweep · with 4 related folders', '48.2 MB'),
+        row('r2', 'conv', 'trashItem の resultingItemURL を保存して、アプリから元に戻せるようにしたい', 'agent-sweep · with 3 related folders', '36.7 MB'),
+        row('r3', 'conv', 'Codex の rollout に lock file があるときの挙動を調べて', 'agent-sweep · with 1 related folder', '21.3 MB'),
+        row('r4', 'safe', 'shell-snapshots/', '1,163 files', '184 MB')
+      ] },
+      { date: 'Oct 3, 21:05', agent: 'Codex', agentTint: '#e2f2b8', summary: '3 items · 612 MB', expires: 'Expires Nov 2', rows: [
+        row('r5', 'safe', 'releases/0.158.0/', 'Old Codex release', '84 MB'),
+        row('r6', 'safe', 'cache/', '239 files', '445 MB', true),
+        row('r7', 'conv', 'Swift 6 の strict concurrency の警告を全部消して', 'agent-sweep · rollout', '88.4 MB')
+      ] }
+    ];
+    return { batches, isEmpty: batches.length === 0, clear: () => this.setState({ cleared: true }) };
+  }
+}
+</script>
+</body>
+</html>

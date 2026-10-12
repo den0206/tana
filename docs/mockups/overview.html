@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overview · Keep the last N days</title>
+<script src="./runtime.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#4a7a00}a:hover{color:#2f5200}
+@keyframes as-spin{to{transform:rotate(360deg)}}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; background: #f7f6f2; font-family: 'Geist', system-ui, sans-serif; color: #17181b; font-size: 14px; display: flex; overflow: hidden">
+<nav aria-label="Sidebar" style="width: 220px; flex-shrink: 0; background: #efede6; padding: 24px 14px; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box">
+<span style="font-weight: 700; font-size: 15px; padding: 0 10px 22px; display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 10px; height: 18px; border-radius: 2px; background: #c8f560"></span>Agent Sweep</span>
+<a href="overview.html" aria-current="page" style="padding: 10px; border-radius: 8px; background: #e3e8d2; color: #17181b; text-decoration: none; font-weight: 600">Overview</a>
+<a href="choose.html" style="padding: 10px; border-radius: 8px; color: {{navFg}}; text-decoration: none">Claude Code</a>
+<a href="choose.html?agent=codex" style="padding: 10px; border-radius: 8px; color: {{navFg}}; text-decoration: none">Codex</a>
+<a href="restore.html" style="margin-top: auto; padding: 10px; border-radius: 8px; color: #66655f; text-decoration: none">Recently moved</a>
+</nav>
+<main style="flex: 1; min-width: 0; padding: 26px 56px 24px; display: flex; flex-direction: column; gap: 18px">
+
+<div style="display: flex; align-items: center; gap: 12px">
+<sc-if value="{{isScanning}}" hint-placeholder-val="{{ false }}">
+<span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 7px; border: 2px solid #d6d3ca; border-top-color: #17181b; animation: as-spin 0.9s linear infinite; box-sizing: border-box"></span>
+</sc-if>
+<sc-if value="{{showStatusDot}}" hint-placeholder-val="{{ true }}">
+<span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 5px; background: {{statusColor}}"></span>
+</sc-if>
+<span style="font-weight: 600; color: {{statusInk}}">{{statusText}}</span>
+<span style="color: #66655f">{{statusSub}}</span>
+<sc-if value="{{isScanning}}" hint-placeholder-val="{{ false }}">
+<button type="button" style="margin-left: auto; height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid #e2dfd6; background: #ffffff; font: inherit; font-weight: 600; color: #17181b; cursor: pointer">Cancel Scan</button>
+</sc-if>
+<sc-if value="{{showScanBtn}}" hint-placeholder-val="{{ true }}">
+<button type="button" disabled="{{scanDisabled}}" style="margin-left: auto; height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid #e2dfd6; background: #ffffff; font: inherit; font-weight: 600; color: {{scanFg}}; display: flex; align-items: center; gap: 8px; cursor: pointer">
+<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2v3h-3"/></svg>Scan All Agents</button>
+</sc-if>
+</div>
+
+<sc-if value="{{isIncomplete}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 12px; padding: 12px 16px; border-radius: 12px; background: #fdf4e6; color: #6f3d00; line-height: 1.5">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#a35800" stroke-width="1.6" style="flex-shrink: 0; margin-top: 3px"><path d="M8 1.8L15 14H1z"/><path d="M8 6.5v3.5M8 12v.01"/></svg>
+<span>Results cover only the folders that could be read: Codex was not scanned because its folder access expired, and 14 items in ~/.claude could not be read. Totals are partial, and anything depending on unread items is not offered for cleanup.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{isFirstRun}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 40px 0 10px; max-width: 760px">
+<h1 style="margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.12">Choose your agents’ folders<br><span style="color: #66655f; font-weight: 600; font-size: 30px">to see what they are keeping.</span></h1>
+<p style="margin: 0; font-size: 16px; color: #4a4943; line-height: 1.55">Agent Sweep only reads the folders you pick, never sends anything off this Mac, and only ever moves files to the Trash. Select each folder below — they are hidden, so the picker opens right inside your home folder.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{showMain}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 18px; opacity: {{mainOpacity}}">
+<h1 style="margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.12">{{headPre}} <span style="background: #c8f560; padding: 0 10px; border-radius: 8px">{{daysLabel}}</span><br><span style="color: #66655f; font-weight: 600; font-size: 30px">{{headPost}}</span></h1>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div aria-hidden="true" style="display: flex; align-items: flex-end; gap: 4px; height: 120px">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="20">
+<span style="flex: 1; height: {{b.h}}; border-radius: 4px 4px 0 0; background: {{b.color}}"></span>
+</sc-for>
+</div>
+<label style="display: flex; flex-direction: column">
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Days of conversations to keep</span>
+<input type="range" min="1" max="{{oldestDays}}" step="1" value="{{sliderValue}}" onInput="{{onSlide}}" disabled="{{isScanning}}" style="width: 100%; accent-color: #17181b; direction: rtl; margin: 0">
+</label>
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #66655f"><span>{{oldestLabel}}</span><span>Today</span></div>
+<p style="margin: 2px 0 0; color: #4a4943; line-height: 1.5">Conversations last changed more than <b style="font-weight: 700; color: #17181b">{{agoLabel}}</b> ago (orange) move to the Trash in one go, along with the safe-to-remove files. You can put them back for 30 days.</p>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<div role="group" aria-label="Presets" style="display: flex; gap: 6px">
+<sc-for list="{{presets}}" as="p" hint-placeholder-count="3">
+<button type="button" onClick="{{p.pick}}" aria-pressed="{{p.on}}" style="height: 38px; padding: 0 16px; border-radius: 19px; border: 0; background: {{p.bg}}; color: {{p.fg}}; box-shadow: {{p.ring}}; font: inherit; font-weight: 600; cursor: pointer">{{p.label}}</button>
+</sc-for>
+</div>
+<span style="margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px">
+<span style="font-size: 24px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">{{moveLabel}}</span>
+<span style="color: #66655f">{{moveDetail}}</span>
+</span>
+<a href="choose.html?startSheet=review" style="height: 46px; padding: 0 20px; border-radius: 10px; background: #17181b; color: #f7f6f2; text-decoration: none; display: flex; align-items: center; gap: 8px; font-weight: 700">
+<svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4"/></svg>Move to Trash…</a>
+</div>
+</div>
+</sc-if>
+
+<section aria-labelledby="ov-folders" style="margin-top: auto; border-radius: 14px; background: #ffffff; box-shadow: {{folderRing}}; overflow: hidden">
+<div style="display: flex; align-items: center; padding: 12px 18px; border-bottom: 1px solid #f1f0eb">
+<h2 id="ov-folders" style="margin: 0; font-size: 14px; font-weight: 600">Agent folders</h2>
+<span style="margin-left: 10px; font-size: 12px; color: #66655f">Agent Sweep only reads folders you choose.</span>
+</div>
+<sc-for list="{{folders}}" as="f" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid #f6f5f1">
+<span style="width: 110px; font-weight: 600">{{f.agent}}</span>
+<span style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0">
+<span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: {{f.dot}}; flex-shrink: 0"></span>
+<span style="font-family: ui-monospace, Menlo, monospace; font-size: 13px">{{f.path}}</span>
+<span style="font-size: 12px; color: {{f.statusColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{f.status}}</span>
+</span>
+<span style="width: 72px; text-align: right; font-variant-numeric: tabular-nums; color: #66655f">{{f.size}}</span>
+<button type="button" style="height: 32px; padding: 0 12px; border-radius: 8px; border: {{f.btnBorder}}; background: {{f.btnBg}}; color: {{f.btnFg}}; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap">{{f.action}}</button>
+</div>
+</sc-for>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scanState":{"editor":"enum","options":["complete","firstRun","scanning","incomplete"],"default":"complete"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const scan = this.props.scanState || 'complete';
+    const OLDEST = 140; // age in days of this user's oldest conversation — the slider's far end
+    const days = st.days ?? 30;
+    const weeks = [96, 140, 88, 120, 74, 160, 210, 130, 95, 180, 240, 150, 110, 205, 260, 170, 230, 190, 140, 120];
+    const convs = [6, 9, 5, 8, 4, 10, 13, 9, 6, 11, 15, 9, 7, 12, 16, 10, 14, 12, 9, 8];
+    const partialFactor = scan === 'incomplete' ? 0.42 : 1;
+    const max = Math.max(...weeks);
+    let mb = 0, n = 0;
+    const bars = weeks.map((w0, i) => {
+      const w = w0 * 0.6 * partialFactor;
+      const ageStart = (weeks.length - 1 - i) * 7;
+      const moves = ageStart >= days && scan !== 'scanning';
+      if (moves) { mb += w; n += Math.round(convs[i] * partialFactor); }
+      return { h: Math.round(w0 / max * 116 * (scan === 'scanning' ? 0.5 : partialFactor)) + 'px', color: scan === 'scanning' ? '#e6e3da' : moves ? '#e08a00' : '#d6d3ca' };
+    });
+    const safe = scan === 'incomplete' ? 212 : 824;
+    const fmt = (v) => v >= 1000 ? (v / 1000).toFixed(2) + ' GB' : Math.round(v) + ' MB';
+    const preset = (d, label) => ({ label, on: days === d ? 'true' : 'false', bg: days === d ? '#17181b' : '#ffffff', fg: days === d ? '#f7f6f2' : '#17181b', ring: days === d ? 'none' : '0 0 0 1px #e2dfd6', pick: () => this.setState({ days: d }) });
+    const quiet = { btnBorder: '1px solid #e2dfd6', btnBg: '#ffffff', btnFg: '#17181b' };
+    const primary = { btnBorder: '0', btnBg: '#17181b', btnFg: '#f7f6f2' };
+    const ok = (agent, path, size) => ({ agent, path, status: 'Access granted', statusColor: '#3f7a00', dot: '#7cb518', size, action: 'Change…', ...quiet });
+    const addRow = { agent: 'Other folder', path: '—', status: 'Add another agent folder, e.g. a second CODEX_HOME', statusColor: '#66655f', dot: '#d6d3ca', size: '', action: 'Add Folder…', ...quiet };
+    const FOLDERS = {
+      complete: [ok('Claude Code', '~/.claude', '1.12 GB'), ok('Codex', '~/.codex', '1.72 GB'), addRow],
+      scanning: [
+        { ...ok('Claude Code', '~/.claude', ''), status: 'Scanning… 7,912 items', statusColor: '#4a4943' },
+        { ...ok('Codex', '~/.codex', ''), status: 'Scanning… 4,496 items', statusColor: '#4a4943' }, addRow],
+      incomplete: [
+        { ...ok('Claude Code', '~/.claude', '1.12 GB'), status: 'Scanned · 14 items could not be read', statusColor: '#a35800', dot: '#e08a00' },
+        { agent: 'Codex', path: '~/.codex', status: 'Access expired after restart — select the folder again', statusColor: '#b42318', dot: '#d92d20', size: '', action: 'Select Again…', ...primary },
+        addRow],
+      firstRun: [
+        { agent: 'Claude Code', path: '~/.claude', status: 'Found — access not granted', statusColor: '#a35800', dot: '#e08a00', size: '', action: 'Select ~/.claude…', ...primary },
+        { agent: 'Codex', path: '~/.codex', status: 'Found — access not granted', statusColor: '#a35800', dot: '#e08a00', size: '', action: 'Select ~/.codex…', ...primary },
+        { agent: 'Other folder', path: '—', status: 'Not found? Add any agent folder by hand', statusColor: '#66655f', dot: '#d6d3ca', size: '', action: 'Add Folder…', ...quiet }]
+    };
+    const STATUS = {
+      complete: { text: 'Scan complete', sub: 'Today 13:20 · 2.84 GB in 18,402 files', color: '#7cb518', ink: '#3f7a00' },
+      scanning: { text: 'Scanning Claude Code and Codex…', sub: '12,408 items so far', color: '#17181b', ink: '#17181b' },
+      incomplete: { text: 'Scan incomplete', sub: 'Today 13:20 · partial results: 1.12 GB in 9,214 files', color: '#e08a00', ink: '#a35800' },
+      firstRun: { text: 'Ready to scan', sub: 'Select at least one agent folder first', color: '#d6d3ca', ink: '#17181b' }
+    };
+    const S = STATUS[scan];
+    return {
+      isScanning: scan === 'scanning', isIncomplete: scan === 'incomplete', isFirstRun: scan === 'firstRun',
+      showStatusDot: scan !== 'scanning', showScanBtn: scan !== 'scanning',
+      statusText: S.text, statusSub: S.sub, statusColor: S.color, statusInk: S.ink,
+      scanDisabled: scan === 'firstRun', scanFg: scan === 'firstRun' ? '#b9b6ad' : '#17181b',
+      navFg: scan === 'firstRun' ? '#b9b6ad' : '#17181b',
+      showMain: scan !== 'firstRun', mainOpacity: scan === 'scanning' ? '0.4' : '1',
+      folderRing: scan === 'firstRun' ? '0 0 0 2px #c8f560' : '0 0 0 1px #e8e5dd',
+      folders: FOLDERS[scan],
+      headPre: days <= 1 ? 'Sweep' : 'Keep the last',
+      daysLabel: days <= 1 ? 'every' : days + ' days',
+      headPost: days <= 1 ? 'conversation older than 24 hours.' : 'of conversations. Sweep the rest.',
+      agoLabel: days <= 1 ? '24 hours' : days >= 14 && days % 7 === 0 ? (days / 7) + ' weeks' : days + ' days',
+      oldestDays: OLDEST, oldestLabel: 'Oldest · May 25 (' + OLDEST + ' days ago)',
+      sliderValue: days,
+      onSlide: (e) => this.setState({ days: Number(e.target.value) }),
+      bars,
+      presets: [preset(7, '7 days'), preset(30, '30 days'), preset(90, '90 days'), preset(1, 'All')],
+      moveLabel: scan === 'scanning' ? '—' : fmt(mb + safe) + ' selected',
+      moveDetail: scan === 'scanning' ? 'Appears when the scan finishes' : n + ' conversations + ' + fmt(safe) + ' safe to remove'
+    };
+  }
+}
+</script>
+</body>
+</html>

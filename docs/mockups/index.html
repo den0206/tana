@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Sweep — UI mockups</title>
+<style>
+:root { --ink: #17181b; --muted: #66655f; --paper: #f7f6f2; --line: #e2dfd6; --lime: #c8f560; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", system-ui, sans-serif; }
+main { max-width: 1320px; margin: 0 auto; padding: 40px 24px 64px; }
+h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.02em; }
+p.lead { margin: 0 0 32px; color: var(--muted); line-height: 1.6; }
+h2 { margin: 36px 0 14px; font-size: 18px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 20px; }
+a.card { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px var(--line); color: inherit; text-decoration: none; }
+a.card:hover { box-shadow: 0 0 0 2px var(--lime); }
+.thumb { position: relative; width: 100%; aspect-ratio: 1280 / 800; overflow: hidden; border-radius: 8px; background: var(--paper); }
+.thumb iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; border: 0; transform-origin: 0 0; pointer-events: none; }
+.name { font-weight: 600; }
+.desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
+code { font-size: 12px; background: #eeece6; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Agent Sweep — UI mockups</h1>
+<p class="lead">2026-10-12 に決定したデザインの HTML モックです。各カードを開くと実際に操作できます（選択・タブ・Move to Trash・Put Back など）。数値と会話内容は見本です。仕様は <code>docs/UI_REDESIGN.md</code> を参照してください。</p>
+
+<h2>メインの流れ</h2>
+<div class="grid">
+<a class="card" href="overview.html"><div class="thumb"><iframe src="overview.html" loading="lazy" title="Overview"></iframe></div><span class="name">1 · Overview</span><span class="desc">スライダーで「何日分残すか」を決め、そのまま Move to Trash。下にフォルダの許可状態。</span></a>
+<a class="card" href="choose.html"><div class="thumb"><iframe src="choose.html" loading="lazy" title="Choose"></iframe></div><span class="name">2 · Agent 画面（会話）</span><span class="desc">4種別タブ。会話はプロジェクト一覧 + 吹き出し。「files move with it」で中身を開閉。</span></a>
+<a class="card" href="choose.html?startSheet=review"><div class="thumb"><iframe src="choose.html?startSheet=review" loading="lazy" title="Move to Trash"></iframe></div><span class="name">3 · Move to Trash シート</span><span class="desc">既存の CleanupReviewView と同じ内容。未確認ファイルは確認チェック必須。</span></a>
+<a class="card" href="choose.html?startSheet=running"><div class="thumb"><iframe src="choose.html?startSheet=running" loading="lazy" title="Moving"></iframe></div><span class="name">4 · 移動中</span><span class="desc">進捗バーと各行の状態。Stop で残りを移動せずに終了。</span></a>
+<a class="card" href="choose.html?startSheet=done"><div class="thumb"><iframe src="choose.html?startSheet=done" loading="lazy" title="Finished"></iframe></div><span class="name">5 · 完了</span><span class="desc">全件移動。Recently moved への導線。</span></a>
+<a class="card" href="restore.html"><div class="thumb"><iframe src="restore.html" loading="lazy" title="Recently moved"></iframe></div><span class="name">6 · Recently moved</span><span class="desc">掃除ごとの一覧と Put Back。記録の消去もここ（Settings から移動）。</span></a>
+</div>
+
+<h2>Agent 画面のバリエーション</h2>
+<div class="grid">
+<a class="card" href="choose.html?agent=codex"><div class="thumb"><iframe src="choose.html?agent=codex" loading="lazy" title="Codex"></iframe></div><span class="name">Codex の会話</span><span class="desc">添付は Rollout と Generated images。シートに D4 の注意。</span></a>
+<a class="card" href="choose.html?startTab=safe"><div class="thumb"><iframe src="choose.html?startTab=safe" loading="lazy" title="Safe"></iframe></div><span class="name">Safe to remove タブ</span><span class="desc">既存と同じファイルツリー。最初から全選択。</span></a>
+<a class="card" href="choose.html?startTab=unknown"><div class="thumb"><iframe src="choose.html?startTab=unknown" loading="lazy" title="Not verified"></iframe></div><span class="name">Not verified タブ</span><span class="desc">最初は未選択。移動時にリスク確認。</span></a>
+<a class="card" href="choose.html?startTab=keep"><div class="thumb"><iframe src="choose.html?startTab=keep" loading="lazy" title="Kept"></iframe></div><span class="name">Kept タブ</span><span class="desc">選択不可。鍵アイコンと理由のみ。</span></a>
+<a class="card" href="choose.html?startTab=safe&amp;startPop=f-sh1"><div class="thumb"><iframe src="choose.html?startTab=safe&amp;startPop=f-sh1" loading="lazy" title="File details"></iframe></div><span class="name">ファイルの詳細</span><span class="desc">ファイル名を押すとポップオーバー。常設 Inspector の代わり。</span></a>
+</div>
+
+<h2>状態の画面</h2>
+<div class="grid">
+<a class="card" href="overview.html?scanState=firstRun"><div class="thumb"><iframe src="overview.html?scanState=firstRun" loading="lazy" title="First run"></iframe></div><span class="name">初回（未許可）</span><span class="desc">フォルダを選ぶまで Scan は押せない。</span></a>
+<a class="card" href="overview.html?scanState=scanning"><div class="thumb"><iframe src="overview.html?scanState=scanning" loading="lazy" title="Scanning"></iframe></div><span class="name">スキャン中</span><span class="desc">件数つきの進行表示と Cancel Scan。</span></a>
+<a class="card" href="overview.html?scanState=incomplete"><div class="thumb"><iframe src="overview.html?scanState=incomplete" loading="lazy" title="Incomplete"></iframe></div><span class="name">途中で終了 / 許可切れ</span><span class="desc">部分集計の注意と、フォルダの選び直し。</span></a>
+<a class="card" href="choose.html?startSheet=partial"><div class="thumb"><iframe src="choose.html?startSheet=partial" loading="lazy" title="Partial"></iframe></div><span class="name">一部失敗</span><span class="desc">Skipped / Failed と理由を行ごとに表示。</span></a>
+</div>
+</main>
+<script>
+function fit() {
+  document.querySelectorAll('.thumb').forEach(function (t) {
+    var f = t.querySelector('iframe');
+    f.style.transform = 'scale(' + (t.clientWidth / 1280) + ')';
+  });
+}
+window.addEventListener('resize', fit);
+fit();
+</script>
+</body>
+</html>

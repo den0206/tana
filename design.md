@@ -1846,3 +1846,11 @@ Sandboxではprocessを観測できず、証明を要求する設計ではCleanu
 5. 署名済みSandbox buildで、`trashItem` の移動先URLから元へ戻せるか。→ ad-hoc署名のSandbox Debug buildで、同一起動内・再起動後とも成功（`docs/FEASIBILITY.md`）。配布用署名では未確認。
 
 やらないこと: 永久削除、Trashを空にする操作、定期実行、worktreeとbuild生成物の削除、ユーザー定義の除外リスト、mtimeだけを根拠にしたSafe判定。
+
+# 49. UI リデザイン（2026-10-12）
+
+画面構成・配色・各画面の仕様と SwiftUI の実装案は `docs/UI_REDESIGN.md`、HTML モックは `docs/mockups/index.html` にある。§48 への影響は次のとおり（安全モデル自体は変えない）。
+
+- D2 の一括選択は、7 / 30 / 90 日のメニューから、Overview のスライダー（1日〜最古の会話、プリセット 7 / 30 / 90 / All）に変える。静止期間は変えない。
+- Overview から直接 Move to Trash できる。Safe 項目は含め、Not verified は含めない。
+- Settings シーンを廃止する。フォルダ設定は Overview に、復元記録の消去は Recently moved に移す。
