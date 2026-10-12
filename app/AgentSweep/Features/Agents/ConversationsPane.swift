@@ -5,6 +5,8 @@ struct ConversationsPane: View {
     @Environment(AppModel.self) private var model
     let agent: AgentID
     @State private var selectedProject: String?
+    /// The conversation whose transcript is open in place of the bubble list.
+    @State private var openSessionID: String?
 
     private struct Project: Identifiable {
         let id: String
@@ -37,9 +39,16 @@ struct ConversationsPane: View {
             }
             .frame(width: 280)
             Palette.ring.frame(width: 1)
-            if let current {
+            if let current, let open = current.sessions.first(where: { $0.id == openSessionID }) {
+                TranscriptView(
+                    session: open, project: current.name, root: model.grantedRoots.first { $0.id == open.rootID },
+                    onClose: { openSessionID = nil })
+                    .id(open.id)
+            } else if let current {
                 // A fresh scroll view per project, so the list always opens at its newest conversation.
-                ProjectConversations(project: current.name, path: current.id, sessions: current.sessions, bytes: current.bytes)
+                ProjectConversations(
+                    project: current.name, path: current.id, sessions: current.sessions, bytes: current.bytes,
+                    onOpen: { openSessionID = $0 })
                     .id(current.id)
             } else {
                 ContentUnavailableView("No conversations", systemImage: "bubble.left.and.bubble.right")
@@ -58,7 +67,10 @@ struct ConversationsPane: View {
         // The badge counts what can be moved: conversations in use or changed in the last 24 hours are left out.
         let ids = Set(project.sessions.filter { $0.isOlder(thanDays: 1) }.compactMap { $0.transcript.flatMap(model.cleanupGroupID) })
         let picked = ids.intersection(model.cleanupSelection).count
-        return Button { selectedProject = project.id } label: {
+        return Button {
+            selectedProject = project.id
+            openSessionID = nil
+        } label: {
             HStack(spacing: 12) {
                 Text(project.id.isEmpty ? "—" : String(project.name.prefix(1)).uppercased()).fontWeight(.bold)
                     .frame(width: 38, height: 38).background(tint, in: .circle)
@@ -94,6 +106,7 @@ private struct ProjectConversations: View {
     let path: String
     let sessions: [SessionSummary]
     let bytes: Int64
+    let onOpen: (SessionSummary.ID) -> Void
 
     /// Claude Code keeps one folder of transcripts per project. Codex files them by date, so the
     /// only per-project location it has is the working directory.
@@ -134,7 +147,9 @@ private struct ProjectConversations: View {
                                 Text(day?.shortDay ?? "Unknown date").font(.system(size: 12)).foregroundStyle(Palette.muted)
                                     .padding(.horizontal, 12).padding(.vertical, 3).background(Palette.chip, in: .capsule)
                             }
-                            SessionBubbleRow(session: session, bubbleWidth: (geometry.size.width - 56 - 40) * 0.84)
+                            SessionBubbleRow(
+                                session: session, bubbleWidth: (geometry.size.width - 56 - 40) * 0.84,
+                                onOpen: { onOpen(session.id) })
                         }
                         if model.results.omittedSessionCount > 0 {
                             Text("Some conversations exceed the summary limit and are not listed.")
@@ -153,6 +168,7 @@ private struct SessionBubbleRow: View {
     @Environment(AppModel.self) private var model
     let session: SessionSummary
     let bubbleWidth: CGFloat
+    let onOpen: () -> Void
     @State private var showsFiles = false
 
     private var ids: Set<CleanupGroup.ID> {
@@ -190,10 +206,13 @@ private struct SessionBubbleRow: View {
                     else if !on { shape.strokeBorder(Palette.ring) }
                 }
                 .contentShape(shape)
-                .onTapGesture {
-                    guard !locked, !model.isScanning, model.cleanup == nil else { return }
-                    if on { model.cleanupSelection.subtract(ids) } else { model.cleanupSelection.formUnion(ids) }
-                }
+                // The bubble opens the transcript; the circle beside it selects the conversation.
+                .onTapGesture(perform: onOpen)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Opens the conversation")
+                .accessibilityAction(perform: onOpen)
+                .help("Open conversation")
                 Button { showsFiles.toggle() } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "arrowtriangle.right.fill").font(.system(size: 7))
@@ -231,6 +250,7 @@ private struct SessionBubbleRow: View {
                 Text(meta(info))
                 Text(session.bytes.fileSize).fontWeight(.bold).monospacedDigit()
                     .foregroundStyle(locked ? Palette.muted : on ? Palette.limeInk : Palette.ink)
+                Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).accessibilityHidden(true)
             }
             .font(.system(size: 11)).lineLimit(1)
             .foregroundStyle(locked ? Palette.faint : on ? Color(hex: 0x4a6a12) : Palette.faint)
