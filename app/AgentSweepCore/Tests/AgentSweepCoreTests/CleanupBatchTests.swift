@@ -41,7 +41,7 @@ private final class BatchFixture: @unchecked Sendable {
         return CleanupBatchSession(
             plans: plans, groupIDs: Set(plans.values.flatMap(\.groups).map(\.id)), roots: roots, providers: AgentProviders.all,
             trash: { source in
-                if failClaude && source.path.hasPrefix(claudeRoot.path + "/") { throw CocoaError(.fileWriteUnknown) }
+                if failClaude && source.resolvingSymlinksInPath().path.hasPrefix(claudeRoot.resolvingSymlinksInPath().path + "/") { throw CocoaError(.fileWriteUnknown) }
                 let target = destination.appending(path: UUID().uuidString)
                 try FileManager.default.moveItem(at: source, to: target)
                 return target
