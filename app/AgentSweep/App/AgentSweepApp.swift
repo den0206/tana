@@ -20,9 +20,10 @@ struct AgentSweepApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .frame(minWidth: 900, minHeight: 560)
+                .frame(minWidth: 1120, minHeight: 680)
         }
-        .defaultSize(width: 1240, height: 780)
+        .defaultSize(width: 1280, height: 800)
+        .windowStyle(.hiddenTitleBar)
 
         .commands {
             CommandGroup(replacing: .appSettings) {

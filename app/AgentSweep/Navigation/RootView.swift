@@ -18,7 +18,10 @@ struct RootView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Palette.paper)
+            // The title bar is hidden, so content starts at the window's top edge.
+            .ignoresSafeArea(.container, edges: .top)
         }
+        .font(.system(size: 14))
         .foregroundStyle(Palette.ink)
         .tint(Palette.check)
         .preferredColorScheme(.light)
@@ -42,35 +45,45 @@ private struct SidebarView: View {
     @Binding var selection: AppRoute?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 RoundedRectangle(cornerRadius: 2).fill(Palette.lime).frame(width: 10, height: 18)
                     .accessibilityHidden(true)
-                Text("Agent Sweep").font(.headline)
+                Text("Agent Sweep").font(.system(size: 15, weight: .bold))
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 20)
-            List(selection: $selection) {
-                Label("Overview", systemImage: "gauge.with.dots.needle.33percent").tag(AppRoute.overview)
-                Section("Agents") {
-                    ForEach(AgentID.allCases) { agent in
-                        HStack {
-                            Text(agent.displayName)
-                            Spacer()
-                            if model.lastCompletion[agent] != nil {
-                                Text(model.results.total(agent: agent).bytes.formatted(.byteCount(style: .file)))
-                                    .font(.caption).foregroundStyle(Palette.muted)
-                            }
-                        }
-                        .tag(AppRoute.agent(agent))
-                    }
-                }
-                Label("Recently moved · \(model.restoreBatches.count)", systemImage: "arrow.uturn.backward")
-                    .tag(AppRoute.recentlyMoved)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 22)
+            link("Overview", .overview)
+            ForEach(AgentID.allCases) { agent in
+                // Before any folder is granted the agent pages have nothing to show.
+                link(agent.displayName, .agent(agent), color: model.grantedRoots.isEmpty ? Palette.disabled : Palette.ink)
             }
-            .scrollContentBackground(.hidden)
+            Spacer(minLength: 0)
+            link("Recently moved", .recentlyMoved, color: Palette.muted)
         }
+        .padding(.horizontal, 14)
+        // Clears the window buttons.
+        .padding(.top, 44)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Palette.sidebar)
-        .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
+        .ignoresSafeArea(.container, edges: .top)
+        .toolbar(removing: .sidebarToggle)
+        .navigationSplitViewColumnWidth(220)
+    }
+
+    private func link(_ title: String, _ route: AppRoute, color: Color = Palette.ink) -> some View {
+        let selected = (selection ?? .overview) == route
+        return Button { selection = route } label: {
+            Text(title)
+                .fontWeight(selected ? .semibold : .regular)
+                .foregroundStyle(selected ? Palette.ink : color)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(selected ? Palette.navSelected : .clear, in: .rect(cornerRadius: 8))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

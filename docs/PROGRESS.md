@@ -7,7 +7,7 @@
 ## 現在地
 
 v0.1 の実装中。Scan・分類・表示、4関門の安全モデル（`design.md` §48）による Cleanup、アプリからの復元まで実装した。
-macOS CIで Core 全テストと署名なしSwiftUI Debug buildを検証する。最新結果はPRのチェックを参照。過去の署名済みSandbox Debug build検証は `FEASIBILITY.md` を参照。リデザイン後の画面操作は未確認。
+macOS CIで Core 全テストと署名なしSwiftUI Debug buildを検証する。過去の署名済みSandbox Debug build検証は `FEASIBILITY.md` を参照。UI の仕様は `UI_REDESIGN.md`。
 
 ## 実装済み
 
@@ -46,7 +46,8 @@ macOS CIで Core 全テストと署名なしSwiftUI Debug buildを検証する�
 | Codex: rollout がない thread の一覧・再開（§48 検証1） | 未確認。DB / index は更新しない | design §48 D4 |
 | Claude: 放置した session への再入力、Trash から戻した会話の再開（§48 検証3・4） | 未確認 | |
 | Sandbox: bookmark 失効時の再選択、配布用署名の build | 未確認 | |
-| 画面: 共通Review の確認・Stop・部分失敗、Recently moved、未確認 file の確認 | 未操作 | |
+| 画面: Overview、Agent 画面の4タブ、確認シートの確認段階、空の Recently moved | 確認済み（署名なし Debug build、実データ） | |
+| 画面: 確認シートの実行・Stop・部分失敗、復元、未確認 file のリスク確認、スキャン中・途中終了の表示 | 未操作 | |
 
 ## 実データでの見込み（2026-10-12、読み取り専用の Plan）
 
@@ -66,19 +67,3 @@ macOS CIで Core 全テストと署名なしSwiftUI Debug buildを検証する�
 - 空の `session-env/<id>` フォルダは Scan に現れないため残る（容量は0）。
 - `.tmp/git-*` は `HEAD` 以外の file があれば拒否するが、`HEAD` の内容と空フォルダの名前は検査していない。
 - 一覧に出る file は区分ごとに容量の大きい500件まで。漏れた分は合計にだけ含まれる。
-
-## UI リデザインの検証（2026-10-12）
-
-- 旧 Settings / Inspector / Agent 別 Restore / 日数メニュー / HTML モックは置き換え後に削除。
-- 仕様の正本は `UI_REDESIGN.md`。ネイティブ型検査とbuildはGitHubのmacOS runnerで成功。リデザイン後の描画・Sandbox操作の実機確認は未実行。
-- Linux 上の Swift 6.2 で全 Swift ファイルを構文検査。Core の Linux 向け一時コピーで63テスト成功。Darwin→Glibc、statのfield、autoreleasepool、Trash API、ディレクトリURL比較、volume属性を一時コピーだけで置換。macOS固有のlock・volume判定4テストは除外し、原本のテストは削除・skipしていない。
-- AppModel はOS APIをスタブ化した一時コピーで Swift 6 / MainActor の型検査を通過。これはAppKit / SwiftUIのネイティブ型検査ではない。
-- `.github/workflows/macos.yml` で macOS 26 の Core 全テストと署名なしSwiftUI buildを実行。全67テスト・SwiftUI build成功（[CI](https://github.com/den0206/agent-sweep/actions/runs/38215044746)、macOS 26.6.2 / arm64）。Sandbox / 描画の実機確認は別途必要。
-
-## タイトル取得状態と回帰テスト（2026-10-12）
-
-- タイトルの取得済み・ユーザーテキストなし・読み取り上限・解析不能・未対応形式・読取不能を区別。会話一覧・詳細・確認シートで共通表示。
-- 先頭1MiB・1record 64KiBの上限を厳密化。LF / CRLF・末尾改行なしを扱い、上限で切れたrecordを解析しない。symlink・FIFO等は開いて読まない。
-- Codexでmetadataがない場合にも最初のユーザー発言を保持。取得状態は分類・静止期間・Cleanup可否には影響しない。
-- 独自の合成データによる22回帰テストを追加。Unicode、破損、byte/record境界、読取不能、非通常file、繰り返しscan・取消、保持上限後の会話集計を検証。
-- Linux向け一時コピーのタイトル関連27テスト（既存5＋追加22）と全42ファイルのSwift構文検査に成功。ネイティブの全テスト・SwiftUI buildはPRのmacOS CIで確認する。

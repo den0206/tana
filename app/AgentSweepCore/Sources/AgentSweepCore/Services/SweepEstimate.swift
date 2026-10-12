@@ -11,6 +11,8 @@ public struct SweepEstimate: Sendable {
     public let conversations: ScanTotal
     public let safeFiles: ScanTotal
     public let maximumKeepDays: Int
+    /// Latest change of the oldest conversation, for the slider's far-end label.
+    public let oldest: Date?
     public let canAdjustDays: Bool
     public let weeks: [SessionAgeBucket]
 
@@ -19,6 +21,7 @@ public struct SweepEstimate: Sendable {
     public init(store: ScanResultStore, keepDays: Int, now: Date = Date()) {
         let sessions = AgentID.allCases.flatMap { store.sessions(agent: $0) }.filter { $0.transcript != nil }
         let oldest = sessions.compactMap(\.modifiedAt).min()
+        self.oldest = oldest
         let age = oldest.map { max(0, now.timeIntervalSince($0) / 86_400) } ?? 0
         maximumKeepDays = max(1, Int(ceil(age)))
         canAdjustDays = age > 1

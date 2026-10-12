@@ -8,52 +8,45 @@ struct ConversationsPane: View {
 
     private struct Project: Identifiable {
         let id: String
+        /// Newest first.
         let sessions: [SessionSummary]
         var bytes: Int64 { sessions.reduce(0) { $0 + $1.bytes } }
-    }
-    private struct Day: Identifiable {
-        let id: Date
-        let sessions: [SessionSummary]
+        var name: String { id.isEmpty ? "Unknown project" : URL(fileURLWithPath: id).lastPathComponent }
     }
 
     var body: some View {
         let sessions = model.results.sessions(agent: agent).filter { $0.transcript != nil }
-        let projects = Dictionary(grouping: sessions, by: projectID).map { Project(id: $0.key, sessions: $0.value) }
-            .sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
-        let visible = sessions.filter { selectedProject == nil || projectID($0) == selectedProject }
-        let days = Dictionary(grouping: visible) { Calendar.current.startOfDay(for: $0.modifiedAt ?? .distantPast) }
-            .map { Day(id: $0.key, sessions: $0.value.sorted { ($0.modifiedAt ?? .distantPast) > ($1.modifiedAt ?? .distantPast) }) }
-            .sorted { $0.id > $1.id }
-        HStack(alignment: .top, spacing: 20) {
+        let projects = Dictionary(grouping: sessions, by: projectID)
+            .map { Project(id: $0.key, sessions: $0.value.sorted { ($0.modifiedAt ?? .distantPast) > ($1.modifiedAt ?? .distantPast) }) }
+            .sorted { ($0.sessions.first?.modifiedAt ?? .distantPast, $1.id) > ($1.sessions.first?.modifiedAt ?? .distantPast, $0.id) }
+        let current = projects.first { $0.id == selectedProject } ?? projects.first
+        HStack(spacing: 0) {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 6) {
-                    projectButton(id: nil, title: "All projects", count: sessions.count, bytes: sessions.reduce(0) { $0 + $1.bytes })
-                    ForEach(projects) { project in
-                        projectButton(id: project.id, title: project.id.isEmpty ? "Unknown project" : RealHome.abbreviate(URL(fileURLWithPath: project.id)), count: project.sessions.count, bytes: project.bytes)
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    Text("PROJECTS").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
+                        .padding(.horizontal, 10).padding(.bottom, 8)
+                    // Avatar colours follow the list order, as in the design; grey marks an unknown project.
+                    let tints: [UInt32] = [0xe2f2b8, 0xfbe3c2, 0xe2dcf7, 0xd6ecf7]
+                    ForEach(Array(projects.enumerated()), id: \.element.id) { index, project in
+                        projectButton(
+                            project, tint: Color(hex: project.id.isEmpty ? 0xeeece6 : tints[index % tints.count]),
+                            isOpen: project.id == current?.id)
                     }
                 }
-            }.frame(width: 190)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    ForEach(days) { day in
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text(day.id == Calendar.current.startOfDay(for: .distantPast) ? "Unknown date" : day.id.formatted(date: .abbreviated, time: .omitted))
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 10).padding(.vertical, 5)
-                                .background(Palette.sidebar, in: .capsule)
-                            ForEach(day.sessions) { session in SessionBubbleRow(session: session) }
-                        }
-                    }
-                    if days.isEmpty { ContentUnavailableView("No conversations", systemImage: "bubble.left.and.bubble.right") }
-                    if model.results.omittedSessionCount > 0 {
-                        Text("Some conversations exceed the summary limit and are not listed.").font(.caption).foregroundStyle(Palette.review)
-                    }
-                }.padding(.trailing, 4)
+                .padding(.horizontal, 12).padding(.vertical, 14)
+            }
+            .frame(width: 280)
+            Palette.ring.frame(width: 1)
+            if let current {
+                // A fresh scroll view per project, so the list always opens at its newest conversation.
+                ProjectConversations(project: current.name, path: current.id, sessions: current.sessions, bytes: current.bytes)
+                    .id(current.id)
+            } else {
+                ContentUnavailableView("No conversations", systemImage: "bubble.left.and.bubble.right")
             }
         }
-        .onChange(of: projects.map(\.id)) {
-            if let selectedProject, !projects.contains(where: { $0.id == selectedProject }) { self.selectedProject = nil }
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .top) { Palette.ring.frame(height: 1) }
     }
 
     private func projectID(_ session: SessionSummary) -> String {
@@ -61,25 +54,106 @@ struct ConversationsPane: View {
         return info?.projectPath ?? info?.projectID ?? ""
     }
 
-    private func projectButton(id: String?, title: String, count: Int, bytes: Int64) -> some View {
-        Button { selectedProject = id } label: {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(.body.weight(.semibold)).lineLimit(2).truncationMode(.head)
-                Text("\(count) · \(bytes.formatted(.byteCount(style: .file)))").font(.caption).foregroundStyle(Palette.muted)
+    private func projectButton(_ project: Project, tint: Color, isOpen: Bool) -> some View {
+        // The badge counts what can be moved: conversations in use or changed in the last 24 hours are left out.
+        let ids = Set(project.sessions.filter { $0.isOlder(thanDays: 1) }.compactMap { $0.transcript.flatMap(model.cleanupGroupID) })
+        let picked = ids.intersection(model.cleanupSelection).count
+        return Button { selectedProject = project.id } label: {
+            HStack(spacing: 12) {
+                Text(project.id.isEmpty ? "—" : String(project.name.prefix(1)).uppercased()).fontWeight(.bold)
+                    .frame(width: 38, height: 38).background(tint, in: .circle)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(project.name).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
+                    Text(project.sessions.first?.transcript?.session?.displayTitle ?? "")
+                        .font(.system(size: 12)).foregroundStyle(Palette.muted).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !ids.isEmpty {
+                    Text((picked > 0 ? picked : ids.count).formatted())
+                        .font(.system(size: 11, weight: .bold)).monospacedDigit()
+                        .foregroundStyle(Palette.ink)
+                        .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20)
+                        .background(picked > 0 ? Palette.lime : Color(hex: 0xd6ecf7), in: .capsule)
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(12)
-            .background(selectedProject == id ? Palette.sidebar : .clear, in: .rect(cornerRadius: 10))
+            .padding(.horizontal, 10).padding(.vertical, 9)
+            .background(isOpen ? Palette.card : .clear, in: .rect(cornerRadius: 12))
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(selectedProject == id ? .isSelected : [])
-        .help(title)
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
+        .accessibilityValue(picked > 0 ? "\(picked) selected" : "\(ids.count) of \(project.sessions.count) conversations can be moved")
+        .help(project.id.isEmpty ? "Conversations with no recorded project folder" : RealHome.abbreviate(URL(fileURLWithPath: project.id)))
+    }
+}
+
+private struct ProjectConversations: View {
+    @Environment(AppModel.self) private var model
+    let project: String
+    let path: String
+    let sessions: [SessionSummary]
+    let bytes: Int64
+
+    /// Claude Code keeps one folder of transcripts per project. Codex files them by date, so the
+    /// only per-project location it has is the working directory.
+    private var folder: String? {
+        if sessions.first?.agent == .claudeCode, let transcript = sessions.first?.transcript {
+            return RealHome.abbreviate(transcript.url.deletingLastPathComponent())
+        }
+        // Only a recorded working directory is a path; the fallback ID is a folder name.
+        return path.hasPrefix("/") ? RealHome.abbreviate(URL(fileURLWithPath: path)) : nil
+    }
+
+    var body: some View {
+        let ids = Set(sessions.filter { $0.isOlder(thanDays: 1) }.compactMap { $0.transcript.flatMap(model.cleanupGroupID) })
+        let allOn = !ids.isEmpty && ids.isSubset(of: model.cleanupSelection)
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text(project).font(.system(size: 17, weight: .bold)).lineLimit(1).layoutPriority(1)
+                Text("\(sessions.count.formatted()) conversations · \(bytes.fileSize)")
+                    .font(.system(size: 13)).foregroundStyle(Palette.muted).lineLimit(1).layoutPriority(1)
+                if let folder {
+                    Text(folder).font(.system(size: 11, design: .monospaced)).foregroundStyle(Palette.faint)
+                        .lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(folder)
+                }
+                Spacer()
+                Button(allOn ? "Clear all" : "Select all") {
+                    if allOn { model.cleanupSelection.subtract(ids) } else { model.cleanupSelection.formUnion(ids) }
+                }
+                .buttonStyle(SweepButtonStyle(height: 34, padding: 14, radius: 8, weight: .regular))
+                .disabled(ids.isEmpty || model.isScanning || model.cleanup != nil)
+            }
+            .padding(.horizontal, 28).frame(height: 56).hairline(Palette.ring)
+            GeometryReader { geometry in
+                ScrollView {
+                    LazyVStack(spacing: 12) {
+                        ForEach(Array(sessions.enumerated()), id: \.element.id) { index, session in
+                            let day = session.modifiedAt.map { Calendar.current.startOfDay(for: $0) }
+                            if index == 0 || day != sessions[index - 1].modifiedAt.map({ Calendar.current.startOfDay(for: $0) }) {
+                                Text(day?.shortDay ?? "Unknown date").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                                    .padding(.horizontal, 12).padding(.vertical, 3).background(Palette.chip, in: .capsule)
+                            }
+                            SessionBubbleRow(session: session, bubbleWidth: (geometry.size.width - 56 - 40) * 0.84)
+                        }
+                        if model.results.omittedSessionCount > 0 {
+                            Text("Some conversations exceed the summary limit and are not listed.")
+                                .font(.system(size: 12)).foregroundStyle(Palette.warnInk)
+                        }
+                    }
+                    .padding(.horizontal, 28).padding(.top, 16).padding(.bottom, 24)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
 private struct SessionBubbleRow: View {
     @Environment(AppModel.self) private var model
     let session: SessionSummary
-    @State private var expanded = false
+    let bubbleWidth: CGFloat
+    @State private var showsFiles = false
 
     private var ids: Set<CleanupGroup.ID> {
         guard session.isOlder(thanDays: 1), let transcript = session.transcript,
@@ -89,64 +163,157 @@ private struct SessionBubbleRow: View {
 
     var body: some View {
         let info = session.transcript?.session
-        let selected = !ids.isEmpty && !ids.isDisjoint(with: model.cleanupSelection)
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
-                if ids.isEmpty {
-                    Image(systemName: "lock.fill").foregroundStyle(Palette.muted)
-                        .accessibilityLabel("Cannot select this conversation")
-                } else {
-                    SelectionBox(ids: ids, label: "Select conversation: \(info?.displayTitle ?? session.sessionID)")
+        let ids = ids
+        let locked = ids.isEmpty
+        let on = !locked && ids.isSubset(of: model.cleanupSelection)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 20, bottomTrailingRadius: 6, topTrailingRadius: 20)
+        HStack(alignment: .center, spacing: 16) {
+            if locked {
+                Circle().fill(Palette.rowActive).overlay { Circle().strokeBorder(Palette.grey, lineWidth: 2) }
+                    .overlay { Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Palette.faint) }
+                    .frame(width: 24, height: 24)
+                    .accessibilityLabel(session.inUse ? "In use — cannot be moved" : "Cannot be moved yet")
+            } else {
+                SelectionBox(ids: ids, label: "Select conversation: \(info?.displayTitle ?? session.sessionID)", round: true)
+            }
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 6) {
+                // Hug short messages; wrap long ones at the bubble's maximum width.
+                ViewThatFits(in: .horizontal) {
+                    bubbleText(info, locked: locked, on: on).fixedSize(horizontal: true, vertical: false)
+                    bubbleText(info, locked: locked, on: on)
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(info?.displayTitle ?? "Title unavailable").font(.body.weight(.medium))
-                        .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                    if let notice = info?.titleNotice {
-                        Label(notice, systemImage: "exclamationmark.triangle")
-                            .font(.caption).foregroundStyle(Palette.review)
-                            .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16).padding(.top, 11).padding(.bottom, 9)
+                .background(locked ? Palette.rowActive : on ? Palette.bubbleSelected : Palette.card, in: shape)
+                .overlay {
+                    if locked { shape.strokeBorder(Palette.greyBorder, lineWidth: 1.5) }
+                    else if !on { shape.strokeBorder(Palette.ring) }
+                }
+                .contentShape(shape)
+                .onTapGesture {
+                    guard !locked, !model.isScanning, model.cleanup == nil else { return }
+                    if on { model.cleanupSelection.subtract(ids) } else { model.cleanupSelection.formUnion(ids) }
+                }
+                Button { showsFiles.toggle() } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrowtriangle.right.fill").font(.system(size: 7))
+                            .rotationEffect(.degrees(showsFiles ? 90 : 0))
+                        Text(showsFiles ? "Hide files" : session.fileCount == 1 ? "1 file moves with it" : "\(session.fileCount.formatted()) files move with it")
                     }
-                    HStack {
-                        Text(session.modifiedAt?.formatted(date: .omitted, time: .shortened) ?? "Unknown time")
-                        Text("· \(String(session.sessionID.prefix(8)))")
-                        if info?.isSubagent == true || (session.parts[.subagents]?.count ?? 0) > 0 { Text("· Subagent") }
-                        Spacer()
-                        Text(session.bytes.formatted(.byteCount(style: .file))).monospacedDigit()
-                    }.font(.caption).foregroundStyle(Palette.muted)
-                    if ids.isEmpty {
-                        Text(session.inUse ? "In Use · changed recently or locked" : "Not eligible · a known date and 24 quiet hours are required")
-                            .font(.caption).foregroundStyle(Palette.muted)
+                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 8).frame(height: 24).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                if showsFiles {
+                    TrailingFlow(spacing: 6) {
+                        ForEach(SessionPartKind.allCases.filter { session.parts[$0] != nil }, id: \.self) { kind in
+                            SessionPartTile(kind: kind, total: session.parts[kind] ?? ScanTotal())
+                        }
                     }
-                    DisclosureGroup("\(session.fileCount) files move with this conversation", isExpanded: $expanded) {
-                        SessionFilesTiles(session: session).padding(.top, 8)
-                    }
-                    .font(.caption)
+                    .opacity(locked ? 0.55 : 1)
                 }
             }
+            .frame(maxWidth: bubbleWidth, alignment: .trailing)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(selected ? Palette.bubbleSelected : Palette.card, in: .rect(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Palette.line) }
-        .foregroundStyle(ids.isEmpty ? Palette.muted : Palette.ink)
+    }
+
+    private func bubbleText(_ info: SessionInfo?, locked: Bool, on: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(info?.displayTitle ?? "Title unavailable").lineSpacing(4)
+                .foregroundStyle(locked ? Palette.muted : Palette.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if let notice = info?.titleNotice {
+                Label(notice, systemImage: "exclamationmark.triangle")
+                    .font(.system(size: 11)).foregroundStyle(Palette.warnInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 10) {
+                Text(meta(info))
+                Text(session.bytes.fileSize).fontWeight(.bold).monospacedDigit()
+                    .foregroundStyle(locked ? Palette.muted : on ? Palette.limeInk : Palette.ink)
+            }
+            .font(.system(size: 11)).lineLimit(1)
+            .foregroundStyle(locked ? Palette.faint : on ? Color(hex: 0x4a6a12) : Palette.faint)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    private func meta(_ info: SessionInfo?) -> String {
+        var parts = [session.modifiedAt?.clock ?? "Unknown time", String(session.sessionID.prefix(8))]
+        if info?.isSubagent == true || (session.parts[.subagents]?.count ?? 0) > 0 { parts.append("Subagent") }
+        if session.inUse { parts.append("in use") }
+        else if ids.isEmpty { parts.append("needs a known date and 24 quiet hours") }
+        return parts.joined(separator: " · ")
     }
 }
 
-private struct SessionFilesTiles: View {
-    let session: SessionSummary
+private struct SessionPartTile: View {
+    let kind: SessionPartKind
+    let total: ScanTotal
+
+    private var colors: (bar: UInt32, tint: UInt32) {
+        switch kind {
+        case .transcript, .rollout: (0xe08a00, 0xfdf0dc)
+        case .subagents: (0xd9a63a, 0xfbf4e2)
+        case .toolResults, .generatedImages: (0x4e7bea, 0xe9effc)
+        case .fileHistory: (0x8e63e0, 0xf1ecfb)
+        case .sessionEnvironment, .other: (0x8f8e87, 0xefeee9)
+        }
+    }
+
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 145))], alignment: .leading, spacing: 8) {
-            ForEach(SessionPartKind.allCases.filter { session.parts[$0] != nil }, id: \.self) { kind in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(kind.displayName).fontWeight(.semibold)
-                    if let total = session.parts[kind] {
-                        Text("\(total.count) files · \(total.bytes.formatted(.byteCount(style: .file)))")
-                    }
+        HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 4).fill(Color(hex: colors.tint)).frame(width: 20, height: 24)
+                .overlay(alignment: .bottom) {
+                    RoundedRectangle(cornerRadius: 1).fill(Color(hex: colors.bar)).frame(width: 11, height: 3).padding(.bottom, 3)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(10)
-                .background(Palette.paper, in: .rect(cornerRadius: 8))
-                .accessibilityElement(children: .combine)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(kind.displayName).font(.system(size: 12, weight: .semibold))
+                Text((total.count > 1 ? "\(total.count.formatted()) files · " : "") + total.bytes.fileSize)
+                    .font(.system(size: 11)).foregroundStyle(Palette.muted)
             }
         }
+        .padding(.leading, 6).padding(.trailing, 10).padding(.vertical, 5)
+        .paperCard(radius: 10)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Wraps tiles onto rows that hug the trailing edge, like the bubble they belong to.
+private struct TrailingFlow: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = rows(width: proposal.width ?? .infinity, subviews: subviews)
+        return CGSize(
+            width: rows.map(\.width).max() ?? 0,
+            height: rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, rows.count - 1)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(width: bounds.width, subviews: subviews) {
+            var x = bounds.maxX - row.width
+            for index in row.items {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: .unspecified)
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private func rows(width: CGFloat, subviews: Subviews) -> [(items: [Int], width: CGFloat, height: CGFloat)] {
+        var rows: [(items: [Int], width: CGFloat, height: CGFloat)] = []
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            if let last = rows.last, last.width + spacing + size.width <= width {
+                rows[rows.count - 1] = (last.items + [index], last.width + spacing + size.width, max(last.height, size.height))
+            } else {
+                rows.append(([index], size.width, size.height))
+            }
+        }
+        return rows
     }
 }

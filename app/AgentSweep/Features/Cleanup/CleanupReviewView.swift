@@ -6,55 +6,43 @@ struct CleanupReviewView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
             if let state = model.cleanup {
-                Text(title(state)).font(.title2.bold())
+                Text(title(state)).font(.system(size: 22, weight: .bold)).tracking(-0.2)
+                    .accessibilityAddTraits(.isHeader)
                 if state.phase == .preparing {
                     ProgressView("Checking items again…")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     HStack {
                         Spacer()
                         Button("Cancel", role: .cancel) { model.closeCleanup() }
-                            .buttonStyle(SweepButtonStyle()).keyboardShortcut(.cancelAction)
+                            .buttonStyle(SweepButtonStyle(height: 36, radius: 8, weight: .regular)).keyboardShortcut(.cancelAction)
                     }
                 } else {
                     CleanupContent(state: state)
                 }
             }
         }
-        .padding(24)
-        .frame(width: 760, height: 740)
-        .background(Palette.paper)
+        .padding(.horizontal, 28).padding(.top, 26).padding(.bottom, 22)
+        .frame(width: 680, height: 680)
+        .background(Palette.card)
+        .font(.system(size: 14))
         .foregroundStyle(Palette.ink)
         .interactiveDismissDisabled(model.cleanup?.phase == .running)
     }
 
     private func title(_ state: CleanupState) -> String {
         switch state.phase {
-        case .preparing, .reviewing: "Move to Trash"
+        case .preparing, .reviewing:
+            state.agents.count == 1 ? "Move \(state.agents[0].displayName) Items to Trash" : "Move Items to Trash"
         case .running: "Moving to Trash…"
-        case .finished: "Cleanup finished"
+        case .finished: "Cleanup Finished"
         }
     }
 }
 
-private enum ReviewKind: String, CaseIterable, Identifiable {
-    case conversations, safe, unverified
-    var id: Self { self }
-    var title: String {
-        switch self {
-        case .conversations: "Conversations"
-        case .safe: "Safe to remove"
-        case .unverified: "Not verified"
-        }
-    }
-    func contains(_ group: CleanupGroup) -> Bool {
-        switch self {
-        case .conversations: group.isConversation
-        case .safe: !group.isConversation && !group.isUnverified
-        case .unverified: group.isUnverified
-        }
-    }
+private func itemKind(of group: CleanupGroup) -> ItemKind {
+    group.isConversation ? .conversation : group.isUnverified ? .unverified : .safe
 }
 
 private struct CleanupContent: View {
@@ -63,87 +51,153 @@ private struct CleanupContent: View {
 
     var body: some View {
         let selected = state.selectedGroups
-        let selectedBytes = selected.reduce(Int64(0)) { $0 + $1.sizeBytes }
-        if state.phase == .finished {
-            CleanupSummary(state: state)
-        } else {
-            Text("\(selectedBytes.formatted(.byteCount(style: .file))) · \(selected.count.formatted()) verified move groups")
-                .font(.headline).monospacedDigit()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Quit \(state.agents.map(\.displayName).formatted()) first — CLI, IDE extensions and app. Each item is checked again right before it moves.", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(Palette.review)
-                    if state.groups.contains(where: \.isConversation) {
-                        Text("選択した会話は本体と専用関連ファイルをまとめて移動します。履歴と再開能力を失い、参照している別の会話にも影響する場合があります。24時間の静止を確認していますが、Agentの終了は保証できません。")
-                        if state.plans[.codex]?.groups.contains(where: \.isConversation) == true {
-                            Text("Codex の DB / index は更新しません。一覧に開けない項目が残り、会話内容の写しも DB と thread_history_1.sqlite に残ります。")
+        let names = state.agents.map(\.displayName).formatted()
+        let moved = selected.filter { state.outcome(of: $0) == .moved }
+        switch state.phase {
+        case .running:
+            let done = selected.filter { state.outcome(of: $0) != nil }.count
+            let movedBytes = selected.flatMap(\.units).filter { state.outcomes[$0.id] == .moved }.reduce(Int64(0)) { $0 + $1.sizeBytes }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(state.stopRequested
+                    ? "Stopping after the current move…"
+                    : "Moving \(min(done + 1, selected.count)) of \(selected.count) · \(movedBytes.fileSize) moved so far")
+                    .font(.system(size: 15, weight: .semibold)).monospacedDigit()
+                Capsule().fill(Palette.chip).frame(height: 8)
+                    .overlay(alignment: .leading) {
+                        GeometryReader { bar in
+                            Capsule().fill(Palette.green).frame(width: bar.size.width * Double(done) / Double(max(1, selected.count)))
                         }
                     }
-                    if state.phase == .reviewing, selected.contains(where: \.isUnverified) {
-                        Text("Not verified のファイルは Agent が必要としている可能性があります。用途が不明なため、移動すると動作しなくなる場合があります。")
-                            .foregroundStyle(Palette.unknown)
-                        Toggle("リスクを理解し、自分の判断で移動します", isOn: Binding(
-                            get: { model.cleanup?.unverifiedConfirmed ?? false },
-                            set: { model.cleanup?.unverifiedConfirmed = $0 }))
-                    }
-                }.font(.callout).fixedSize(horizontal: false, vertical: true)
-            }.frame(maxHeight: 155)
+                    .accessibilityElement().accessibilityLabel("Progress").accessibilityValue("\(done) of \(selected.count)")
+                Text("Each item is checked again right before it moves. Stop finishes the current item and leaves the rest in place."
+                    + (state.agents.count > 1 ? " A failed move or Stop also stops the remaining agents." : ""))
+                    .font(.system(size: 12)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+            }
+        case .finished where moved.count == selected.count:
+            Label("Moved all \(selected.count) items (\(bytes(moved))) to the Trash.", systemImage: "checkmark.circle")
+                .fontWeight(.semibold).foregroundStyle(Palette.limeInk)
+                .padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.okFill, in: .rect(cornerRadius: 10))
+        case .finished:
+            let outcomes = selected.map { state.outcome(of: $0) }
+            let skipped = outcomes.filter { if case .skipped = $0 { true } else { false } }.count
+            let failed = outcomes.filter { if case .failed = $0 { true } else { false } }.count
+            VStack(alignment: .leading, spacing: 4) {
+                Label("Moved \(moved.count) of \(selected.count) items (\(bytes(moved))).", systemImage: "exclamationmark.triangle")
+                    .fontWeight(.semibold)
+                Text("Skipped \(skipped) · Failed \(failed) · Not attempted \(selected.count - moved.count - skipped - failed). Items that did not move are untouched — scan again and retry.")
+                    .font(.system(size: 13)).padding(.leading, 28).fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(Palette.warnText)
+            .padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.warnFill, in: .rect(cornerRadius: 10))
+        case .preparing, .reviewing:
+            Text("\(bytes(selected)) in \(selected.count) \(selected.count == 1 ? "item" : "items") will move to the Trash.")
+                .font(.system(size: 16, weight: .semibold)).monospacedDigit()
+            WarningBanner(text: state.agents.count == 1
+                ? "Quit \(names) first — its CLI, IDE extensions and app. Each item is checked again right before it moves, and skipped if anything changed."
+                : "Quit \(names) first — their CLIs, IDE extensions and apps. Each item is checked again right before it moves, and skipped if anything changed.")
+            Group {
+                if selected.contains(where: { $0.isConversation && $0.units[0].agent == .claudeCode }) {
+                    Text("Each conversation moves together with the files that belong only to it. A moved conversation can no longer be resumed. It has been unchanged for 24 hours, but quitting the agent cannot be verified.")
+                }
+                if selected.contains(where: { $0.isConversation && $0.units[0].agent == .codex }) {
+                    Text("Each Codex thread moves together with its generated images. A moved thread can no longer be resumed. Codex’s database is not updated: the thread list may keep an entry that no longer opens, and a copy of the text stays in thread_history_1.sqlite.")
+                }
+            }
+            .font(.system(size: 13)).foregroundStyle(Palette.body).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            let unverified = selected.filter(\.isUnverified).count
+            if unverified > 0 {
+                Toggle(isOn: Binding(
+                    get: { model.cleanup?.unverifiedConfirmed ?? false },
+                    set: { model.cleanup?.unverifiedConfirmed = $0 })
+                ) {
+                    Text("\(Text("\(unverified) \(unverified == 1 ? "file is" : "files are") not verified.").fontWeight(.semibold).foregroundStyle(Palette.purpleInk)) \(names) may still need them. I understand the risk and will move them anyway — they can be put back from the Trash.")
+                        .font(.system(size: 13)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, 4)
+                }
+                .toggleStyle(.checkbox).tint(Palette.purpleCheck)
+                .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.purpleFill, in: .rect(cornerRadius: 10))
+                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Palette.purpleRing) }
+            }
         }
-        if state.phase == .running {
-            ProgressView(value: Double(state.outcomes.count), total: Double(max(1, selected.flatMap(\.units).count)))
-            Text(state.stopRequested ? "Stopping after the current move…" : "\(state.outcomes.count) units processed · failure or Stop also stops the remaining agents")
-                .font(.caption).foregroundStyle(Palette.muted)
-        }
-        if state.groups.isEmpty {
-            ContentUnavailableView("Nothing to move", systemImage: "checkmark.circle", description: Text("No matching items passed verification. Scan again and retry."))
-                .frame(maxHeight: .infinity)
-        } else {
-            List {
+
+        ScrollView {
+            LazyVStack(spacing: 0) {
                 ForEach(state.agents) { agent in
-                    Section(agent.displayName) {
-                        ForEach(ReviewKind.allCases) { kind in
-                            let groups = (state.plans[agent]?.groups ?? []).filter(kind.contains)
-                            if !groups.isEmpty {
-                                Section(kind.title) {
-                                    ForEach(groups) { group in CleanupGroupRow(group: group, state: state) }
-                                }
-                            }
-                        }
-                        if let count = state.plans[agent]?.unplannableCount, count > 0 {
-                            Text("\(count.formatted()) candidates excluded: verification failed or the plan reached its resource limit.")
-                                .font(.caption).foregroundStyle(Palette.review)
+                    let groups = (state.plans[agent]?.groups ?? []).filter { state.phase == .reviewing || !state.deselected.contains($0.id) }
+                    if state.agents.count > 1, !groups.isEmpty {
+                        Text(agent.displayName).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 14).padding(.vertical, 7).background(Palette.strip).hairline()
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    // Conversations, then Safe, then Not verified.
+                    ForEach([ItemKind.conversation, .safe, .unverified], id: \.self) { kind in
+                        ForEach(groups.filter { itemKind(of: $0) == kind }) { group in
+                            CleanupGroupRow(group: group, state: state, isCurrent: group.id == selected.first { state.outcome(of: $0) == nil }?.id)
                         }
                     }
                 }
+                if state.groups.isEmpty {
+                    ContentUnavailableView("Nothing to move", systemImage: "checkmark.circle", description: Text("No matching items passed verification. Scan again and retry."))
+                        .padding(.vertical, 40)
+                }
             }
-            .listStyle(.inset).scrollContentBackground(.hidden)
         }
-        VStack(alignment: .leading, spacing: 4) {
-            if state.outsidePlanSafeFileCount > 0 {
-                Text("\(state.outsidePlanSafeFileCount.formatted()) Safe files are outside this plan because of list or plan limits, or failed verification. Folder units include their unlisted files. Rescan after cleanup to include more.")
-            }
-            Text("Only the verified amount above can move. Trash moves do not immediately free disk space. Restore records cover the last 20 runs for 30 days.")
-        }.font(.caption).foregroundStyle(Palette.muted)
-        HStack {
-            Spacer()
+        .frame(maxHeight: .infinity)
+        .paperCard(radius: 12)
+
+        Text(caption).font(.system(size: 12)).foregroundStyle(Palette.faint).lineSpacing(3)
+            .fixedSize(horizontal: false, vertical: true)
+
+        HStack(spacing: 10) {
             switch state.phase {
             case .preparing, .reviewing:
+                Spacer()
                 Button("Cancel", role: .cancel) { model.closeCleanup() }
-                    .buttonStyle(SweepButtonStyle()).keyboardShortcut(.cancelAction)
-                Button("Move to Trash", systemImage: "trash") { model.runCleanup() }
-                    .buttonStyle(SweepButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
+                    .buttonStyle(SweepButtonStyle(height: 36, radius: 8, weight: .regular)).keyboardShortcut(.cancelAction)
+                Button("Move to Trash") { model.runCleanup() }
+                    .buttonStyle(SweepButtonStyle(prominent: true, height: 36, padding: 18, radius: 8, weight: .bold))
+                    .keyboardShortcut(.defaultAction)
                     .disabled(selected.isEmpty || state.needsUnverifiedConfirmation)
             case .running:
+                Spacer()
                 Button("Stop") { model.stopCleanup() }
-                    .buttonStyle(SweepButtonStyle()).disabled(state.stopRequested)
+                    .buttonStyle(SweepButtonStyle(height: 36, padding: 18, radius: 8, weight: .regular)).disabled(state.stopRequested)
             case .finished:
-                Button("View in Recently moved") {
+                Button("Open Recently moved") {
                     model.closeCleanup()
                     model.selectedRoute = .recentlyMoved
-                }.buttonStyle(SweepButtonStyle())
+                }
+                .buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.link)
+                Spacer()
                 Button("Done") { model.closeCleanup() }
-                    .buttonStyle(SweepButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
+                    .buttonStyle(SweepButtonStyle(prominent: true, height: 36, padding: 22, radius: 8, weight: .bold))
+                    .keyboardShortcut(.defaultAction)
             }
+        }
+    }
+
+    private func bytes(_ groups: [CleanupGroup]) -> String {
+        groups.reduce(Int64(0)) { $0 + $1.sizeBytes }.fileSize
+    }
+
+    private var caption: String {
+        let names = state.agents.map(\.displayName).formatted()
+        switch state.phase {
+        case .running: return "You can keep using your Mac. Items already moved stay in the Trash if you stop."
+        case .finished: return "Done rescans \(names). Put items back from Recently moved for 30 days, until the Trash is emptied."
+        case .preparing, .reviewing:
+            var notes: [String] = []
+            let excluded = state.agents.reduce(0) { $0 + (state.plans[$1]?.unplannableCount ?? 0) }
+            if excluded > 0 { notes.append("\(excluded.formatted()) candidates were left out: verification failed or the plan reached its resource limit.") }
+            if state.outsidePlanSafeFileCount > 0 {
+                notes.append("\(state.outsidePlanSafeFileCount.formatted()) Safe files are outside this plan (list limits or failed verification); rescan after cleanup to include more.")
+            }
+            notes.append("Moved items can be put back from Recently moved until the Trash is emptied. Disk space is freed when the Trash is emptied.")
+            return notes.joined(separator: " ")
         }
     }
 }
@@ -152,10 +206,15 @@ private struct CleanupGroupRow: View {
     @Environment(AppModel.self) private var model
     let group: CleanupGroup
     let state: CleanupState
+    /// The item being moved right now.
+    let isCurrent: Bool
+    @State private var showsUnits = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 10) {
+        let on = !state.deselected.contains(group.id)
+        let outcome = outcome
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
                 if state.phase == .reviewing {
                     Toggle(group.title, isOn: Binding(
                         get: { !(model.cleanup?.deselected.contains(group.id) ?? true) },
@@ -163,68 +222,71 @@ private struct CleanupGroupRow: View {
                             if isOn { model.cleanup?.deselected.remove(group.id) }
                             else { model.cleanup?.deselected.insert(group.id) }
                         }))
-                        .labelsHidden().accessibilityLabel("Select \(group.session?.displayTitle ?? group.title)")
+                        .toggleStyle(.checkbox).labelsHidden().tint(Palette.check)
+                        .accessibilityLabel("Include \(group.session?.displayTitle ?? group.title)")
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(group.session?.displayTitle ?? group.title).lineLimit(2).truncationMode(.middle)
-                    if let notice = group.session?.titleNotice {
-                        Text(notice).font(.caption).foregroundStyle(Palette.review)
+                AgentBadge(agent: group.units[0].agent)
+                KindTile(kind: itemKind(of: group))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(group.session?.displayTitle ?? group.title).lineLimit(1).truncationMode(.middle)
+                        .foregroundStyle(on ? Palette.ink : Palette.faint)
+                        .help(group.session?.titleNotice ?? group.session?.displayTitle ?? group.title)
+                    Button { showsUnits.toggle() } label: {
+                        Text(outcome?.detail ?? detail).font(.system(size: 12))
+                            .foregroundStyle(outcome?.detail == nil ? Palette.faint : outcome?.color ?? Palette.faint)
+                            .lineLimit(showsUnits ? nil : 1).truncationMode(.middle).multilineTextAlignment(.leading)
                     }
-                    if let date = group.modifiedAt {
-                        Text("Last changed · \(date.dayStamp)").font(.caption).foregroundStyle(Palette.muted)
-                    }
+                    .buttonStyle(.plain)
+                    .help("Show what moves")
                 }
-                Spacer()
-                Text(group.sizeBytes.formatted(.byteCount(style: .file))).monospacedDigit()
-                if let outcome = state.outcome(of: group) { OutcomeBadge(outcome: outcome) }
-                else if state.phase != .reviewing && state.deselected.contains(group.id) {
-                    Text("Not selected").font(.caption).foregroundStyle(Palette.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(group.sizeBytes.fileSize).monospacedDigit().foregroundStyle(Palette.muted)
+                if let outcome {
+                    Text(outcome.label).font(.system(size: 12, weight: .semibold)).foregroundStyle(outcome.color)
+                        .frame(width: 92, alignment: .trailing)
                 }
             }
-            if group.isConversation || state.phase == .finished {
-                DisclosureGroup(group.isConversation ? "Transcript and \(group.units.count - 1) related folders" : "Move details") {
-                    ForEach(group.units) { unit in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(unit.relativePath).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
-                                Spacer()
-                                Text(unit.sizeBytes.formatted(.byteCount(style: .file))).monospacedDigit()
-                            }
-                            if let outcome = state.outcomes[unit.id] { OutcomeBadge(outcome: outcome) }
-                        }.font(.caption).padding(.vertical, 4)
+            if showsUnits {
+                ForEach(group.units) { unit in
+                    HStack {
+                        Text(unit.relativePath + (unit.isDirectory ? "/" : "")).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                        Spacer()
+                        Text(unit.sizeBytes.fileSize).monospacedDigit()
                     }
-                }.font(.caption).foregroundStyle(Palette.muted)
+                    .font(.system(size: 12, design: .monospaced)).foregroundStyle(Palette.muted)
+                    .padding(.leading, state.phase == .reviewing ? 96 : 68)
+                }
             }
-        }.padding(.vertical, 4).listRowBackground(Palette.card)
-    }
-}
-
-private struct OutcomeBadge: View {
-    let outcome: CleanupOutcome
-    var body: some View {
-        switch outcome {
-        case .moved: Label("Moved", systemImage: "checkmark.circle.fill").foregroundStyle(Palette.limeInk)
-        case .failed(let message): Label("Failed · \(message)", systemImage: "xmark.octagon").foregroundStyle(Palette.review)
-        case .skipped(let reason): Label("Skipped · \(reason.message)", systemImage: "forward.circle").foregroundStyle(Palette.review)
-        case .notAttempted: Label("Not attempted", systemImage: "circle.dashed").foregroundStyle(Palette.muted)
         }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(on ? Palette.card : Palette.strip)
+        .hairline()
     }
-}
 
-private struct CleanupSummary: View {
-    let state: CleanupState
-    var body: some View {
-        let units = state.selectedGroups.flatMap(\.units)
-        let moved = units.filter { state.outcomes[$0.id] == .moved }
-        let failed = units.filter { if case .failed = state.outcomes[$0.id] { true } else { false } }.count
-        let skipped = units.filter { if case .skipped = state.outcomes[$0.id] { true } else { false } }.count
-        VStack(alignment: .leading, spacing: 6) {
-            Label("Moved \(moved.count) of \(units.count) units · \(moved.reduce(Int64(0)) { $0 + $1.sizeBytes }.formatted(.byteCount(style: .file)))", systemImage: moved.count == units.count ? "checkmark.circle.fill" : "exclamationmark.triangle")
-                .font(.headline).foregroundStyle(moved.count == units.count ? Palette.limeInk : Palette.review)
-            Text("Skipped \(skipped) · Failed \(failed) · Not attempted \(units.count - moved.count - failed - skipped)")
-                .font(.callout).foregroundStyle(Palette.muted)
-            Text("Expand a row for each unit's result. Closing rescans the agents whose items were attempted.")
-                .font(.caption).foregroundStyle(Palette.muted)
+    private var detail: String {
+        if group.isConversation {
+            var parts: [String] = []
+            if let path = group.session?.projectPath { parts.append(RealHome.abbreviate(URL(fileURLWithPath: path))) }
+            let related = group.units.count - 1
+            if related > 0 { parts.append("\(related) related folder\(related == 1 ? "" : "s")") }
+            if let date = group.modifiedAt { parts.append("last changed \(date.shortDay)") }
+            return parts.joined(separator: " · ")
+        }
+        if group.isUnverified { return "Not verified · File" }
+        let files = group.units.reduce(0) { $0 + $1.fileCount }
+        return "Safe · \(files.formatted()) file\(files == 1 ? "" : "s")"
+    }
+
+    private var outcome: (label: String, color: Color, detail: String?)? {
+        guard state.phase != .reviewing else { return nil }
+        switch state.outcome(of: group) {
+        case .moved: return ("✓ Moved", Palette.okInk, nil)
+        case .skipped(let reason): return ("Skipped", Palette.warnInk, "Skipped — \(reason.message) Nothing in this item moved.")
+        case .failed(let message): return ("Failed", Palette.danger, "Failed — \(message)")
+        case .notAttempted: return ("Not attempted", Palette.faint, nil)
+        case nil:
+            if state.phase == .finished { return ("Not attempted", Palette.faint, nil) }
+            return isCurrent && !state.stopRequested ? ("Moving…", Palette.ink, nil) : ("Waiting", Palette.faint, nil)
         }
     }
 }

@@ -5,114 +5,174 @@ import SwiftUI
 struct AgentContentList: View {
     @Environment(AppModel.self) private var model
     let agent: AgentID
-    let safeties: Set<SafetyLevel>
+    let tab: AgentTab
     @State private var expanded: Set<String> = []
+    @State private var inspected: Artifact?
 
-    private struct Bundle: Identifiable {
+    /// A folder or file row. Folders are the top-level directory, then the unit that moves together.
+    private struct Node: Identifiable {
         let id: String
+        let name: String
+        var note = ""
         let files: [Artifact]
+        var children: [Node] = []
+        var artifact: Artifact?
         var bytes: Int64 { files.reduce(0) { $0 + $1.sizeBytes } }
+        var modified: Date? { files.compactMap(\.modifiedAt).max() }
+    }
+
+    private struct Row: Identifiable {
+        let node: Node
+        let level: Int
+        var id: String { node.id }
     }
 
     var body: some View {
         let retained = model.results.retainedItems.filter { artifact in
-            guard artifact.agent == agent, safeties.contains(model.displaySafety(for: artifact)) else { return false }
+            guard artifact.agent == agent, tab.safeties.contains(model.displaySafety(for: artifact)) else { return false }
             return model.results.session(for: artifact)?.transcript == nil
         }
-        let categories = ArtifactCategory.allCases.filter {
-            model.results.fileTreeTotal(agent: agent, safeties: safeties, category: $0).count > 0
-        }
-        VStack(alignment: .leading, spacing: 8) {
-            Text(explanation).font(.callout).foregroundStyle(Palette.muted)
-            List {
-                ForEach(categories, id: \.self) { category in
-                    let files = retained.filter { $0.classification.category == category }
-                    let total = model.results.fileTreeTotal(agent: agent, safeties: safeties, category: category)
-                    DisclosureGroup(isExpanded: expansion("category/\(category.rawValue)")) {
-                        ForEach(bundles(files)) { bundle in
-                            if bundle.files.count == 1, let file = bundle.files.first {
-                                ArtifactFileRow(artifact: file)
-                            } else {
-                                DisclosureGroup(isExpanded: expansion(bundle.id)) {
-                                    ForEach(bundle.files) { ArtifactFileRow(artifact: $0) }
-                                } label: {
-                                    FileGroupLabel(title: bundle.id, count: bundle.files.count, bytes: bundle.bytes, ids: ids(bundle.files))
-                                }
-                            }
-                        }
-                        if total.count > files.count {
-                            Text("\((total.count - files.count).formatted()) smaller files are not listed. Totals include them.")
-                                .font(.caption).foregroundStyle(Palette.muted)
-                        }
-                    } label: {
-                        FileGroupLabel(title: category.displayName, count: total.count, bytes: total.bytes, ids: ids(files))
+        let total = model.results.fileTreeTotal(agent: agent, safeties: tab.safeties)
+        let tree = tree(retained)
+        let rows = rows(tree, level: 1)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(explanation).foregroundStyle(Palette.muted).padding(.horizontal, 4)
+                    .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 0) {
+                    HStack(spacing: 10) {
+                        Text("Name").padding(.leading, 4).frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Modified").frame(width: 100, alignment: .leading)
+                        Text("Size").frame(width: 80, alignment: .trailing)
                     }
-                    .listRowBackground(Palette.card)
+                    .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 20).frame(height: 36).hairline(Palette.chip)
+                    LazyVStack(spacing: 0) {
+                        ForEach(rows) { row in treeRow(row) }
+                        if total.count != retained.count || rows.isEmpty {
+                            Text(total.count > retained.count
+                                ? "\((total.count - retained.count).formatted()) smaller files are not listed one by one. Totals include them."
+                                : "Nothing here.")
+                                .font(.system(size: 12)).foregroundStyle(Palette.faint)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 24).frame(height: 38)
+                        }
+                    }
                 }
+                .paperCard()
             }
-            .listStyle(.inset)
-            .scrollContentBackground(.hidden)
-            .overlay {
-                if categories.isEmpty { ContentUnavailableView("Nothing here", systemImage: "tray") }
+            .padding(.horizontal, 40).padding(.top, 4).padding(.bottom, 24)
+        }
+        .overlay(alignment: .topTrailing) {
+            if let inspected {
+                FileDetailPopover(artifact: inspected, safety: model.displaySafety(for: inspected)) { self.inspected = nil }
+                    .padding(.trailing, 56).padding(.top, 60)
             }
         }
+        // Like Finder, open on the largest folder rather than a column of closed ones.
+        .onAppear { if expanded.isEmpty, let first = tree.first(where: { !$0.children.isEmpty }) { expanded.insert(first.id) } }
+        .onChange(of: retained.map(\.id)) { inspected = nil }
     }
 
     private var explanation: String {
-        if safeties.contains(.safe) { return "Safe files start selected. Each folder and file is checked again before it moves. Old Codex releases use version rules; other Safe files need 7 quiet days." }
-        if safeties.contains(.unknown) { return "Select files yourself. Their purpose is not verified; the review requires explicit risk confirmation. Recent files stay in Kept." }
-        return "Protected or In Use. These files cannot be selected. Conversations, including active ones, appear in Conversations."
-    }
-
-    private func ids(_ files: [Artifact]) -> Set<CleanupGroup.ID> { Set(files.compactMap(model.cleanupGroupID)) }
-    private func bundles(_ files: [Artifact]) -> [Bundle] {
-        Dictionary(grouping: files, by: { $0.classification.groupKey ?? $0.id })
-            .map { Bundle(id: $0.key, files: $0.value.sorted { $0.sizeBytes > $1.sizeBytes }) }
-            .sorted { $0.bytes > $1.bytes }
-    }
-    private func expansion(_ id: String) -> Binding<Bool> {
-        Binding(get: { expanded.contains(id) }, set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } })
-    }
-}
-
-private struct FileGroupLabel: View {
-    let title: String
-    let count: Int
-    let bytes: Int64
-    let ids: Set<CleanupGroup.ID>
-
-    var body: some View {
-        HStack {
-            if !ids.isEmpty { SelectionBox(ids: ids, label: "Select listed items in \(title)") }
-            else { Image(systemName: "lock.fill").foregroundStyle(Palette.muted).accessibilityHidden(true) }
-            Text(title).lineLimit(1).truncationMode(.middle).help(title)
-            Spacer()
-            Text("\(count.formatted()) files").font(.caption).foregroundStyle(Palette.muted)
-            Text(bytes.formatted(.byteCount(style: .file))).monospacedDigit().frame(minWidth: 75, alignment: .trailing)
+        switch tab {
+        case .safe:
+            agent == .codex
+                ? "Codex recreates these or no longer needs them. Old releases are picked by version; everything else has been unchanged for 7+ days. Nothing is selected for you — tick what you want to move."
+                : "\(agent.displayName) recreates these or no longer needs them, and they have been unchanged for 7+ days. Nothing is selected for you — tick what you want to move."
+        case .unknown:
+            "No rule describes these files, so nothing here is selected for you. Tick a file only if you know what it is — you will be asked to confirm before it moves."
+        default:
+            "These always stay. Agent Sweep never moves settings, credentials, databases, shared history or anything in use."
         }
     }
-}
 
-private struct ArtifactFileRow: View {
-    @Environment(AppModel.self) private var model
-    let artifact: Artifact
-    @State private var showsDetails = false
+    private func tree(_ files: [Artifact]) -> [Node] {
+        func leaf(_ artifact: Artifact, dropping prefix: String) -> Node {
+            Node(
+                id: artifact.id, name: String(artifact.relativePath.dropFirst(prefix.count)),
+                note: tab == .kept ? (model.displaySafety(for: artifact) == .inUse ? "in use" : artifact.classification.category.displayName.lowercased()) : "",
+                files: [artifact], artifact: artifact)
+        }
+        // Files that move as one unit (a release, an orphaned conversation's folder) fold into one row.
+        func units(_ files: [Artifact], prefix: String) -> [Node] {
+            Dictionary(grouping: files) { $0.classification.groupKey ?? $0.id }.map { key, files in
+                files.count == 1
+                    ? leaf(files[0], dropping: prefix)
+                    : Node(id: "\(prefix)#\(key)", name: key + "/", files: files,
+                        children: files.sorted { $0.sizeBytes > $1.sizeBytes }.map { leaf($0, dropping: prefix) })
+            }.sorted { $0.bytes > $1.bytes }
+        }
+        let top = Dictionary(grouping: files) { file -> String in
+            let parts = file.relativePath.split(separator: "/", maxSplits: 1)
+            return parts.count > 1 ? String(parts[0]) + "/" : ""
+        }
+        return top.flatMap { folder, files -> [Node] in
+            folder.isEmpty
+                ? units(files, prefix: "")
+                : [Node(id: "dir/" + folder, name: folder, files: files, children: units(files, prefix: folder))]
+        }.sorted { $0.bytes > $1.bytes }
+    }
 
-    var body: some View {
-        HStack(spacing: 10) {
-            if let id = model.cleanupGroupID(for: artifact) { SelectionBox(ids: [id], label: "Select \(artifact.relativePath)") }
-            else { Image(systemName: "lock.fill").foregroundStyle(Palette.muted).accessibilityHidden(true) }
-            Button { showsDetails = true } label: {
-                HStack {
-                    Text(artifact.relativePath).lineLimit(1).truncationMode(.middle)
-                    Spacer()
-                    if let date = artifact.modifiedAt { Text(date.dayStamp).foregroundStyle(Palette.muted) }
-                    Text(artifact.sizeBytes.formatted(.byteCount(style: .file))).monospacedDigit().frame(minWidth: 75, alignment: .trailing)
-                }.contentShape(.rect)
+    private func rows(_ nodes: [Node], level: Int) -> [Row] {
+        nodes.flatMap { node in
+            [Row(node: node, level: level)] + (expanded.contains(node.id) ? rows(node.children, level: level + 1) : [])
+        }
+    }
+
+    private func toggle(_ id: String) {
+        if expanded.contains(id) { expanded.remove(id) } else { expanded.insert(id) }
+    }
+
+    private func treeRow(_ row: Row) -> some View {
+        let node = row.node
+        let isFolder = node.artifact == nil
+        let open = expanded.contains(node.id)
+        let ids = Set(node.files.compactMap(model.cleanupGroupID))
+        let ticked = !ids.isEmpty && !ids.isDisjoint(with: model.cleanupSelection)
+        let shown = inspected != nil && inspected?.id == node.artifact?.id
+        return HStack(spacing: 10) {
+            if isFolder {
+                Button { toggle(node.id) } label: {
+                    Image(systemName: "arrowtriangle.right.fill").font(.system(size: 8)).foregroundStyle(Palette.muted)
+                        .rotationEffect(.degrees(open ? 90 : 0)).frame(width: 20, height: 20).contentShape(.rect)
+                }
+                .buttonStyle(.plain).accessibilityLabel(open ? "Collapse" : "Expand")
+            } else {
+                Color.clear.frame(width: 20, height: 20)
             }
-            .buttonStyle(.plain)
-            .help("Show details: \(artifact.relativePath)")
-            .popover(isPresented: $showsDetails) { FileDetailPopover(artifact: artifact) }
-        }.font(.callout)
+            if tab == .kept || ids.isEmpty {
+                Image(systemName: "lock").font(.system(size: 13)).foregroundStyle(Palette.faint).frame(width: 18)
+                    .accessibilityLabel("Cannot be moved")
+            } else {
+                SelectionBox(
+                    ids: ids, label: isFolder ? "Select listed items in \(node.name)" : "Select \(node.name)",
+                    accent: tab == .unknown ? Palette.purpleCheck : Palette.check)
+            }
+            Image(systemName: isFolder ? "folder.fill" : "doc")
+                .font(.system(size: 13)).foregroundStyle(Color(hex: 0xa8a499))
+                .frame(width: 16).accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Button {
+                    if let artifact = node.artifact { inspected = shown ? nil : artifact } else { toggle(node.id) }
+                } label: {
+                    Text(node.name).fontWeight(isFolder ? .semibold : .regular).underline(shown)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+                .buttonStyle(.plain)
+                .help(isFolder ? node.name : "Show details: \(node.name)")
+                Text(isFolder ? "\(node.files.count.formatted()) files" : node.note)
+                    .font(.system(size: 12)).foregroundStyle(Palette.faint).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(node.modified?.dayStamp ?? "").font(.system(size: 13)).monospacedDigit().foregroundStyle(Palette.muted)
+                .frame(width: 100, alignment: .leading)
+            Text(node.bytes.fileSize).fontWeight(isFolder ? .bold : .regular).monospacedDigit()
+                .frame(width: 80, alignment: .trailing)
+        }
+        .padding(.leading, CGFloat(20 + (row.level - 1) * 26)).padding(.trailing, 20)
+        .frame(height: 38)
+        .background(shown ? Palette.rowActive : ticked && tab != .kept ? (tab == .unknown ? Palette.purpleRow : Palette.safeRow) : Palette.card)
+        .hairline(Color(hex: 0xf3f2ee))
     }
 }

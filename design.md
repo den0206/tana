@@ -643,6 +643,7 @@ Trash移動成功量も同じ論理サイズ定義とする。
 抽出した値はScan結果とともにメモリ内にだけ保持し、復元記録・履歴・診断には書き出さない。
 抽出結果は `SessionTitleStatus` に保持し、取得済み・完全に読めたがユーザーテキストなし・読み取り上限・解析不能・未対応形式・読取不能を区別する。
 画像だけの発言もあるため、タイトルがないことを「メッセージなし」と表示しない。部分取得なら取得できたタイトルと理由を併記する。
+未知の record 種別は、タイトルを取得できなかった場合だけ未対応形式とする。Codex が先頭に差し込む AGENTS.md と文脈ブロックはタイトルにしない。
 状態は会話一覧・詳細・確認シートで共通とし、Cleanupの可否には影響させない。
 LF / CRLF、最後に改行のない完全recordも扱う。1record上限を超える行は丸ごと読み飛ばして上限到達を記録し、総byte上限を超えてreadしない。
 読取不能・symlink・通常file以外は空の会話と扱わない。
@@ -774,7 +775,7 @@ In Use
 ```
 
 区分とCleanup可否は§48の4関門（識別・静止・単位・復元）で決める。
-Safeは、既知ruleで再取得可能、またはどこからも参照されていないと確認でき、4関門を通過した対象に限定する。初期選択ON。
+Safeは、既知ruleで再取得可能、またはどこからも参照されていないと確認でき、4関門を通過した対象に限定する。Agent 画面では初期選択OFF（Overview の一括提案には含める）。
 古いmtime、`cache`という名前だけをSafeの根拠としない。静止期間は必要条件であり、ruleの一致が先である。
 会話（本体と専用関連file）は削除による損失があるためReview Required、初期選択OFFとする。4関門を通過すれば通常のCleanupで選択できる。
 lock保持中、静止期間内の変更、またはlockの照会不能はIn UseとしてCleanup不可。ruleに一致しない・用途未確認の対象はUnknownとし、手動選択とリスク確認の場合だけ移動できる（§48）。
@@ -1052,14 +1053,14 @@ rootの解除・変更・アクセス失効時は関連結果・選択・Cleanup
 # 25. Navigation Structure
 
 Overview / Claude Code / Codex / Recently moved の4画面。
-Settings シーンは持たず、⌘, は Overview のフォルダ設定へ移動する。
+⌘, は Overview のフォルダ設定へ移動する。
 
 ---
 
 # 26. Root View
 
 `NavigationSplitView` の Sidebar と Detail の2列。
-Cleanup は共通の1シート、ファイル詳細は各行のポップオーバー。常設 Inspector は持たない。
+Cleanup は共通の1シート、ファイル詳細は一覧に重ねるパネル。
 
 ---
 
@@ -1124,7 +1125,7 @@ Conversations / Safe to remove / Not verified / Kept。
 
 # 33. Cleanup Selection
 
-Safe は一覧に保持した選択可能グループを初期選択。会話と Not verified は初期選択OFF。
+Safe・会話・Not verified はいずれも初期選択OFF。Overview の一括提案だけが Safe を自動で含める。
 Overview の日数操作で条件に合う会話を選択済みにできる。
 Protected / In Use は選択不可。Unknown はユーザーの明示選択とリスク確認の場合のみ移動できる（§48）。
 
@@ -1636,7 +1637,6 @@ Sandboxではprocessを観測できず、証明を要求する設計ではCleanu
 
 # 49. UI リデザイン（2026-10-12）
 
-現行仕様は `docs/UI_REDESIGN.md`。HTML モックと実装前の変更案は、SwiftUI への置き換え後に削除した。
+現行仕様は `docs/UI_REDESIGN.md`。
 両 Agent の対象は1つの確認シートにまとめる。失敗・Stop で全 Agent の残りを停止する。
-Settings シーン、常設 Inspector、Agent 別 Restore シート、日数メニュー、By Safety の集計は廃止。
 安全モデルは§48を維持し、日数判定と対象量の表示をスキャン集計・確認計画で統一する。
