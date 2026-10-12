@@ -2,7 +2,15 @@
 
 > 一時的な進捗メモ。v0.1 完成時、または内容を `design.md` / `docs/FEASIBILITY.md` に移した時点で削除する。
 
-最終更新: 2026-10-07
+最終更新: 2026-10-12
+
+## 2026-10-12 修正
+
+- 根拠不足の `.tmp/git-*` Safeと未参照daemon releaseのReviewをUnknownに変更。現在のProviderに削除許可対象はない。
+- Claudeの共有subagent memory、task、attachment、paste履歴を明示分類・保護。session metadata・plans・legacy stateの用途説明を修正。
+- Overviewの完了表示は、保持している全Agentの結果から判定し、過去の未完了・取消を維持する。
+- CleanupPlanは全体で500 unit / 10,000 entry / accounting上4MiBに制限。上限超過は除外件数に含める。
+- 以下の2026-10-07時点の実データ集計と実装表は履歴。Safe / Reviewの記述はこの修正で失効する。
 
 ## 現在地
 
@@ -26,7 +34,7 @@ Scan・分類・表示と、Safe 対象の Cleanup（Trash 移動）まで実装
 | 画面 | Overview（Agent ごとの状態と Scan）、Agent 詳細（Can Be Removed / Check Before Removing / Not Verified Yet / Keep の4区分）、Inspector（縦並びで折り返し） | `Features/`, `Inspector/` |
 | Cleanup | Safe のみ。Plan 作成時と移動直前に preflight（root、経路の symlink、fingerprint、ルールの一致、稼働）。directory 単位の移動（全 entry を検証、上限10,000件）。結果は Moved / Failed / Skipped / Not attempted。終了後にその Agent を再 Scan | `Services/CleanupService.swift`, `Features/Cleanup/` |
 
-テスト: `AgentSweepCore` 24件が成功（`swift test`）。
+テスト: `AgentSweepCore` 30件（parameterizedな2ケースを含む）が成功（2026-10-12、`swift test`）。Debugアプリbuildも成功。
 
 ## 検証状況
 
