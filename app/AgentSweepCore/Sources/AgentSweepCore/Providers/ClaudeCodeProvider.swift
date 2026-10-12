@@ -190,6 +190,32 @@ public struct ClaudeCodeProvider: AgentProvider {
                 title: title, recognizedFormat: recognizedFormat, unsupportedContent: unsupportedContent || (title == nil && unknownRecord)))
     }
 
+    /// User and assistant turns of the main conversation. Sidechain (subagent) and meta records,
+    /// tool results and thinking are left out; tool calls show only their names.
+    public func transcriptEntries(from record: [String: Any]) -> [TranscriptEntry] {
+        guard let kind = record["type"] as? String, kind == "user" || kind == "assistant",
+            record["isSidechain"] as? Bool != true, record["isMeta"] as? Bool != true,
+            let message = record["message"] as? [String: Any]
+        else { return [] }
+        let role: TranscriptEntry.Role = kind == "user" ? .user : .agent
+        if let text = message["content"] as? String {
+            return SessionInfo.messageText(from: text).map { [TranscriptEntry(role: role, text: $0)] } ?? []
+        }
+        guard let blocks = message["content"] as? [[String: Any]] else { return [] }
+        var texts: [String] = []
+        var tools: [String] = []
+        for block in blocks {
+            switch block["type"] as? String {
+            case "text": if let text = (block["text"] as? String).flatMap(SessionInfo.messageText(from:)) { texts.append(text) }
+            case "image": texts.append("[Image]")
+            case "tool_use": if let name = block["name"] as? String { tools.append(name) }
+            default: break
+            }
+        }
+        guard !texts.isEmpty || !tools.isEmpty else { return [] }
+        return [TranscriptEntry(role: role, text: texts.isEmpty ? nil : texts.joined(separator: "\n\n"), tools: tools)]
+    }
+
     private func classifyProjects(_ c: [String], context: ProviderContext) -> ArtifactClassification {
         // projects/<encoded-cwd>/<session-id>.jsonl
         if c.count == 3, c[2].hasSuffix(".jsonl"), PathRules.isUUID(c[2].dropLast(6)) {

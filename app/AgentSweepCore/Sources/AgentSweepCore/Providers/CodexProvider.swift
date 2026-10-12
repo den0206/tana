@@ -212,10 +212,7 @@ public struct CodexProvider: AgentProvider {
                 else { unsupportedContent = true }
             case ("response_item", "message") where payload?["role"] as? String == "user" && title == nil:
                 // Codex opens a thread with its own "user" message: the AGENTS.md text and tagged context.
-                let result = SessionMessageText.extract(payload?["content"]) { text in
-                    let text = text.drop(while: \.isWhitespace)
-                    return text.hasPrefix("<") || text.hasPrefix("# AGENTS.md instructions for ")
-                }
+                let result = SessionMessageText.extract(payload?["content"], skip: Self.isInjectedContext)
                 unsupportedContent = unsupportedContent || result.unsupported
                 if let text = result.text { title = SessionInfo.title(from: text) }
             case ("response_item", "message"):
@@ -230,6 +227,48 @@ public struct CodexProvider: AgentProvider {
             projectID: path ?? "", projectPath: path, title: title, isSubagent: isSubagent,
             titleStatus: report.titleStatus(
                 title: title, recognizedFormat: recognizedFormat, unsupportedContent: unsupportedContent || (title == nil && unknownRecord)))
+    }
+
+    /// Codex opens a thread with its own "user" message: the AGENTS.md text and tagged context.
+    static func isInjectedContext(_ text: String) -> Bool {
+        let text = text.drop(while: \.isWhitespace)
+        return text.hasPrefix("<") || text.hasPrefix("# AGENTS.md instructions for ")
+    }
+
+    /// `response_item` records only: Codex also writes each message as an `event_msg`, which would
+    /// show it twice. Tool calls show only their names.
+    public func transcriptEntries(from record: [String: Any]) -> [TranscriptEntry] {
+        guard record["type"] as? String == "response_item", let payload = record["payload"] as? [String: Any],
+            let kind = payload["type"] as? String
+        else { return [] }
+        switch kind {
+        case "message":
+            let role: TranscriptEntry.Role
+            switch payload["role"] as? String {
+            case "user": role = .user
+            case "assistant": role = .agent
+            default: return []
+            }
+            guard let blocks = payload["content"] as? [[String: Any]] else { return [] }
+            let texts = blocks.compactMap { block -> String? in
+                switch block["type"] as? String {
+                case "input_text", "output_text":
+                    guard let text = block["text"] as? String, role == .agent || !Self.isInjectedContext(text) else { return nil }
+                    return SessionInfo.messageText(from: text)
+                case "input_image": return "[Image]"
+                default: return nil
+                }
+            }
+            return texts.isEmpty ? [] : [TranscriptEntry(role: role, text: texts.joined(separator: "\n\n"))]
+        case "function_call", "custom_tool_call":
+            return [TranscriptEntry(role: .agent, text: nil, tools: [payload["name"] as? String ?? "tool"])]
+        case "local_shell_call":
+            return [TranscriptEntry(role: .agent, text: nil, tools: ["shell"])]
+        case "web_search_call":
+            return [TranscriptEntry(role: .agent, text: nil, tools: ["web_search"])]
+        default:
+            return []
+        }
     }
 
     private func classifyPackage(_ c: [String], context: ProviderContext) -> ArtifactClassification {
