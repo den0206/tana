@@ -1,7 +1,7 @@
 # Agent Sweep — AI Agent Cleaner for macOS
 ## UI / Architecture Design — Swift-only Edition
 
-- Status: v0.1 in progress — Scan / Inspector, Cleanup under the four-gate safety model (§48: Safe items, conversation units, user-confirmed unverified files) and in-app restore implemented; GUI behavior and a release-signed Sandbox build not yet verified
+- Status: v0.1 in progress — Scan / Paper Lime UI, Cleanup under the four-gate safety model (§48: Safe items, conversation units, user-confirmed unverified files) and in-app restore implemented; GUI behavior and a release-signed Sandbox build not yet verified
 - Target: macOS GUI application / macOS 26+
 - Distribution: Mac App Store from v0.1
 - Primary Agents: Claude Code / Codex
@@ -661,7 +661,7 @@ String(contentsOf: largeFileURL)
 
 `FileHandle.read(upToCount:)` 等でincrementalに読み、handleを必ず解放する。
 CredentialsやProtected Fileの内容は開かない。
-本文はメモリ内の表示にだけ使用し、Inspectorを閉じた時や対象変更時に解放する。
+本文はメモリ内の表示にだけ使用し、ファイル詳細を閉じた時や対象変更時に解放する。
 診断・履歴・永続cacheには残さない。
 
 ---
@@ -1041,322 +1041,105 @@ rootの解除・変更・アクセス失効時は関連結果・選択・Cleanup
 
 # 24. UI Direction
 
-採用する要素:
-
-### CleanMyMac
-- Overview Dashboard
-- 大きなScan CTA
-- Summary Cards
-
-### Pearcleaner
-- Sidebar
-- Master / Detail
-- Agent Detail
-- Table
-
-### AppCleaner
-- Cleanup対象の明示表示
-- Checkbox
-- 最終Review
-
-### CleanAgent
-- Scan Result Summary
-- Cleanup Completion Summary
-
-AIによるSafety判定は採用しない。
+テーマは Paper Lime。ライト配色・システムフォント。現行の画面仕様と資源上限は `docs/UI_REDESIGN.md`、色と部品は `Theme/Palette.swift` を正本とする。
 
 ---
 
 # 25. Navigation Structure
 
-```text
-Overview
-
-Agents
-  Claude Code
-  Codex
-
-Cleanup
-History
-```
-
-SettingsはmacOS標準Settings Scene。
+Overview / Claude Code / Codex / Recently moved の4画面。
+Settings シーンは持たず、⌘, は Overview のフォルダ設定へ移動する。
 
 ---
 
 # 26. Root View
 
-```swift
-struct RootView: View {
-    @Environment(AppModel.self) private var appModel
-
-    var body: some View {
-        @Bindable var appModel = appModel
-
-        NavigationSplitView {
-            SidebarView(
-                selection: $appModel.selectedRoute
-            )
-        } detail: {
-            content
-        }
-        .inspector(
-            isPresented: $appModel.isInspectorPresented
-        ) {
-            ArtifactInspectorView(
-                artifact: appModel.selectedArtifact
-            )
-        }
-        .toolbar {
-            MainToolbar()
-        }
-    }
-}
-```
+`NavigationSplitView` の Sidebar と Detail の2列。
+Cleanup は共通の1シート、ファイル詳細は各行のポップオーバー。常設 Inspector は持たない。
 
 ---
 
-# 27. Recommended UI Directory Structure
+# 27. UI Directory Structure
 
 ```text
 app/AgentSweep/
-├── App/
-│   ├── AgentSweepApp.swift
-│   └── AppModel.swift
-├── Navigation/
-│   ├── AppRoute.swift
-│   └── RootView.swift        (RootView / SidebarView / MainToolbar)
+├── App/                   (AgentSweepApp / AppModel)
+├── Navigation/            (AppRoute / RootView)
 ├── Features/
-│   ├── Overview/
-│   ├── Agents/
-│   ├── Cleanup/              (v0.1後半で追加)
-│   ├── History/              (v0.1後半で追加)
-│   └── Settings/
-├── Inspector/
-├── Services/                 (BookmarkStore / SandboxProbe 等、AppKitに依存するもの)
+│   ├── Overview/          (OverviewView / FolderAccessSection)
+│   ├── Agents/            (AgentDetailView / ConversationsPane / AgentContentList / FileDetailPopover)
+│   └── Cleanup/           (CleanupReviewView / RecentlyMovedView)
+├── Theme/                 (Palette / ボタン / 選択チェック)
+├── Services/              (BookmarkStore / SandboxProbe)
 ├── Utilities/
 └── PrivacyInfo.xcprivacy
 ```
 
-Model / Provider / Scan / Securityは `app/AgentSweepCore`（§28）に置く。
-
 ---
 
-# 28. Recommended Full Repository Layout
+# 28. Full Repository Layout
 
-App Store向けの署名・entitlement・Info.plist・Privacy Manifest・Asset Catalogを扱うため、app targetはXcode projectで管理する。
-UI非依存のModel / Provider / Service / Securityは、テスト容易性のためlocal Swift Package（`AgentSweepCore`）に分離する。`swift test` で単体テストできる。
-
-```text
-agent-sweep/
-├── app/
-│   ├── AgentSweep.xcodeproj
-│   ├── Config/
-│   │   └── AgentSweep.entitlements
-│   ├── AgentSweep/                      (app target。§27)
-│   └── AgentSweepCore/                  (local Swift Package)
-│       ├── Package.swift
-│       ├── Sources/AgentSweepCore/
-│       │   ├── Models/                  (AgentID / Artifact / Classification)
-│       │   ├── Providers/               (AgentProvider / ClaudeCodeProvider / CodexProvider)
-│       │   ├── Services/                (ScanService / ScanResultStore / 後でCleanupService・TrashService)
-│       │   ├── Security/                (ArtifactFingerprint / ActivityProbe / AuthorizedRootValidator)
-│       │   └── ResourceLimits.swift
-│       └── Tests/AgentSweepCoreTests/
-│
-├── design.md                (本書)
-├── docs/
-│   ├── RESOURCE_LIMITS.md   (§45で決定した上限値。実装開始前に作成)
-│   ├── CLEANUP_RULES.md     (対応version別のrule・根拠。実装開始前に作成)
-│   └── FEASIBILITY.md       (§45の検証記録)
-│
-├── scripts/                 (build-app.sh / clean.sh)
-├── .vscode/                 (F5: CodeLLDBでDebug版を起動)
-├── .github/
-├── CHANGELOG.md
-└── README.md
-```
-
-Rust/Coreディレクトリは持たない。
+App Store向けの署名・entitlement・Info.plist・Privacy Manifestは `app/AgentSweep.xcodeproj` で管理する。
+UI非依存のModel / Provider / Service / Securityと回帰テストは local Swift Package `app/AgentSweepCore` に分離する。
+`docs/FEASIBILITY.md` に検証記録、`docs/PROGRESS.md` に未検証項目を記録する。Swift-only。
 
 ---
 
 # 29. View Structure
 
-```text
-AgentSweepApp
-│
-├── Main Window
-│   └── RootView
-│       └── NavigationSplitView
-│           ├── SidebarView
-│           └── Detail
-│               ├── OverviewView
-│               ├── AgentDetailView
-│               ├── CleanupView
-│               └── HistoryView
-│
-│           └── Inspector
-│               └── ArtifactInspectorView
-│
-└── Settings Scene
-    └── SettingsView
-```
+RootView の Detail は OverviewView / AgentDetailView / RecentlyMovedView。
+AgentDetailView は ConversationsPane と、他3タブ用の AgentContentList。
+確認・進捗・結果は共通 CleanupReviewView の各フェーズで表示する。
 
 ---
 
 # 30. Overview
 
-```text
-OverviewView
-├── OverviewHeader
-├── ScanSummaryCard
-├── AgentSummaryGrid
-└── SafetySummary
-```
-
-未スキャン:
-
-```text
-Ready to scan
-
-Find old sessions, logs and cache
-created by your AI coding agents.
-
-[ Scan Agents ]
-
-Claude Code     Access not granted
-Codex           Access not granted
-
-[ Select Agent Folders ]
-```
+日数スライダー、週次集計、推定移動量、Agent 別集計、フォルダ許可設定を表示。
+初回・スキャン中・部分結果を区別する。会話なし・24時間以内のみなら日数操作を無効化し、Safe の移動は可能。
+会話の古さは本文と専用関連ファイルの最新更新日時。日数に合う会話と Safe を提案し、Not verified は含めない。
 
 ---
 
 # 31. Scan Result
 
-```text
-Scan complete
-
-2.84 GB
-can be reviewed
-
-[ Review Cleanup ]
-
-Claude Code
-1.12 GB
-
-Codex
-1.72 GB
-
-Safe        824 MB
-Review      2.02 GB
-Protected   118 MB
-Unknown      31 MB
-```
-
-表示容量は許可された保存先内の論理サイズ。
-`Reclaimable Space`や「増えた空き容量」とは表現しない。
-上限到達・取消・読取不能時は `Scan incomplete` / `Scan cancelled` と調査範囲・理由を表示し、部分集計を総使用量とみなさない。
+容量は許可された保存先内の論理サイズ。上限・読取不能・取消の結果は部分集計と調査範囲を明示する。
+Overview は推定量、確認シートは再検証済みの実際の移動対象量。除外数と上限を表示する。
+Trash 移動を解放容量と呼ばない。
 
 ---
 
 # 32. Agent Detail
 
-```text
-AgentDetailView
-├── AgentHeader
-├── AgentStorageSummary
-├── AgentCategoryGrid
-└── AgentArtifactTable
-```
-
-Table Column:
-
-```text
-Name
-Type
-Size
-Modified
-Safety
-```
+Conversations / Safe to remove / Not verified / Kept。
+会話はプロジェクト一覧＋日付区切りの吹き出し。内訳は種別ごとの bounded な合計。
+本文のある会話は使用中でも Conversations に表示し、使用中・静止期間内は選択不可。
+本文のない関連ファイルはファイルツリーに残す。
 
 ---
 
-# 33. Cleanup Screen
+# 33. Cleanup Selection
 
-```text
-CleanupView
-├── CleanupSummaryHeader
-├── CleanupFilterBar
-├── CleanupList
-└── CleanupActionBar
-```
-
-初期状態:
-
-```text
-Safe        selected
-Review      unselected
-Protected   unavailable
-Unknown     unselected (only what the user ticks, after confirming the risk)
-In Use      unavailable
-```
-
-会話はReviewとして初期選択OFF。本体と専用関連fileを1単位で選択し、内訳を表示する（§48）。
-一覧で選択してから開いた場合、Reviewにはその選択だけを表示する。
-Agent終了要求を表示し、preflightを満たさない対象は選択や実行を許可しない。
+Safe は一覧に保持した選択可能グループを初期選択。会話と Not verified は初期選択OFF。
+Overview の日数操作で条件に合う会話を選択済みにできる。
+Protected / In Use は選択不可。Unknown はユーザーの明示選択とリスク確認の場合のみ移動できる（§48）。
 
 ---
 
 # 34. Cleanup Review
 
-```text
-Review Cleanup
-
-824 MB will move to Trash
-
-Claude Code
-  Logs                 154 MB
-  Temporary             42 MB
-
-Codex
-  Logs                 183 MB
-  Cache                445 MB
-
-Files will be moved to the macOS Trash.
-Moving files does not immediately free disk space.
-
-Session files and related files are listed individually.
-Review the lost history and resume / restore impact before proceeding.
-
-[ Cancel ]            [ Move to Trash ]
-```
+両 Agent を1つの確認シートにまとめ、Agent ごとに内訳と対象量を表示する。
+実行は Claude Code → Codex。各計画の資源上限と preflight を維持する。
+移動失敗・Stop は全 Agent の残りを停止し、成功・skip・失敗・未実行を表示する。
+復元記録は Agent ごとに保存。閉じた後に試行した Agent をまとめて再スキャンする。
 
 ---
 
-# 35. Artifact Inspector
+# 35. File Detail and Recently Moved
 
-共通表示:
-
-```text
-Name
-Safety
-Type
-Agent
-Size
-Modified
-Path
-
-Reason
-Impact
-
-Reveal in Finder
-```
-
-Protected / Unknown / In UseにはCleanup操作を表示しない。
-sessionの本文はユーザーが開いた時だけ冒頭をboundedに表示し、省略を明示する。
-プレビュー不能・未知schemaを完全な会話として表示しない。
+ファイル詳細はポップオーバー。path、容量、日時、分類、根拠、移動単位、Reveal in Finder。
+復元は Recently moved に統合。Trash の消失と権限などによる確認不能を区別する。
+Put Back は上書きせず、復元記録の消去には確認を要求する。条件は§48 D5。
 
 ---
 
@@ -1553,13 +1336,13 @@ Storage usage
 Artifact classification
 Safe / Review / Protected / Unknown / In Use
 Filters
-Artifact Inspector / bounded session preview
+File Detail Popover / bounded session preview
 Reveal in Finder
 Activity status display (In Use / Unknown)
 Cleanup Review (rule-verified categories only)
 Move to Trash (rule-verified categories only)
 Cleanup History
-Settings
+Overview のフォルダ設定
 ```
 
 v0.1は§45のスコープ候補Aを採用する。
@@ -1816,7 +1599,7 @@ Sandboxではprocessを観測できず、証明を要求する設計ではCleanu
 決定事項:
 
 - D1: 4関門に切り替える。会話本体だけを別操作で移動する旧方式は廃止する。
-- D2: 静止期間は会話が24時間、Safe項目が7日。経過日数による一括選択は7 / 30 / 90日。
+- D2: 静止期間は会話が24時間、Safe項目が7日。経過日数による一括選択は Overview の1日〜最古の会話のスライダー（7 / 30 / 90 / All）で行う。会話の古さは本文と専用関連fileの最新日時。
 - D3: 会話の単位は、本体とIDで紐付く専用関連file。共有memory・履歴・DBは含めない。Reviewに内訳を表示する。
 - D4: v0.1はCodexのDB / indexに触れない。一覧情報と内容の写し（`thread_history_1.sqlite`）がDBに残ることをReviewに明記する。検証1の結果で再判断する。
 - D5: `trashItem` の移動先URLと元pathを復元記録として保存し、単位ごとに戻す。pathのみ・直近20回・30日で失効・手動消去可。アプリはコピーを持たず、Trashを空にした後は復元できない。
@@ -1849,8 +1632,7 @@ Sandboxではprocessを観測できず、証明を要求する設計ではCleanu
 
 # 49. UI リデザイン（2026-10-12）
 
-画面構成・配色・各画面の仕様と SwiftUI の実装案は `docs/UI_REDESIGN.md`、HTML モックは `docs/mockups/index.html` にある。§48 への影響は次のとおり（安全モデル自体は変えない）。
-
-- D2 の一括選択は、7 / 30 / 90 日のメニューから、Overview のスライダー（1日〜最古の会話、プリセット 7 / 30 / 90 / All）に変える。静止期間は変えない。
-- Overview から直接 Move to Trash できる。Safe 項目は含め、Not verified は含めない。
-- Settings シーンを廃止する。フォルダ設定は Overview に、復元記録の消去は Recently moved に移す。
+現行仕様は `docs/UI_REDESIGN.md`。HTML モックと実装前の変更案は、SwiftUI への置き換え後に削除した。
+両 Agent の対象は1つの確認シートにまとめる。失敗・Stop で全 Agent の残りを停止する。
+Settings シーン、常設 Inspector、Agent 別 Restore シート、日数メニュー、By Safety の集計は廃止。
+安全モデルは§48を維持し、日数判定と対象量の表示をスキャン集計・確認計画で統一する。

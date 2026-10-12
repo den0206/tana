@@ -62,9 +62,9 @@ struct BookmarkStore {
 
     /// `existing` are resolved URLs of the roots already granted; they are compared by file identity.
     /// Rejects folders that the agent's provider does not recognize, so a wrong folder is never stored.
-    func add(url: URL, agent: AgentID, existing: [URL]) throws(BookmarkError) {
+    func add(url: URL, agent: AgentID, existing: [URL], replacing id: UUID? = nil) throws(BookmarkError) {
         var roots = load()
-        guard roots.count < ResourceLimits.maxAuthorizedRoots else { throw .invalid(.tooManyRoots) }
+        guard id != nil || roots.count < ResourceLimits.maxAuthorizedRoots else { throw .invalid(.tooManyRoots) }
 
         let access = ScopedAccess(urls: existing + [url])
         defer { access.stop() }
@@ -80,7 +80,8 @@ struct BookmarkStore {
             let bookmark = try? url.bookmarkData(
                 options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
         else { throw .unresolvable }
-        roots.append(StoredRoot(id: UUID(), agent: agent, bookmark: bookmark))
+        if let id { roots.removeAll { $0.id == id } }
+        roots.append(StoredRoot(id: id ?? UUID(), agent: agent, bookmark: bookmark))
         try save(roots)
     }
 

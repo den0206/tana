@@ -1,0 +1,32 @@
+name: macOS checks
+
+on:
+  pull_request:
+  push:
+    branches: [main, docs/ui-redesign]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-checks:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core tests
+        run: swift test --package-path app/AgentSweepCore
+      - name: SwiftUI build
+        run: >-
+          xcodebuild
+          -project app/AgentSweep.xcodeproj
+          -scheme AgentSweep
+          -configuration Debug
+          -destination 'platform=macOS'
+          -derivedDataPath "$RUNNER_TEMP/AgentSweepDerivedData"
+          CODE_SIGNING_ALLOWED=NO
+          -quiet build

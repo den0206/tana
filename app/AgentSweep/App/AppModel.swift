@@ -30,20 +30,19 @@ struct CleanupState {
         case finished
     }
 
-    let agent: AgentID
-    /// Matching files counted in totals but not retained for this plan.
-    let unlistedItemCount: Int
-    /// True when the review holds only what was ticked in the list.
-    let isSelection: Bool
+    let agents: [AgentID]
+    var outsidePlanSafeFileCount = 0
+    var plans: [AgentID: CleanupPlan] = [:]
+    var groups: [CleanupGroup] { agents.flatMap { plans[$0]?.groups ?? [] } }
+    var stopRequested = false
     /// The user accepted the risk of moving files that no rule describes.
     var unverifiedConfirmed = false
     var phase: Phase = .preparing
-    var plan: CleanupPlan?
     var deselected: Set<CleanupGroup.ID> = []
     var outcomes: [CleanupUnit.ID: CleanupOutcome] = [:]
 
     var selectedGroups: [CleanupGroup] {
-        plan?.groups.filter { !deselected.contains($0.id) } ?? []
+        groups.filter { !deselected.contains($0.id) }
     }
 
     var needsUnverifiedConfirmation: Bool {
@@ -67,10 +66,8 @@ enum ScanState: Equatable {
 @Observable
 final class AppModel {
     var selectedRoute: AppRoute? = .overview
-    var selectedArtifactID: Artifact.ID? {
-        didSet { if selectedArtifactID != nil { isInspectorPresented = true } }
-    }
-    var isInspectorPresented = false
+    var folderFocusRequest = 0
+    private(set) var lastScanAt: Date?
     var folderNotice: FolderNotice?
 
     private(set) var roots: [RootEntry] = []
@@ -96,16 +93,16 @@ final class AppModel {
     private var scanTask: Task<Void, Never>?
     private var scanGeneration = 0
     private var cleanupTask: Task<Void, Never>?
-    private var cleanupSession: CleanupSession?
+    private var cleanupSession: CleanupBatchSession?
 
     init() {
         restoreBatches = restoreStore.load()
         reloadRoots()
     }
 
-    var selectedArtifact: Artifact? {
-        guard let selectedArtifactID else { return nil }
-        return results.retainedItems.first { $0.id == selectedArtifactID }
+    func showFolders() {
+        selectedRoute = .overview
+        folderFocusRequest += 1
     }
 
     var isScanning: Bool { scanTask != nil }
@@ -126,18 +123,14 @@ final class AppModel {
         }
     }
 
-    /// Every resolvable root, including unrecognized ones, so new folders cannot overlap any of them.
-    private var resolvedRootURLs: [URL] {
-        roots.compactMap(\.url)
-    }
-
     func roots(for agent: AgentID) -> [RootEntry] {
         roots.filter { $0.agent == agent }
     }
 
     // MARK: Folder access
 
-    func addFolder(for agent: AgentID) {
+    func addFolder(for agent: AgentID, replacing rootID: UUID? = nil) {
+        guard cleanup == nil else { return }
         let candidate = AgentFolders.standard(for: agent)
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -157,7 +150,8 @@ final class AppModel {
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
         do {
-            try bookmarks.add(url: url, agent: agent, existing: resolvedRootURLs)
+            try bookmarks.add(
+                url: url, agent: agent, existing: roots.filter { $0.id != rootID }.compactMap(\.url), replacing: rootID)
         } catch {
             folderNotice = FolderNotice(isError: true, title: "Folder Not Added", message: error.message)
             return
@@ -170,6 +164,7 @@ final class AppModel {
     }
 
     func removeRoot(_ id: UUID) {
+        guard cleanup == nil else { return }
         do {
             try bookmarks.remove(id: id)
         } catch {
@@ -208,7 +203,6 @@ final class AppModel {
         let scope = Set(targets.map(\.agent))
         cleanupSelection = []
         results.removeAll(agents: scope)
-        if let selected = selectedArtifact, scope.contains(selected.agent) { selectedArtifactID = nil }
         for agent in scope { lastCompletion[agent] = nil }
 
         let access = ScopedAccess(urls: targets.map(\.url))
@@ -237,6 +231,11 @@ final class AppModel {
                     let merged = Self.merge(completion, inaccessible)
                     scanState = .finished(merged)
                     for agent in scope { lastCompletion[agent] = merged }
+                    lastScanAt = Date()
+                    // Safe starts selected, but only for file groups retained in this scan.
+                    for artifact in results.retainedItems where scope.contains(artifact.agent) && displaySafety(for: artifact) == .safe {
+                        if let id = cleanupGroupID(for: artifact) { cleanupSelection.insert(id) }
+                    }
                     return
                 }
             }
@@ -258,9 +257,15 @@ final class AppModel {
 
     // MARK: Cleanup
 
+    /// Every dedicated file shares its conversation or orphan bundle's activity state.
+    func displaySafety(for artifact: Artifact) -> SafetyLevel {
+        results.session(for: artifact)?.safety ?? artifact.effectiveSafety
+    }
+
     /// Group this file moves in, if it can be ticked on its own.
     func cleanupGroupID(for artifact: Artifact) -> CleanupGroup.ID? {
-        CleanupPlanner.groupID(for: artifact, providers: AgentProviders.all)
+        guard ![SafetyLevel.inUse, .protected].contains(displaySafety(for: artifact)) else { return nil }
+        return CleanupPlanner.groupID(for: artifact, providers: AgentProviders.all)
     }
 
     /// Ticked groups that belong to the agent's folders.
@@ -269,71 +274,104 @@ final class AppModel {
         return cleanupSelection.filter { id in prefixes.contains { id.hasPrefix($0) } }
     }
 
-    /// Opens a bounded review. If items are ticked in the list, it holds exactly those. Otherwise it
-    /// holds every Safe item and quiet conversation, with the conversations deselected.
+    /// Manual agent selection; unverified files only enter through explicit ticks.
     func reviewCleanup(for agent: AgentID) {
-        guard !isScanning, cleanup == nil else { return }
-        let roots = grantedRoots.filter { $0.agent == agent }
-        let ticked = cleanupSelection(for: agent)
-        let artifacts = results.retainedItems.filter {
-            guard $0.agent == agent, let id = cleanupGroupID(for: $0) else { return false }
-            // Unverified files are never offered in bulk; they come only from the user's own ticks.
-            return ticked.isEmpty ? $0.effectiveSafety != .unknown : ticked.contains(id)
-        }
-        let total = results.total(agent: agent, safety: .safe).count
-            + results.total(agent: agent, safety: .review, category: .session).count
-        let scanID = scanGeneration
-        cleanup = CleanupState(
-            agent: agent, unlistedItemCount: ticked.isEmpty ? max(0, total - artifacts.count) : 0,
-            isSelection: !ticked.isEmpty)
-        let requestID = cleanup?.id
+        prepareCleanup(agents: [agent], keepDays: nil)
+    }
 
+    /// Overview never inherits manual selections, especially unverified ones.
+    func reviewSweep(keepDays: Int) {
+        prepareCleanup(agents: AgentID.allCases, keepDays: max(1, keepDays))
+    }
+
+    private func prepareCleanup(agents: [AgentID], keepDays: Int?) {
+        guard !isScanning, cleanup == nil else { return }
+        let agents = agents.filter { lastCompletion[$0] != nil && canScan($0) }
+        guard !agents.isEmpty else { return }
+        let roots = grantedRoots.filter { agents.contains($0.agent) }
+        let now = Date()
+        var candidates: [AgentID: [Artifact]] = [:]
+        var tickedByAgent: [AgentID: Set<CleanupGroup.ID>] = [:]
+        for agent in agents {
+            let ticked = keepDays == nil ? cleanupSelection(for: agent) : []
+            tickedByAgent[agent] = ticked
+            let sessions = results.sessions(agent: agent)
+            // Summaries retain all bounded session transcripts, not just the 500 largest files.
+            let transcripts = sessions.filter { session in
+                guard session.safety == .review, let transcript = session.transcript else { return false }
+                if let days = keepDays { return session.isOlder(thanDays: days, now: now) }
+                return ticked.isEmpty || cleanupGroupID(for: transcript).map(ticked.contains) == true
+            }.compactMap(\.transcript)
+            let files = results.retainedItems.filter { artifact in
+                guard artifact.agent == agent, !artifact.classification.isConversation,
+                    let id = cleanupGroupID(for: artifact) else { return false }
+                return keepDays != nil || ticked.isEmpty ? artifact.effectiveSafety == .safe : ticked.contains(id)
+            }
+            candidates[agent] = files + transcripts
+
+        }
+        let scanID = scanGeneration
+        cleanup = CleanupState(agents: agents)
+        let requestID = cleanup?.id
+        let inputs = candidates
+        let selections = tickedByAgent
         cleanupTask = Task {
             let access = ScopedAccess(urls: roots.map(\.url))
             defer { access.stop() }
             let accessible = roots.filter { access.isAccessing($0.url) }
-            let plan = await Task.detached {
-                CleanupPlanner.plan(
-                    artifacts: artifacts, roots: accessible, providers: AgentProviders.all, scanID: scanID,
-                    includeUnverified: !ticked.isEmpty)
-            }.value
-            guard !Task.isCancelled, cleanup?.id == requestID, cleanup?.phase == .preparing else { return }
+            for agent in agents {
+                if Task.isCancelled { return }
+                let artifacts = inputs[agent] ?? []
+                let agentRoots = accessible.filter { $0.agent == agent }
+                let includeUnverified = keepDays == nil && !(selections[agent] ?? []).isEmpty
+                let worker = Task.detached {
+                    CleanupPlanner.plan(
+                        artifacts: artifacts, roots: agentRoots, providers: AgentProviders.all, scanID: scanID,
+                        includeUnverified: includeUnverified)
+                }
+                let plan = await withTaskCancellationHandler {
+                    await worker.value
+                } onCancel: {
+                    worker.cancel()
+                }
+                guard !Task.isCancelled, cleanup?.id == requestID, cleanup?.phase == .preparing else { return }
+                cleanup?.plans[agent] = plan
+                if keepDays != nil || (selections[agent] ?? []).isEmpty {
+                    let eligible = results.fileTreeTotal(agent: agent, safeties: [.safe]).count
+                    let covered = plan.groups.filter { !$0.isConversation && !$0.isUnverified }
+                        .flatMap(\.units).reduce(0) { $0 + $1.fileCount }
+                    cleanup?.outsidePlanSafeFileCount += max(0, eligible - covered)
+                }
+                for group in plan.groups where group.isConversation {
+                    let selected: Bool
+                    if let days = keepDays {
+                        selected = group.modifiedAt.map { $0 < now.addingTimeInterval(-Double(days) * 86_400) } ?? false
+                    } else {
+                        selected = selections[agent]?.contains(group.id) == true
+                    }
+                    if !selected { cleanup?.deselected.insert(group.id) }
+                }
+            }
             cleanupTask = nil
-            cleanup?.plan = plan
-            if ticked.isEmpty { cleanup?.deselected = Set(plan.groups.filter(\.isConversation).map(\.id)) }
             cleanup?.phase = .reviewing
         }
     }
 
-    /// Selects the conversations unchanged for at least `days`, and deselects the rest. Nil selects none.
-    func selectConversations(olderThanDays days: Int?) {
-        guard let plan = cleanup?.plan, cleanup?.phase == .reviewing else { return }
-        let cutoff = days.map { Date().addingTimeInterval(-Double($0) * 86_400) }
-        for group in plan.groups where group.isConversation {
-            if let cutoff, let modified = group.modifiedAt, modified < cutoff {
-                cleanup?.deselected.remove(group.id)
-            } else {
-                cleanup?.deselected.insert(group.id)
-            }
-        }
-    }
-
     func runCleanup() {
-        guard let state = cleanup, state.phase == .reviewing, let plan = state.plan else { return }
-        guard plan.scanID == scanGeneration else {
-            cleanup = nil
+        guard let state = cleanup, state.phase == .reviewing else { return }
+        guard state.plans.values.allSatisfy({ $0.scanID == scanGeneration }) else {
+            closeCleanup()
             return
         }
         let groupIDs = Set(state.selectedGroups.map(\.id))
         guard !groupIDs.isEmpty, !state.needsUnverifiedConfirmation else { return }
-        let roots = grantedRoots.filter { $0.agent == state.agent }
+        let roots = grantedRoots.filter { state.agents.contains($0.agent) }
         cleanup?.phase = .running
-
         cleanupTask = Task {
-            // Scoped access must outlive every move, so it is released only after `.finished`.
+            // Access stays open for all sequential agent runs, including cancellation and reporting.
             let access = ScopedAccess(urls: roots.map(\.url))
-            let session = CleanupSession(
-                plan: plan, groupIDs: groupIDs, roots: roots.filter { access.isAccessing($0.url) },
+            let session = CleanupBatchSession(
+                plans: state.plans, groupIDs: groupIDs, roots: roots.filter { access.isAccessing($0.url) },
                 providers: AgentProviders.all, allowUnverified: state.unverifiedConfirmed)
             cleanupSession = session
             defer {
@@ -341,14 +379,18 @@ final class AppModel {
                 cleanupTask = nil
                 cleanupSession = nil
             }
-            while case .result(let unitID, let outcome) = await session.next() {
+            if cleanup?.stopRequested == true { await session.cancel() }
+            while case .result(_, let unitID, let outcome) = await session.next() {
                 cleanup?.outcomes[unitID] = outcome
+                if cleanup?.stopRequested == true { await session.cancel() }
             }
             let trashed = await session.trashed
-            if !trashed.isEmpty {
-                restoreBatches.insert(RestoreBatch(agent: state.agent, items: trashed), at: 0)
-                saveRestoreBatches()
+            for agent in state.agents {
+                if let items = trashed[agent], !items.isEmpty {
+                    restoreBatches.insert(RestoreBatch(agent: agent, items: items), at: 0)
+                }
             }
+            saveRestoreBatches()
             cleanup?.phase = .finished
         }
     }
@@ -375,7 +417,13 @@ final class AppModel {
         return nil
     }
 
+    func refreshRestoreRecords() {
+        guard cleanup == nil else { return }
+        restoreBatches = restoreStore.load()
+    }
+
     func clearRestoreRecords() {
+        guard !isScanning, cleanup == nil else { return }
         restoreBatches = []
         restoreStore.clear()
     }
@@ -387,8 +435,9 @@ final class AppModel {
 
     /// Stops after the current move. Finished moves stay in the Trash (design §20).
     func stopCleanup() {
-        guard let session = cleanupSession else { return }
-        Task { await session.cancel() }
+        guard cleanup?.phase == .running else { return }
+        cleanup?.stopRequested = true
+        if let session = cleanupSession { Task { await session.cancel() } }
     }
 
     /// Closes the review. After a run the agent is rescanned, because the old results no longer match.
@@ -397,7 +446,15 @@ final class AppModel {
         cleanupTask?.cancel()
         cleanupTask = nil
         cleanup = nil
-        if state.phase == .finished { startScan(agents: [state.agent]) }
+        if state.phase == .finished {
+            let attempted = Set(state.selectedGroups.filter { group in
+                group.units.contains { unit in
+                    guard let outcome = state.outcomes[unit.id] else { return false }
+                    return outcome != .notAttempted
+                }
+            }.map { $0.units[0].agent })
+            startScan(agents: attempted)
+        }
     }
 
     /// Root changes invalidate results and selection (design §23). A running scan is cancelled
@@ -412,7 +469,7 @@ final class AppModel {
         cleanupSelection = []
         results = ScanResultStore()
         lastCompletion = [:]
-        selectedArtifactID = nil
+        lastScanAt = nil
         scanState = .idle
     }
 }

@@ -1,6 +1,6 @@
 ---
 name: swiftui-expert-skill
-description: agent-sweep のmacOS 26以降のSwiftUI画面を実装・レビューする。Observation、NavigationSplitView、Table、Inspector、Settings、アクセシビリティ、boundedな結果表示を扱う。
+description: agent-sweep のmacOS 26以降のSwiftUI画面を実装・レビューする。Observation、NavigationSplitView、会話一覧、ファイル詳細ポップオーバー、アクセシビリティ、boundedな結果表示を扱う。
 ---
 
 # SwiftUI Expert Skill
@@ -9,13 +9,13 @@ description: agent-sweep のmacOS 26以降のSwiftUI画面を実装・レビュ�
 
 最初に [design.md](../../../design.md) の関連節を読み、一般的なサンプルより合意済み仕様を優先する。このSkillは本PJ限定。
 
-- macOS 26以降のApp Store / Sandboxアプリ。macOS scenes / views、Table、NavigationSplitView、Inspector、Settingsのreferenceを優先し、iPhone用navigationやtouch前提UIを持ち込まない。
+- macOS 26以降のApp Store / Sandboxアプリ。macOS scenes / views、Table、NavigationSplitView、popover、scenesのreferenceを優先し、iPhone用navigationやtouch前提UIを持ち込まない。
 - 古いOSへの対応分岐は追加しない。macOS 26より新しいAPIを使う場合だけavailabilityとfallbackを検討する。Liquid Glassは明示依頼時だけ採用する。
-- sessionと関連fileはReview・初期選択OFF。Protected / Unknown / In Useや終了確認不能の対象をCleanup可能にしない。
+- sessionと関連fileはReview・初期選択OFF。Protected / In Useは選択不可。Unknownはユーザーの明示選択とReviewでのリスク確認の場合だけ移動可。§48の4関門と合意済みUI仕様を優先する。
 - 許可前はAccess not granted。Agent検出とフォルダアクセス許可を区別し、home全体の許可を要求しない。
 - 上限 / 読取不能 / 取消の部分結果には調査範囲を表示し、Scan completeや総使用量と誤表示しない。UIが全Artifactを無制限に保持しない。
-- 容量は論理サイズ。Trash移動量を解放容量と表示せず、部分移動時は成功・失敗・skip・未実行を表示する。復元はFinderから手動。
-- 本文は操作時だけ冒頭を上限付きでpreviewし、省略を明示する。対象変更時に解放し、本文・個別pathを履歴や診断へ残さない。
+- 容量は論理サイズ。Trash移動量を解放容量と表示せず、部分移動時は成功・失敗・skip・未実行を表示する。復元はRecently movedから単位ごとに行い、失敗時はFinderを案内。
+- 会話タイトルはスキャン時のboundedな先頭読み取りを使う。本文previewは操作時だけ上限付きで読み、省略を明示する。対象変更時に解放し、本文・個別pathを履歴や診断へ残さない。
 - アクセシビリティを保ち、安全判定をViewへ持ち込まない。
 - Instrumentsの出力先は本PJ内のtemporary領域または許可されたtemporary directory。実ユーザーの会話や秘密がtraceに入らない対象で検証し、出力を無制限に蓄積しない。
 

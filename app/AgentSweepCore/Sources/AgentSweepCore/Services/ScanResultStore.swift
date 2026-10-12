@@ -7,13 +7,15 @@ public struct ScanTotalKey: Hashable, Sendable {
 }
 
 public struct ScanTotal: Sendable, Equatable {
+    public init() {}
     public var count = 0
     public var bytes: Int64 = 0
 }
 
 /// Everything scanned for one conversation: its transcript and the files dedicated to it.
 public struct SessionSummary: Identifiable, Sendable {
-    public var id: String { "\(agent.rawValue)/\(sessionID)" }
+    public var id: String { "\(rootID.uuidString)/\(sessionID)" }
+    public let rootID: UUID
     public let agent: AgentID
     public let sessionID: String
     /// The transcript. Nil when only related files remain.
@@ -21,8 +23,15 @@ public struct SessionSummary: Identifiable, Sendable {
     public var fileCount = 0
     public var bytes: Int64 = 0
     public var modifiedAt: Date?
-    var inUse = false
+    public internal(set) var inUse = false
     var relatedSafety: SafetyLevel?
+    public var parts: [SessionPartKind: ScanTotal] = [:]
+
+    /// Uses the latest change across the transcript and every dedicated file.
+    public func isOlder(thanDays days: Int, now: Date = Date()) -> Bool {
+        guard transcript != nil, safety == .review, let modifiedAt else { return false }
+        return modifiedAt < now.addingTimeInterval(-Double(max(1, days)) * 86_400)
+    }
 
     /// In Use if any file is; otherwise the transcript's rule result, or the related files' when it is gone.
     public var safety: SafetyLevel {
@@ -100,14 +109,17 @@ public struct ScanResultStore: Sendable {
     private mutating func addToSession(_ artifact: Artifact) -> Bool {
         let classification = artifact.classification
         guard Self.isSessionFile(artifact), let id = classification.groupKey else { return false }
-        let key = "\(artifact.agent.rawValue)/\(id)"
+        let key = "\(artifact.rootID.uuidString)/\(id)"
         if sessions[key] == nil {
             guard sessions.count < ResourceLimits.maxSessions else {
                 if classification.isConversation { omittedSessionCount += 1 }
                 return false
             }
-            sessions[key] = SessionSummary(agent: artifact.agent, sessionID: id)
+            sessions[key] = SessionSummary(rootID: artifact.rootID, agent: artifact.agent, sessionID: id)
         }
+        let kind = AgentProviders.all[artifact.agent]?.sessionPart(components: artifact.relativePath.split(separator: "/").map(String.init)) ?? .other
+        sessions[key]?.parts[kind, default: ScanTotal()].count += 1
+        sessions[key]?.parts[kind, default: ScanTotal()].bytes += artifact.sizeBytes
         sessions[key]?.fileCount += 1
         sessions[key]?.bytes += artifact.sizeBytes
         if artifact.activity == .active { sessions[key]?.inUse = true }
@@ -170,6 +182,26 @@ public struct ScanResultStore: Sendable {
         for session in sessions.values where (agent == nil || session.agent == agent) && safeties.contains(session.safety) {
             result.count += session.fileCount
             result.bytes += session.bytes
+        }
+        return result
+    }
+
+    public func session(for artifact: Artifact) -> SessionSummary? {
+        guard Self.isSessionFile(artifact), let id = artifact.classification.groupKey else { return nil }
+        return sessions["\(artifact.rootID.uuidString)/\(id)"]
+    }
+
+    /// File tabs exclude intact conversations (including active ones); orphans stay in the trees.
+    public func fileTreeTotal(agent: AgentID, safeties: Set<SafetyLevel>, category: ArtifactCategory? = nil) -> ScanTotal {
+        var result = Self.sum(totals, agent: agent, safeties: safeties, category: category)
+        let inSessions = Self.sum(sessionFileTotals, agent: agent, safeties: safeties, category: category)
+        result.count -= inSessions.count
+        result.bytes -= inSessions.bytes
+        if category == nil || category == .sessionRelated {
+            for session in sessions.values where session.agent == agent && session.transcript == nil && safeties.contains(session.safety) {
+                result.count += session.fileCount
+                result.bytes += session.bytes
+            }
         }
         return result
     }

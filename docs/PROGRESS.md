@@ -20,9 +20,9 @@ v0.1 の実装中。Scan・分類・表示、4関門の安全モデル（`design
 | 静止判定 | 会話と未確認 file は24時間、Safe 項目は7日変更がなければ対象。Codex の lock 保持中・照会不能は In Use | `Providers/AgentProvider.swift`, `Security/ActivityProbe.swift` |
 | セッション情報 | 会話本体の先頭を上限つきで読み、project の場所と最初の発言の冒頭（120文字）を抽出。メモリ内のみ | `Services/SessionHead.swift` |
 | 集計 | 全件を集計。一覧は Agent × 区分ごとに上位500件。会話単位の集計（会話全体の区分で数える） | `Services/ScanResultStore.swift` |
-| Cleanup | Safe 項目、会話単位（本体 + 専用関連フォルダ）、ユーザーが確認した未確認 file。Plan 時と移動直前に同じ検証。単位内の1件でも落ちれば単位ごと移動しない | `Services/CleanupService.swift` |
-| 復元 | 移動先を記録（path のみ・直近20回・30日）し、単位ごとに元へ戻す。上書きしない | `Services/RestoreStore.swift`, `Features/Cleanup/RestoreView.swift` |
-| 画面 | Overview、Agent 詳細（4区分のタイル + project → 会話 → file と種類別の一覧、行ごとの選択）、Review、Recently Moved、Inspector | `Features/`, `Inspector/` |
+| Cleanup | Safe 項目、会話単位（本体 + 専用関連フォルダ）、ユーザーが確認した未確認 file。Plan 時と移動直前に同じ検証。単位内の1件でも落ちれば単位ごと移動しない | `Services/CleanupService.swift`, `Services/CleanupBatchSession.swift` |
+| 復元 | 移動先を記録（path のみ・直近20回・30日）し、単位ごとに元へ戻す。上書きしない | `Services/RestoreStore.swift`, `Features/Cleanup/RecentlyMovedView.swift` |
+| 画面 | Paper Lime の Overview（日数スライダー・フォルダ設定）、Agent（4タブ・会話吹き出し・ファイルツリー）、複数Agentの共通Review、Recently moved、詳細ポップオーバー | `Features/`, `Theme/` |
 
 ## Cleanup の対象
 
@@ -32,7 +32,7 @@ v0.1 の実装中。Scan・分類・表示、4関門の安全モデル（`design
 | Codex `.tmp/git-*`、`cache/`、`models_cache.json` | Safe | フォルダ / file |
 | Claude `cache/`、`shell-snapshots/`、`debug/`、旧版の `todos/` `statsig/` `logs/` `image-cache/` | Safe | file |
 | 本体のない関連 file | Safe | ID ごとのフォルダ |
-| 会話（Claude / Codex） | Review、初期選択 OFF | 本体 + 専用関連フォルダ |
+| 会話（Claude / Codex） | Review、Agent 一覧は初期選択 OFF（Overview は日数で選択） | 本体 + 専用関連フォルダ |
 | rule に当たらない file、Claude `telemetry/` `plans/` | Unknown。選択と確認があれば移動可 | file |
 
 ## 検証状況
@@ -46,7 +46,7 @@ v0.1 の実装中。Scan・分類・表示、4関門の安全モデル（`design
 | Codex: rollout がない thread の一覧・再開（§48 検証1） | 未確認。DB / index は更新しない | design §48 D4 |
 | Claude: 放置した session への再入力、Trash から戻した会話の再開（§48 検証3・4） | 未確認 | |
 | Sandbox: bookmark 失効時の再選択、配布用署名の build | 未確認 | |
-| 画面: Review の一括選択、Recently Moved、未確認 file の確認 | 未操作 | |
+| 画面: 共通Review の確認・Stop・部分失敗、Recently moved、未確認 file の確認 | 未操作 | |
 
 ## 実データでの見込み（2026-10-12、読み取り専用の Plan）
 
@@ -66,3 +66,11 @@ v0.1 の実装中。Scan・分類・表示、4関門の安全モデル（`design
 - 空の `session-env/<id>` フォルダは Scan に現れないため残る（容量は0）。
 - `.tmp/git-*` は `HEAD` 以外の file があれば拒否するが、`HEAD` の内容と空フォルダの名前は検査していない。
 - 一覧に出る file は区分ごとに容量の大きい500件まで。漏れた分は合計にだけ含まれる。
+
+## UI リデザインの検証（2026-10-12）
+
+- 旧 Settings / Inspector / Agent 別 Restore / 日数メニュー / HTML モックは置き換え後に削除。
+- 仕様の正本は `UI_REDESIGN.md`。macOS / Xcode でのネイティブ型検査・build・描画・Sandbox 操作はこの Linux 環境では未実行。
+- Linux 上の Swift 6.2 で全 Swift ファイルを構文検査。Core の Linux 向け一時コピーで63テスト成功。Darwin→Glibc、statのfield、autoreleasepool、Trash API、ディレクトリURL比較、volume属性を一時コピーだけで置換。macOS固有のlock・volume判定4テストは除外し、原本のテストは削除・skipしていない。
+- AppModel はOS APIをスタブ化した一時コピーで Swift 6 / MainActor の型検査を通過。これはAppKit / SwiftUIのネイティブ型検査ではない。
+- `.github/workflows/macos.yml` で macOS 26 の Core 全テストと署名なしSwiftUI buildを実行。CI結果は作業完了時に更新。Sandbox / 描画の実機確認は別途必要。

@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 /// Where one moved unit came from and where it went. Paths only; never content (design §48 D5).
 public struct TrashedItem: Codable, Sendable, Hashable {
@@ -81,7 +82,32 @@ public enum RestoreFailure: Error, Sendable, Equatable {
     }
 }
 
+public enum RestoreAvailability: Sendable, Equatable {
+    case available
+    case partiallyAvailable
+    case missing
+    /// Includes sandbox denial and other errors; never misrepresented as deletion.
+    case unavailable
+}
+
 public enum Restorer {
+    public static func availability(of items: [TrashedItem]) -> RestoreAvailability {
+        guard !items.isEmpty else { return .missing }
+        var missing = false
+        var found = false
+        for item in items {
+            var metadata = stat()
+            if lstat(item.trashPath, &metadata) != 0 {
+                guard errno == ENOENT || errno == ENOTDIR else { return .unavailable }
+                missing = true
+            } else {
+                found = true
+            }
+        }
+        if !found { return .missing }
+        return missing ? .partiallyAvailable : .available
+    }
+
     /// Puts one group's items back where they came from. Every item is checked before any moves, and
     /// nothing is overwritten. An item already back in place is left alone, so a retry is safe.
     public static func restore(_ items: [TrashedItem], root: AuthorizedRoot) -> RestoreFailure? {

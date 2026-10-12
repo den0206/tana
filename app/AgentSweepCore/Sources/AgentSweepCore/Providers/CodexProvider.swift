@@ -175,6 +175,10 @@ public struct CodexProvider: AgentProvider {
         }
     }
 
+    public func sessionPart(components: [String]) -> SessionPartKind {
+        components.first == "generated_images" ? .generatedImages : .rollout
+    }
+
     public func relatedDirectories(for classification: ArtifactClassification, components: [String]) -> [[String]] {
         classification.groupKey.map { [["generated_images", $0]] } ?? []
     }

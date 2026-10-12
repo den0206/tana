@@ -104,6 +104,17 @@ private final class ConversationFixture: @unchecked Sendable {
         #expect(await fixture.plan().groups.count == 1)
     }
 
+    @Test func planUsesLatestDedicatedFileChange() async throws {
+        let fixture = try ConversationFixture(.claudeCode)
+        try fixture.write(fixture.transcriptPath, age: 100 * day)
+        for path in fixture.relatedPaths { try fixture.write(path, age: 5 * day) }
+        let plan = await fixture.plan()
+        let group = try #require(plan.groups.first)
+        #expect(group.modifiedAt != nil)
+        #expect(group.modifiedAt! > Date().addingTimeInterval(-6 * day))
+        #expect(group.modifiedAt! < Date().addingTimeInterval(-4 * day))
+    }
+
     @Test func onlyTheTranscriptAndSafeItemsHaveAGroupToSelect() async throws {
         let fixture = try ConversationFixture(.claudeCode)
         try fixture.write("file-history/22222222-2222-4222-8222-222222222222/checkpoint", age: 8 * day)

@@ -24,9 +24,11 @@ struct AgentSweepApp: App {
         }
         .defaultSize(width: 1240, height: 780)
 
-        Settings {
-            SettingsView()
-                .environment(model)
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Folder Settings…") { model.showFolders() }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
         }
     }
 }
