@@ -62,7 +62,7 @@ private struct CleanupContent: View {
 
         VStack(alignment: .leading, spacing: 2) {
             if plan.unplannableCount > 0 {
-                Text("\(plan.unplannableCount.formatted()) Safe files were left out because they could not be checked again.")
+                Text("\(plan.unplannableCount.formatted()) Safe files were left out because verification failed or the cleanup plan reached its limit.")
             }
             if state.unlistedSafeCount > 0 {
                 Text("\(state.unlistedSafeCount.formatted()) more Safe files were not listed. Scan again after this cleanup to include them.")

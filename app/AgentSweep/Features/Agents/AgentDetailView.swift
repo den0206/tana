@@ -33,7 +33,7 @@ enum Removability: CaseIterable, Identifiable {
         case .canRemove:
             "Verified to hold no conversations, settings or history. The agent recreates or no longer needs them."
         case .checkFirst:
-            "Recognized and removable, but you lose what they contain, such as an old release or a conversation. Check each item."
+            "Recognized data whose removal loses history or output. Cleanup also requires verified eligibility; this version does not remove Review items."
         case .notVerified:
             "Not removable until verified. Sessions wait for proof the agent is no longer using them; other items have no supported rule yet."
         case .keep:

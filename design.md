@@ -1,7 +1,7 @@
 # Agent Sweep — AI Agent Cleaner for macOS
 ## UI / Architecture Design — Swift-only Edition
 
-- Status: v0.1 in progress (§40 / §45 candidate A) — Scan / Inspector and Safe-only Cleanup implemented; Sandbox Trash move and Review categories pending verification
+- Status: v0.1 in progress (§40 / §45 candidate A) — Scan / Inspector and Cleanup engine implemented; no verified cleanup categories; Sandbox Trash move pending verification
 - Target: macOS GUI application / macOS 26+
 - Distribution: Mac App Store from v0.1
 - Primary Agents: Claude Code / Codex
@@ -186,6 +186,7 @@ MAX_HISTORY_BYTES
 queueだけでなく、artifact store・選択集合・関連ファイル集合・CleanupPlan・履歴の各recordにも上限を適用する。
 可変長のpath・説明についてもbyte上限を持つ。
 上限なしは禁止し、検証結果と採用値を記録してから製品実装へ進む。
+CleanupPlanの暫定上限は500 unit、全directory合計10,000 entry、path・fingerprint・collection overheadを保守的に計上した4MiB。directory snapshotの列挙中にも残り予算を適用する。これはRSSの実測上限ではなく、署名済みSandboxでの再測定は未完了。超過した対象は移動せず、Reviewで除外件数を表示する。
 
 列挙・集計の上限（`MAX_SCANNED_ITEMS`）と、メモリ内に保持する結果の上限（`MAX_RESULT_ITEMS` / `MAX_RESULT_BYTES`）は分けて扱う。
 集計はregular fileごとのArtifactを保持せずに加算し、保持する結果はsession / category単位に集約する。
@@ -1553,8 +1554,10 @@ Settings
 v0.1は§45のスコープ候補Aを採用する。
 Cleanupの対象は、§21の稼働根拠と§45の検証を満たしたcategoryに限る。
 session本体と関連fileのCleanupはv0.1では提供しない。表示・Inspector・previewは提供する。
-実装済みのCleanup対象はSafeのみで、現時点では `codex.git-staging.v1`（Codexの `.tmp/git-*`、directory単位）である。
-Reviewのcategory（例: 旧daemon release）は、Trash移動後のAgent挙動を検証してから対象に加える。
+Cleanup処理はSafeのみを受け付けるが、現時点で検証済みのCleanup対象categoryはない。
+Codexの `.tmp/git-*` は、名前・構造・HEADの古さだけで終了を証明できないためUnknownとする。
+`current` 未参照のdaemon releaseも、更新準備中や旧daemonによる使用を除外できないためUnknownとする。
+Cleanup対象の追加には、終了根拠・保存形式・Trash移動後と復元後のAgent挙動の検証を必要とする。
 Planの作成時に、移動直前と同じpreflightを実行し、通らない対象はReviewに表示しない。
 Codexでlockがないsessionは、「lockがない = 書き込み終了」を検証できるまでUnknownとする。
 

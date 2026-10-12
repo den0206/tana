@@ -41,16 +41,33 @@ private func codex(_ path: String, currentRelease: String? = "0.160.1") -> Artif
     @Test func protectedData() {
         for path in [
             "settings.json", "settings.json.backup", ".credentials.json", "history.jsonl",
-            "projects/-Users-me-app/memory/MEMORY.md", "ide/1234.lock", "daemon/control.key", "plugins/x/y.json",
+            "projects/-Users-me-app/memory/MEMORY.md", "agent-memory/reviewer/MEMORY.md",
+            "tasks/list/1.json", "uploads/session/attachment.txt", "paste-cache/paste.txt",
+            "ide/1234.lock", "daemon/control.key", "plugins/x/y.json",
         ] {
             #expect(claude(path).safety == .protected, "\(path)")
         }
+    }
+
+    @Test func protectedAttachmentsStayProtectedInTheUI() {
+        let root = AuthorizedRoot(id: UUID(), agent: .claudeCode, url: URL(fileURLWithPath: "/nonexistent/.claude"))
+        let classification = claude("uploads/session/attachment.txt")
+        let artifact = Artifact(
+            agent: .claudeCode, rootID: root.id, url: root.url.appending(path: "uploads/session/attachment.txt"),
+            relativePath: "uploads/session/attachment.txt", classification: classification,
+            activity: ClaudeCodeProvider().activityStatus(for: classification, context: ProviderContext(root: root)),
+            sizeBytes: 1, modifiedAt: nil, fingerprint: nil)
+        #expect(artifact.effectiveSafety == .protected)
     }
 
     @Test func unrecognizedIsUnknown() {
         #expect(claude("projects/-Users-me-app/not-a-session.jsonl").safety == .unknown)
         #expect(claude("brand-new-dir/file").safety == .unknown)
         #expect(claude("cache/changelog.md").safety == .unknown)
+        for path in ["plans/plan.md", "session-env/id/env", "shell-snapshots/snap.sh", "todos/old.json"] {
+            #expect(claude(path).safety == .unknown)
+        }
+        #expect(claude("paste-cache/paste.txt").category == .history)
     }
 }
 
@@ -61,9 +78,9 @@ private func codex(_ path: String, currentRelease: String? = "0.160.1") -> Artif
         #expect(rollout.groupKey == sessionID)
     }
 
-    @Test func onlyOlderReleasesAreReviewable() {
+    @Test func unreferencedReleasesAreUnverified() {
         #expect(codex("packages/app-server-daemon/releases/0.160.1/bin/codex").safety == .protected)
-        #expect(codex("packages/app-server-daemon/releases/0.159.3/bin/codex").safety == .review)
+        #expect(codex("packages/app-server-daemon/releases/0.159.3/bin/codex").safety == .unknown)
         #expect(
             codex("packages/app-server-daemon/releases/0.159.3/bin/codex", currentRelease: nil).safety == .protected)
     }
@@ -82,12 +99,14 @@ private func codex(_ path: String, currentRelease: String? = "0.160.1") -> Artif
 
     @Test func unverifiedDataIsUnknown() {
         #expect(codex(".tmp/git-abc/objects/ab/cdef").safety == .unknown)
+        #expect(codex(".tmp/git-abc/HEAD").safety == .unknown)
+        #expect(codex("packages/app-server-daemon/releases/99.0.0/bin/codex").safety == .unknown)
         #expect(codex("cache/x.json").safety == .unknown)
         #expect(codex("sessions/2026/10/07/notes.txt").safety == .unknown)
         #expect(codex("tmp/other/file").safety == .unknown)
     }
 
-    @Test func idleGitStagingRepositoryIsSafe() throws {
+    @Test func gitStagingAgeDoesNotProveEligibility() throws {
         let home = FileManager.default.temporaryDirectory.appending(path: "agentsweep-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: home) }
         let root = AuthorizedRoot(id: UUID(), agent: .codex, url: home)
@@ -103,12 +122,12 @@ private func codex(_ path: String, currentRelease: String? = "0.160.1") -> Artif
                 [.modificationDate: Date().addingTimeInterval(-age)], ofItemAtPath: head.path)
             let classification = provider.classify(
                 components: [".tmp", name, "HEAD"], isSymbolicLink: false, context: context)
-            #expect(classification.safety == .safe)
+            #expect(classification.safety == .unknown)
             return provider.activityStatus(for: classification, context: context)
         }
 
         #expect(try activity("git-old", age: 2 * 3600) == .notApplicable)
-        #expect(try activity("git-new", age: 60) == .unverified)
+        #expect(try activity("git-new", age: 60) == .notApplicable)
     }
 
     @Test func generatedImagesBelongToThread() {

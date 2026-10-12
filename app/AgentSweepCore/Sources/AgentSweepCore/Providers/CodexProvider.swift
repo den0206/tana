@@ -91,12 +91,6 @@ public struct CodexProvider: AgentProvider {
     public func activityStatus(for classification: ArtifactClassification, context: ProviderContext)
         -> AgentActivityStatus
     {
-        if classification.ruleID == "codex.git-staging.v1", let directory = classification.groupKey {
-            let head = context.root.url.appending(path: ".tmp/\(directory)/HEAD").path
-            guard let modified = ArtifactFingerprint.read(path: head)?.modifiedAt.seconds else { return .unverified }
-            let age = Int64(Date().timeIntervalSince1970) - modified
-            return age >= Self.stagingRepositoryIdleSeconds ? .notApplicable : .unverified
-        }
         guard [.session, .sessionRelated].contains(classification.category), let threadID = classification.groupKey
         else {
             return .notApplicable
@@ -116,23 +110,13 @@ public struct CodexProvider: AgentProvider {
         guard let current = context.values[Self.currentReleaseKey], current != version else {
             return .init(
                 category: .agentPackage, safety: .protected, ruleID: "codex.daemon-release-current.v1",
-                groupKey: version, reason: "The release the app-server daemon currently runs, or it cannot be determined.")
+                groupKey: version, reason: "The release referenced by `current`, or the current reference cannot be determined.")
         }
         return .init(
-            category: .agentPackage, safety: .review, ruleID: "codex.daemon-release-old.v1", groupKey: version,
-            reason: "An older app-server release not referenced by `current`. Directory-unit cleanup is pending verification."
+            category: .agentPackage, safety: .unknown, ruleID: "codex.daemon-release-unverified.v2", groupKey: version,
+            reason: "A release not referenced by `current`. It may be staged for an update or still used by a running daemon; cleanup is not verified."
         )
     }
-
-    public func cleanupDirectory(for classification: ArtifactClassification) -> [String]? {
-        guard classification.ruleID == "codex.git-staging.v1", let directory = classification.groupKey else {
-            return nil
-        }
-        return [".tmp", directory]
-    }
-
-    /// A staging repository is in use only while one git command runs; anything newer may be in flight.
-    static let stagingRepositoryIdleSeconds: Int64 = 3600
 
     private func classifyDotTmp(_ c: [String]) -> ArtifactClassification {
         // codex-rs/core-plugins/src/git_policy.rs: a `git-` TempDir holding only HEAD and empty
@@ -142,9 +126,9 @@ public struct CodexProvider: AgentProvider {
                 return .unknown("codex.git-staging-unexpected.v1", category: .temporary)
             }
             return .init(
-                category: .temporary, safety: .safe, ruleID: "codex.git-staging.v1", groupKey: c[1],
+                category: .temporary, safety: .unknown, ruleID: "codex.git-staging-unverified.v2", groupKey: c[1],
                 reason:
-                    "Empty Git repository Codex creates for one plugin-sync command and normally removes. It holds no data.")
+                    "Potential Git staging repository. Its name and age do not prove its contents or that the Git command has exited; cleanup is not verified.")
         }
         // .tmp/{plugins,marketplaces} are synced plugin sources; plugins.sha and the lock track that sync.
         if c.count >= 2,

@@ -29,7 +29,7 @@ public struct CleanupUnit: Identifiable, Sendable, Hashable {
 public struct CleanupPlan: Sendable {
     public let scanID: Int
     public let units: [CleanupUnit]
-    /// Safe items left out because they could not be re-verified while planning.
+    /// Safe items left out because verification failed or the plan reached a resource limit.
     public let unplannableCount: Int
     let rootIdentities: [UUID: ArtifactFingerprint]
 
@@ -73,7 +73,8 @@ public enum CleanupPlanner {
     ) -> CleanupPlan {
         let rootsByID = Dictionary(uniqueKeysWithValues: roots.map { ($0.id, $0) })
         var units: [String: CleanupUnit] = [:]
-        var rejectedDirectories: Set<String> = []
+        var plannedEntries = 0
+        var plannedBytes = 0
         var unplannable = 0
 
         for artifact in artifacts where artifact.effectiveSafety == .safe {
@@ -83,7 +84,21 @@ public enum CleanupPlanner {
                 unplannable += 1
                 continue
             }
+            guard units.count < ResourceLimits.maxPlanItems else {
+                unplannable += 1
+                continue
+            }
             guard let directory = provider.cleanupDirectory(for: artifact.classification) else {
+                if units[artifact.id] != nil { continue }
+                let bytes = 768 + 2 * (artifact.relativePath.utf8.count + artifact.url.path.utf8.count)
+                guard plannedEntries < ResourceLimits.maxPlanEntries,
+                    bytes <= ResourceLimits.maxPlanBytes - plannedBytes
+                else {
+                    unplannable += 1
+                    continue
+                }
+                plannedEntries += 1
+                plannedBytes += bytes
                 units[artifact.id] = CleanupUnit(
                     agent: artifact.agent, rootID: root.id, url: artifact.url, relativePath: artifact.relativePath,
                     category: artifact.classification.category, ruleID: artifact.classification.ruleID,
@@ -94,19 +109,21 @@ public enum CleanupPlanner {
             let relativePath = directory.joined(separator: "/")
             let key = "\(root.id.uuidString)/\(relativePath)"
             if units[key] != nil { continue }
-            if rejectedDirectories.contains(key) {
-                unplannable += 1
-                continue
-            }
             let url = root.url.appending(path: relativePath, directoryHint: .isDirectory)
             let inner = artifact.relativePath.dropFirst(relativePath.count + 1)
-            guard let entries = autoreleasepool(invoking: { DirectorySnapshot.read(url) }),
+            let unitBytes = 512 + 2 * (relativePath.utf8.count + url.path.utf8.count)
+            guard let entries = autoreleasepool(invoking: {
+                DirectorySnapshot.read(
+                    url, maxEntries: min(ResourceLimits.maxDirectoryItems, ResourceLimits.maxPlanEntries - plannedEntries),
+                    maxBytes: ResourceLimits.maxPlanBytes - plannedBytes - unitBytes)
+            }),
                 entries[String(inner)] == fingerprint
             else {
-                rejectedDirectories.insert(key)
                 unplannable += 1
                 continue
             }
+            plannedEntries += entries.count
+            plannedBytes += unitBytes + entries.keys.reduce(0) { $0 + 256 + 2 * $1.utf8.count }
             units[key] = CleanupUnit(
                 agent: artifact.agent, rootID: root.id, url: url, relativePath: relativePath,
                 category: artifact.classification.category, ruleID: artifact.classification.ruleID,
@@ -247,8 +264,13 @@ enum CleanupPreflight {
 enum DirectorySnapshot {
     /// Lists every entry without following links. Returns nil when the listing is incomplete or exceeds
     /// `ResourceLimits.maxDirectoryItems`, so the directory is never moved on partial knowledge.
-    static func read(_ url: URL) -> [String: ArtifactFingerprint]? {
-        guard let top = ArtifactFingerprint.read(path: url.path), top.isDirectory else { return nil }
+    static func read(
+        _ url: URL, maxEntries: Int = ResourceLimits.maxDirectoryItems,
+        maxBytes: Int = ResourceLimits.maxPlanBytes
+    ) -> [String: ArtifactFingerprint]? {
+        guard maxEntries > 0, maxBytes >= 256,
+            let top = ArtifactFingerprint.read(path: url.path), top.isDirectory
+        else { return nil }
         let failure = FailureFlag()
         guard
             let enumerator = FileManager.default.enumerator(
@@ -260,12 +282,16 @@ enum DirectorySnapshot {
         else { return nil }
 
         var entries = ["": top]
+        var bytes = 256
         let base = url.standardizedFileURL.pathComponents.count
         while let child = enumerator.nextObject() as? URL {
-            guard entries.count <= ResourceLimits.maxDirectoryItems,
+            let relative = child.standardizedFileURL.pathComponents.dropFirst(base).joined(separator: "/")
+            let entryBytes = 256 + 2 * relative.utf8.count
+            guard entries.count < maxEntries, entryBytes <= maxBytes - bytes,
                 let fingerprint = ArtifactFingerprint.read(path: child.path)
             else { return nil }
-            entries[child.standardizedFileURL.pathComponents.dropFirst(base).joined(separator: "/")] = fingerprint
+            entries[relative] = fingerprint
+            bytes += entryBytes
         }
         return failure.failed ? nil : entries
     }

@@ -2,6 +2,16 @@
 
 `design.md` §45 の検証記録。session ID・project名・本文は記録せず、件数・容量・構造のみを残す。
 
+## 2026-10-12 Safety correction
+
+以下の調査記録にあるSafe / Review候補は、現在の削除許可を意味しない。
+
+- Codex `.tmp/git-*` はUnknownへ変更。HEADのmtimeは作成時刻の目安にすぎず、1時間を超えるGit commandの終了を証明しない。任意内容のHEADと未知の空directoryも旧preflightを通るため、名前だけで用途・内容を保証できない。
+- `current` 未参照のdaemon releaseはUnknownへ変更。旧版とは限らず、更新準備中の新版や実行中の旧daemonの利用を除外できない。
+- 現在の同梱ProviderにはCleanupを許可するSafe ruleはない。Cleanup engineはテスト専用Providerと隔離した疑似Trashで検証する。
+- CleanupPlanは暫定500 unit / 10,000 entry / accounting上4MiB。entryごとに256 byteとpathのUTF-8 byte数の2倍、unitにもpathと固定overheadを計上する。RSSの保証ではなく、Sandboxでの測定は未完了。
+- Claudeのagent-memory・tasks・uploads・paste-cacheの用途を分類し、保護する。plans・session-env・shell-snapshots・todosは用途を表示し、削除許可はUnknownのままとする。
+
 ## Environment
 
 | 項目 | 値 |

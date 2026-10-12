@@ -60,7 +60,7 @@ private func drain(_ session: ScanSession, into store: inout ScanResultStore) as
         let byName = Dictionary(uniqueKeysWithValues: store.retainedItems.map { ($0.relativePath, $0) })
         #expect(byName.values.first { $0.classification.groupKey == threadA }?.effectiveSafety == .inUse)
         #expect(byName.values.first { $0.classification.groupKey == threadB }?.effectiveSafety == .unknown)
-        #expect(byName["packages/app-server-daemon/releases/0.1.0/bin/codex"]?.effectiveSafety == .review)
+        #expect(byName["packages/app-server-daemon/releases/0.1.0/bin/codex"]?.effectiveSafety == .unknown)
         #expect(byName["packages/app-server-daemon/releases/0.2.0/bin/codex"]?.effectiveSafety == .protected)
         #expect(byName["packages/app-server-daemon/current"]?.classification.category == .symbolicLink)
         #expect(store.total(agent: .codex).bytes == 2160)
@@ -113,10 +113,6 @@ private func drain(_ session: ScanSession, into store: inout ScanResultStore) as
     @Test func smallSafeItemsAreNotCrowdedOut() async throws {
         let tree = try TempTree()
         for i in 0..<10 { try tree.write("cache/\(i).json", bytes: 1000) }
-        try tree.write(".tmp/git-AbCdEf/HEAD", bytes: 21)
-        try FileManager.default.setAttributes(
-            [.modificationDate: Date().addingTimeInterval(-7200)],
-            ofItemAtPath: tree.url.appending(path: ".tmp/git-AbCdEf/HEAD").path)
         let codex = AuthorizedRoot(id: UUID(), agent: .codex, url: tree.url)
         let claudeTree = try TempTree()
         try claudeTree.write("history.jsonl", bytes: 5)
@@ -125,8 +121,13 @@ private func drain(_ session: ScanSession, into store: inout ScanResultStore) as
         var store = ScanResultStore(maxItemsPerGroup: 3)
         _ = await drain(ScanSession(roots: [codex, claude], providers: AgentProviders.all), into: &store)
 
+        let sample = try #require(store.retainedItems.first { $0.agent == .codex })
+        store.add([Artifact(
+            agent: .codex, rootID: codex.id, url: tree.url.appending(path: "test-safe"), relativePath: "test-safe",
+            classification: .init(category: .temporary, safety: .safe, ruleID: "test.safe", reason: "Synthetic"),
+            activity: .notApplicable, sizeBytes: 1, modifiedAt: nil, fingerprint: sample.fingerprint)])
         #expect(store.items(agent: .codex, safety: .unknown).count == 3)
-        #expect(store.items(agent: .codex, safety: .safe).map(\.relativePath) == [".tmp/git-AbCdEf/HEAD"])
+        #expect(store.items(agent: .codex, safety: .safe).map(\.relativePath) == ["test-safe"])
         #expect(store.total(agent: .codex).count == 11)
 
         store.removeAll(agents: [.codex])

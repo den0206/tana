@@ -18,4 +18,8 @@ public struct ResourceLimits: Sendable {
 
     /// Entries a rule-defined directory may contain and still be moved as one unit (design §14).
     public static let maxDirectoryItems = 10_000
+    public static let maxPlanItems = 500
+    public static let maxPlanEntries = 10_000
+    /// Conservative accounting for paths, fingerprints, and collection overhead; not a measured RSS cap.
+    public static let maxPlanBytes = 4 * 1024 * 1024
 }

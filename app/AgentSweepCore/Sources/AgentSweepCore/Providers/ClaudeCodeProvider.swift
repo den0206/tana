@@ -40,23 +40,43 @@ public struct ClaudeCodeProvider: AgentProvider {
             return .init(
                 category: .extensions, safety: .protected, ruleID: "claude.extensions.v1",
                 reason: "Installed or user-authored extensions.")
+        case "agent-memory":
+            return .init(
+                category: .memory, safety: .protected, ruleID: "claude.agent-memory.v1",
+                reason: "Subagent memory shared across sessions.")
+        case "tasks":
+            return .init(
+                category: .runtimeState, safety: .protected, ruleID: "claude.tasks.v1",
+                reason: "Task lists that resumed sessions may need.")
+        case "uploads":
+            return .init(
+                category: .sessionRelated, safety: .protected, ruleID: "claude.uploads.v1",
+                reason: "Attachments referenced by past Remote Control sessions.")
+        case "paste-cache":
+            return .init(
+                category: .history, safety: .protected, ruleID: "claude.pasted-history.v1",
+                reason: "Large pasted text used by recalled prompts. Removing it loses that text.")
         case "ide", "daemon":
             return .init(
                 category: .runtimeState, safety: .protected, ruleID: "claude.connection-state.v1",
                 reason: "Connection state that may contain secrets. Contents are never opened.")
-        case "sessions", "session-env", "shell-snapshots", "jobs", "todos", "plans":
+        case "sessions", "jobs":
             return .init(
                 category: .runtimeState, safety: .protected, ruleID: "claude.runtime-state.v1",
                 reason: "State used by running or resumable sessions.")
+        case "session-env", "shell-snapshots", "todos", "plans":
+            return .init(
+                category: .runtimeState, safety: .unknown, ruleID: "claude.runtime-unverified.v2",
+                reason: "Session metadata, shell environment, plans, or legacy state. Cleanup eligibility is not verified.")
         case "backups":
             return .init(
                 category: .configuration, safety: .protected, ruleID: "claude.backups.v1",
-                reason: "Backups of Claude Code configuration.")
+                reason: "Earlier copies of Claude Code configuration. Protected here until cleanup is verified.")
         case "history.jsonl":
             return .init(
                 category: .history, safety: .protected, ruleID: "claude.prompt-history.v1",
                 reason: "Prompt history shared by all sessions.")
-        case "cache", "paste-cache", "telemetry", "statsig":
+        case "cache", "telemetry", "statsig":
             return .unknown("claude.cache-unverified.v1", category: .cache)
         default:
             if c.count == 1 { return classifyTopLevelFile(first) }
@@ -67,7 +87,8 @@ public struct ClaudeCodeProvider: AgentProvider {
     public func activityStatus(for classification: ArtifactClassification, context: ProviderContext)
         -> AgentActivityStatus
     {
-        switch classification.category {
+        if classification.safety == .protected { return .notApplicable }
+        return switch classification.category {
         case .session, .sessionRelated: .unverified
         default: .notApplicable
         }
