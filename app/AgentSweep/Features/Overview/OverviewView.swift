@@ -70,8 +70,10 @@ private struct ScanStatusHeader: View {
                     Text("Scanning \(AgentID.allCases.filter(agents.contains).map(\.displayName).formatted())… \(scannedItems.formatted()) items")
                         .font(.title2.bold())
                 }
-            case .finished(let completion):
-                FinishedHeader(completion: completion, total: model.results.total())
+            case .finished:
+                FinishedHeader(
+                    completion: ScanCompletion.combined(Array(model.lastCompletion.values)),
+                    total: model.results.total())
             }
 
             HStack {

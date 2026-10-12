@@ -12,6 +12,19 @@ public enum ScanCompletion: Sendable, Equatable {
     case cancelled
 }
 
+extension ScanCompletion {
+    /// Summarizes all retained agent results, including earlier partial scans.
+    public static func combined(_ completions: [ScanCompletion]) -> ScanCompletion {
+        let reasons = completions.flatMap { completion -> [ScanStopReason] in
+            if case .incomplete(let reasons) = completion { return reasons }
+            return []
+        }
+        if !reasons.isEmpty { return .incomplete(reasons) }
+        if completions.contains(.cancelled) { return .cancelled }
+        return .complete
+    }
+}
+
 public struct ScanBatch: Sendable {
     public let artifacts: [Artifact]
     /// Entries visited so far across all roots, including directories.

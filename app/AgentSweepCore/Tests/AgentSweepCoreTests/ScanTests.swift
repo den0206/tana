@@ -190,3 +190,11 @@ private func drain(_ session: ScanSession, into store: inout ScanResultStore) as
         #expect(AuthorizedRootValidator.validate(tree.url) == nil)
     }
 }
+
+@Test func combinedCompletionRetainsEarlierPartialResults() {
+    let reason = ScanStopReason.itemLimit(20)
+    #expect(ScanCompletion.combined([.incomplete([reason]), .complete]) == .incomplete([reason]))
+    #expect(ScanCompletion.combined([.cancelled, .complete]) == .cancelled)
+    #expect(ScanCompletion.combined([.cancelled, .incomplete([reason])]) == .incomplete([reason]))
+    #expect(ScanCompletion.combined([.complete, .complete]) == .complete)
+}
