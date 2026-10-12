@@ -41,6 +41,63 @@ enum SandboxProbe {
         }
     }
 
+    /// `AgentSweep --sandbox-probe-trash` checks that the Sandbox can move an item to the Trash and put
+    /// it back, in this launch and in a later one (design §48 verification 5). It only ever touches a
+    /// synthetic `agent-sweep-probe-*` folder it creates in the first granted root. Run it twice: the
+    /// first launch leaves the folder in the Trash, the second restores it. Remove the folder afterwards.
+    static func runTrash() {
+        let store = BookmarkStore()
+        let pending = URL.applicationSupportDirectory.appending(path: "AgentSweep/probe-restore.json")
+        guard let stored = store.load().first, case .success(let url) = store.resolve(stored) else {
+            report("trashProbe", "no granted root")
+            return
+        }
+        let access = ScopedAccess(urls: [url])
+        defer { access.stop() }
+        guard access.isAccessing(url) else {
+            report("trashProbe", "access denied")
+            return
+        }
+        let root = AuthorizedRoot(id: stored.id, agent: stored.agent, url: url)
+
+        if let data = try? Data(contentsOf: pending), let item = try? JSONDecoder().decode(TrashedItem.self, from: data) {
+            let failure = Restorer.restore([item], root: root)
+            report("trashProbe.restoreAfterRelaunch", failure.map { "failed: \($0.message)" } ?? "ok")
+            try? FileManager.default.removeItem(at: pending)
+            return
+        }
+
+        let name = "agent-sweep-probe-\(UUID().uuidString)"
+        let folder = url.appending(path: name, directoryHint: .isDirectory)
+        func trash() -> TrashedItem? {
+            do {
+                guard let destination = try TrashService.moveToTrash(folder) else {
+                    report("trashProbe.trash", "moved, but no Trash location was returned")
+                    return nil
+                }
+                report("trashProbe.trash", "ok, inUserTrash=\(destination.path.hasPrefix(RealHome.url.appending(path: ".Trash").path))")
+                return TrashedItem(groupID: name, rootID: root.id, relativePath: name, trashPath: destination.path, sizeBytes: 5)
+            } catch {
+                report("trashProbe.trash", "failed: \(error.localizedDescription)")
+                return nil
+            }
+        }
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            try Data("probe".utf8).write(to: folder.appending(path: "probe.txt"))
+        } catch {
+            report("trashProbe.create", "failed: \(error.localizedDescription)")
+            return
+        }
+        guard let first = trash() else { return }
+        let failure = Restorer.restore([first], root: root)
+        report("trashProbe.restoreSameLaunch", failure.map { "failed: \($0.message)" } ?? "ok")
+        guard failure == nil, let second = trash(), let data = try? JSONEncoder().encode(second) else { return }
+        try? FileManager.default.createDirectory(at: pending.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: pending)
+        report("trashProbe", "left in the Trash; run again to test restore after relaunch")
+    }
+
     private static func reportLocks(in root: URL, label: String) {
         let dir = root.appending(path: "thread-writer-locks")
         let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []

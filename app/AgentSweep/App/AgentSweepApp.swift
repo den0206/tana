@@ -9,6 +9,10 @@ struct AgentSweepApp: App {
             SandboxProbe.run()
             exit(0)
         }
+        if CommandLine.arguments.contains("--sandbox-probe-trash") {
+            SandboxProbe.runTrash()
+            exit(0)
+        }
         _model = State(initialValue: AppModel())
     }
 
