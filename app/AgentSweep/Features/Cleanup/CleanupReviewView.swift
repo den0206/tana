@@ -163,10 +163,13 @@ private struct CleanupGroupRow: View {
                             if isOn { model.cleanup?.deselected.remove(group.id) }
                             else { model.cleanup?.deselected.insert(group.id) }
                         }))
-                        .labelsHidden().accessibilityLabel("Select \(group.session?.title ?? group.title)")
+                        .labelsHidden().accessibilityLabel("Select \(group.session?.displayTitle ?? group.title)")
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(group.session?.title ?? group.title).lineLimit(2).truncationMode(.middle)
+                    Text(group.session?.displayTitle ?? group.title).lineLimit(2).truncationMode(.middle)
+                    if let notice = group.session?.titleNotice {
+                        Text(notice).font(.caption).foregroundStyle(Palette.review)
+                    }
                     if let date = group.modifiedAt {
                         Text("Last changed · \(date.dayStamp)").font(.caption).foregroundStyle(Palette.muted)
                     }

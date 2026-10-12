@@ -11,6 +11,23 @@ public struct SessionInfo: Sendable, Hashable {
     /// Start of the first user message, shortened.
     public let title: String?
     public let isSubagent: Bool
+    public let titleStatus: SessionTitleStatus
+
+    public init(projectID: String, projectPath: String?, title: String?, isSubagent: Bool, titleStatus: SessionTitleStatus? = nil) {
+        self.projectID = projectID
+        self.projectPath = projectPath
+        self.title = title
+        self.isSubagent = isSubagent
+        self.titleStatus = titleStatus ?? (title == nil ? .unsupportedFormat : .available)
+    }
+
+    public var displayTitle: String { title ?? titleStatus.displayName }
+    public var titleNotice: String? {
+        switch titleStatus {
+        case .available, .noUserText: nil
+        default: titleStatus.explanation
+        }
+    }
 
     static let maxTitleLength = 120
 
@@ -36,37 +53,153 @@ public struct SessionInfo: Sendable, Hashable {
     }
 }
 
-/// Bounded reader for the first records of a JSONL transcript (docs/FEASIBILITY.md §4).
+/// Display metadata only. These states never change an artifact's safety or eligibility for cleanup.
+public enum SessionTitleStatus: String, Sendable, Hashable, CaseIterable {
+    case available
+    case noUserText
+    case readLimitReached
+    case invalidData
+    case unsupportedFormat
+    case unreadable
+
+    public var displayName: String {
+        switch self {
+        case .available: "Conversation"
+        case .noUserText: "Conversation without user text"
+        case .readLimitReached: "Title unavailable within reading limits"
+        case .invalidData: "Title could not be fully verified"
+        case .unsupportedFormat: "Unrecognized conversation format"
+        case .unreadable: "Conversation could not be read"
+        }
+    }
+
+    public var explanation: String {
+        switch self {
+        case .available: "The first user text was found."
+        case .noUserText: "The transcript was fully read, but no supported user text was found."
+        case .readLimitReached: "Only part of the transcript could be inspected. Title information may be incomplete."
+        case .invalidData: "Some transcript records could not be parsed. Title information may be incomplete."
+        case .unsupportedFormat: "The transcript contains an unrecognized format. This does not mean it has no messages."
+        case .unreadable: "The transcript could not be read. Check folder access and scan again."
+        }
+    }
+}
+
+/// Only known text blocks contribute titles; malformed or new shapes are reported separately.
+enum SessionMessageText {
+    static func extract(_ content: Any?) -> (text: String?, unsupported: Bool) {
+        if let text = content as? String { return (text, false) }
+        guard let blocks = content as? [[String: Any]] else { return (nil, true) }
+        var text: String?
+        var unsupported = false
+        for block in blocks {
+            let kind = block["type"] as? String
+            if let value = block["text"] as? String {
+                if text == nil && !value.allSatisfy(\.isWhitespace) { text = value }
+                if let kind, !["text", "input_text", "output_text"].contains(kind) { unsupported = true }
+            } else if !["image", "input_image", "image_url", "tool_use", "tool_result"].contains(kind ?? "") {
+                unsupported = true
+            }
+        }
+        return (text, unsupported)
+    }
+}
+
+/// Bounded JSONL reader. A report distinguishes an actual end of file from incomplete inspection.
 enum SessionHead {
     static let maxBytes = 1024 * 1024
     static let maxRecordBytes = 64 * 1024
 
-    /// Passes each complete JSON object line within the first `maxBytes` to `visit` until it returns
-    /// false. Longer lines and lines that are not JSON objects are skipped. Never follows a link.
-    static func scan(_ url: URL, visit: ([String: Any]) -> Bool) {
-        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
-        guard fd >= 0 else { return }
+    struct Report: Equatable {
+        enum End: Equatable { case endOfFile, visitorStopped, byteLimit, unreadable }
+        var end: End = .endOfFile
+        var bytesRead = 0
+        var recordsRead = 0
+        var invalidRecords = 0
+        var oversizedRecords = 0
+
+        func titleStatus(title: String?, recognizedFormat: Bool, unsupportedContent: Bool) -> SessionTitleStatus {
+            if end == .unreadable { return .unreadable }
+            if invalidRecords > 0 { return .invalidData }
+            if oversizedRecords > 0 { return .readLimitReached }
+            if unsupportedContent { return .unsupportedFormat }
+            if title != nil { return .available }
+            if end == .byteLimit { return .readLimitReached }
+            if recordsRead > 0 && !recognizedFormat { return .unsupportedFormat }
+            return end == .endOfFile ? .noUserText : .unsupportedFormat
+        }
+    }
+
+    /// Reads at most 1MiB and parses records of at most 64KiB, without following the final symlink.
+    /// LF/CRLF and a complete final record without a newline are supported. An incomplete suffix at
+    /// the byte limit is never parsed or mistaken for a corrupt record.
+    @discardableResult
+    static func scan(_ url: URL, visit: ([String: Any]) -> Bool) -> Report {
+        var report = Report()
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+        guard fd >= 0 else { report.end = .unreadable; return report }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var metadata = stat()
+        guard fstat(fd, &metadata) == 0, metadata.st_mode & S_IFMT == S_IFREG else {
+            report.end = .unreadable
+            return report
+        }
+
         var buffer = Data()
-        var total = 0
         var skipping = false
-        while total < maxBytes, let chunk = try? handle.read(upToCount: maxRecordBytes), !chunk.isEmpty {
-            total += chunk.count
-            buffer.append(chunk)
-            while let newline = buffer.firstIndex(of: 0x0A) {
-                let line = buffer[buffer.startIndex..<newline]
-                if !skipping, let record = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
-                    !visit(record)
-                {
-                    return
-                }
-                skipping = false
-                buffer.removeSubrange(buffer.startIndex...newline)
-            }
-            if buffer.count > maxRecordBytes {
+        func append(_ fragment: Data.SubSequence) {
+            guard !skipping else { return }
+            if fragment.count > maxRecordBytes - buffer.count {
                 buffer.removeAll(keepingCapacity: true)
                 skipping = true
+                report.oversizedRecords += 1
+            } else {
+                buffer.append(contentsOf: fragment)
             }
         }
+        func consume() -> Bool {
+            defer { buffer.removeAll(keepingCapacity: true) }
+            if buffer.allSatisfy({ $0 == 0x20 || $0 == 0x09 || $0 == 0x0D }) { return true }
+            guard String(data: buffer, encoding: .utf8) != nil,
+                let record = try? JSONSerialization.jsonObject(with: buffer) as? [String: Any] else {
+                report.invalidRecords += 1
+                return true
+            }
+            report.recordsRead += 1
+            return visit(record)
+        }
+        func finish() -> Report {
+            if !skipping && !consume() { report.end = .visitorStopped }
+            return report
+        }
+
+        while report.bytesRead < maxBytes {
+            let chunk: Data
+            do {
+                guard let next = try handle.read(upToCount: min(maxRecordBytes, maxBytes - report.bytesRead)), !next.isEmpty else {
+                    return finish()
+                }
+                chunk = next
+            } catch {
+                report.end = .unreadable
+                return report
+            }
+            report.bytesRead += chunk.count
+            var start = chunk.startIndex
+            while let newline = chunk[start...].firstIndex(of: 0x0A) {
+                append(chunk[start..<newline])
+                if !skipping && !consume() { report.end = .visitorStopped; return report }
+                skipping = false
+                buffer.removeAll(keepingCapacity: true)
+                start = chunk.index(after: newline)
+            }
+            append(chunk[start...])
+        }
+        // Checking file size avoids reading an extra byte merely to distinguish an exact-boundary EOF.
+        guard fstat(fd, &metadata) == 0 else { report.end = .unreadable; return report }
+        if metadata.st_size <= report.bytesRead { return finish() }
+        report.end = .byteLimit
+        return report
     }
 }

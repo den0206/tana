@@ -190,23 +190,41 @@ public struct CodexProvider: AgentProvider {
         var title: String?
         var isSubagent = false
         var sawMeta = false
-        SessionHead.scan(url) { record in
-            let payload = record["payload"] as? [String: Any] ?? [:]
-            switch (record["type"] as? String, payload["type"] as? String) {
-            case ("session_meta", _):
+        var recognizedFormat = false
+        var unsupportedContent = false
+        let report = SessionHead.scan(url) { record in
+            let kind = record["type"] as? String
+            let payload = record["payload"] as? [String: Any]
+            if ["session_meta", "event_msg", "response_item", "turn_context", "compacted"].contains(kind ?? "") {
+                if payload != nil { recognizedFormat = true } else { unsupportedContent = true }
+            } else {
+                unsupportedContent = true
+            }
+            switch (kind, payload?["type"] as? String) {
+            case ("session_meta", _) where payload != nil:
                 sawMeta = true
-                path = payload["cwd"] as? String
-                isSubagent = payload["parent_thread_id"] != nil || payload["source"] is [String: Any]
-            case ("event_msg", "user_message"):
-                title = (payload["message"] as? String).flatMap(SessionInfo.title(from:))
-            case ("response_item", "message") where payload["role"] as? String == "user":
-                let text = (payload["content"] as? [[String: Any]])?.lazy.compactMap { $0["text"] as? String }.first
-                if let text, !text.drop(while: \.isWhitespace).hasPrefix("<") { title = SessionInfo.title(from: text) }
+                path = payload?["cwd"] as? String
+                isSubagent = payload?["parent_thread_id"] != nil || payload?["source"] is [String: Any]
+            case ("event_msg", "user_message") where title == nil:
+                if let text = payload?["message"] as? String { title = SessionInfo.title(from: text) }
+                else { unsupportedContent = true }
+            case ("response_item", "message") where payload?["role"] as? String == "user" && title == nil:
+                let result = SessionMessageText.extract(payload?["content"])
+                unsupportedContent = unsupportedContent || result.unsupported
+                if let text = result.text, !text.drop(while: \.isWhitespace).hasPrefix("<") {
+                    title = SessionInfo.title(from: text)
+                }
+            case ("response_item", "message"):
+                if !["user", "assistant", "system", "developer", "tool"].contains(payload?["role"] as? String ?? "") {
+                    unsupportedContent = true
+                }
             default: break
             }
             return !sawMeta || title == nil
         }
-        return SessionInfo(projectID: path ?? "", projectPath: path, title: title, isSubagent: isSubagent)
+        return SessionInfo(
+            projectID: path ?? "", projectPath: path, title: title, isSubagent: isSubagent,
+            titleStatus: report.titleStatus(title: title, recognizedFormat: recognizedFormat, unsupportedContent: unsupportedContent))
     }
 
     private func classifyPackage(_ c: [String], context: ProviderContext) -> ArtifactClassification {
