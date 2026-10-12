@@ -1,7 +1,7 @@
 import AgentSweepCore
 import SwiftUI
 
-/// Review and report Safe cleanup or explicitly acknowledged manual history cleanup.
+/// Review and report one cleanup: Safe items and the conversations the user selects (design §48).
 struct CleanupReviewView: View {
     @Environment(AppModel.self) private var model
 
@@ -17,7 +17,7 @@ struct CleanupReviewView: View {
             }
         }
         .padding(20)
-        .frame(width: 660, height: model.cleanup?.mode == .conversationHistory ? 720 : 520)
+        .frame(width: 660, height: 620)
         .interactiveDismissDisabled(model.cleanup?.phase == .running)
     }
 }
@@ -28,8 +28,9 @@ private struct CleanupContent: View {
     let plan: CleanupPlan
 
     var body: some View {
-        let selected = state.selectedUnits
+        let selected = state.selectedGroups
         let selectedBytes = selected.reduce(Int64(0)) { $0 + $1.sizeBytes }
+        let hasConversations = plan.groups.contains(where: \.isConversation)
 
         Text(title).font(.title2.bold())
 
@@ -47,51 +48,72 @@ private struct CleanupContent: View {
             )
             .foregroundStyle(.orange)
             .fixedSize(horizontal: false, vertical: true)
-            if state.mode == .conversationHistory {
-                Text("会話履歴の本体のみを移動します。関連ファイルは残ります。移動した履歴は再開できなくなり、別の会話にも影響する場合があります。元の場所への復元後も、Agentでの再開・一覧復旧は保証できません。")
-                    .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
+            if hasConversations {
+                Text(
+                    "\(state.isSelection ? "" : "会話は初期状態で未選択です。")選択した会話は、本体と専用の関連ファイルをまとめて移動します。移動した会話は再開できなくなり、参照している別の会話にも影響する場合があります。24時間変更がないことは確認していますが、Agentの終了は保証できません。"
+                )
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
                 if state.agent == .codex {
-                    Text("Codexの一覧・DB情報は更新しないため、開けない項目が一覧に残る場合があります。")
+                    Text("Codexのデータベースは更新しません。一覧に開けない項目が残る場合があり、会話内容の写しもデータベース内に残ります。")
                         .font(.callout)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Toggle("AgentのCLI・IDE・アプリ・バックグラウンド処理を終了し、履歴の喪失・他の会話への影響・一覧情報が残る可能性を確認しました", isOn: Binding(
-                    get: { state.historyConfirmed },
-                    set: { model.cleanup?.historyConfirmed = $0 }))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .disabled(state.phase != .reviewing)
-                Text("このアプリでは終了を保証できません。整理が終わるまでAgentを再起動しないでください。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
 
-        if plan.units.isEmpty {
+        if state.phase == .reviewing, selected.contains(where: \.isUnverified) {
+            let count = selected.filter(\.isUnverified).count
+            VStack(alignment: .leading, spacing: 6) {
+                Label(
+                    "\(count.formatted()) 件は用途を確認できていないファイルです。Agent が必要としている可能性があり、移動すると動作しなくなる場合があります。",
+                    systemImage: "questionmark.diamond.fill"
+                )
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
+                Toggle(
+                    "リスクを理解し、自分の判断で移動します（ゴミ箱から元に戻せます）",
+                    isOn: Binding(
+                        get: { state.unverifiedConfirmed }, set: { model.cleanup?.unverifiedConfirmed = $0 }))
+            }
+            .font(.callout)
+        }
+
+        if plan.groups.isEmpty {
             ContentUnavailableView(
                 "Nothing to Move", systemImage: "checkmark.circle",
-                description: Text("No matching files passed the checks. In-use or changed files are excluded. Scan again and retry."))
+                description: Text("No matching items passed the checks. In-use or changed items are excluded. Scan again and retry."))
+                .frame(maxHeight: .infinity)
         } else {
-            List(plan.units) { unit in
-                CleanupUnitRow(unit: unit, state: state)
+            List(plan.groups) { group in
+                CleanupGroupRow(group: group, state: state)
             }
             .listStyle(.bordered)
         }
 
         VStack(alignment: .leading, spacing: 2) {
             if plan.unplannableCount > 0 {
-                Text("\(plan.unplannableCount.formatted()) files were left out because verification failed or the cleanup plan reached its limit.")
+                Text("\(plan.unplannableCount.formatted()) items were left out because verification failed or the cleanup plan reached its limit.")
             }
             if state.unlistedItemCount > 0 {
                 Text("\(state.unlistedItemCount.formatted()) more files were not listed. Scan again after this cleanup to include them.")
             }
-            Text("Restore items from the Trash in Finder if needed. Disk space is freed when the Trash is emptied.")
+            Text("Moved items can be put back from Recently Moved until the Trash is emptied. Disk space is freed when the Trash is emptied.")
         }
         .font(.caption)
         .foregroundStyle(.secondary)
 
         HStack {
+            if hasConversations, !state.isSelection, state.phase == .reviewing {
+                Menu("Select Conversations") {
+                    ForEach([7, 30, 90], id: \.self) { days in
+                        Button("Unchanged for \(days) Days or More") { model.selectConversations(olderThanDays: days) }
+                    }
+                    Divider()
+                    Button("None") { model.selectConversations(olderThanDays: nil) }
+                }
+                .fixedSize()
+            }
             Spacer()
             switch state.phase {
             case .preparing, .reviewing:
@@ -99,7 +121,7 @@ private struct CleanupContent: View {
                     .keyboardShortcut(.cancelAction)
                 Button("Move to Trash") { model.runCleanup() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(selected.isEmpty || (state.mode == .conversationHistory && !state.historyConfirmed))
+                    .disabled(selected.isEmpty || state.needsUnverifiedConfirmation)
             case .running:
                 ProgressView().controlSize(.small)
                 Button("Stop") { model.stopCleanup() }
@@ -112,52 +134,69 @@ private struct CleanupContent: View {
 
     private var title: String {
         switch state.phase {
-        case .preparing, .reviewing:
-            state.mode == .conversationHistory ? "会話履歴を手動で整理：\(state.agent.displayName)" : "Move \(state.agent.displayName) Items to Trash"
+        case .preparing, .reviewing: "Move \(state.agent.displayName) Items to Trash"
         case .running: "Moving to Trash…"
         case .finished: "Cleanup Finished"
         }
     }
 }
 
-private struct CleanupUnitRow: View {
+private struct CleanupGroupRow: View {
     @Environment(AppModel.self) private var model
-    let unit: CleanupUnit
+    let group: CleanupGroup
     let state: CleanupState
 
     var body: some View {
         HStack(spacing: 8) {
             if state.phase == .reviewing {
                 Toggle(
-                    unit.relativePath,
+                    group.title,
                     isOn: Binding(
-                        get: { !state.deselected.contains(unit.id) },
+                        get: { !state.deselected.contains(group.id) },
                         set: { isOn in
-                            if isOn { model.cleanup?.deselected.remove(unit.id) } else { model.cleanup?.deselected.insert(unit.id) }
+                            if isOn { model.cleanup?.deselected.remove(group.id) } else { model.cleanup?.deselected.insert(group.id) }
                         })
                 )
                 .labelsHidden()
             }
-            Image(systemName: unit.isDirectory ? "folder" : "doc")
+            Image(systemName: group.isConversation ? "bubble.left.and.text.bubble.right" : group.units[0].isDirectory ? "folder" : "doc")
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 1) {
-                Text(unit.relativePath)
+                Text(group.session?.title ?? group.title)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text(unit.category.displayName)
+                Text(detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .help(group.units.map(\.relativePath).joined(separator: "\n"))
             }
             Spacer()
-            Text(unit.sizeBytes.formatted(.byteCount(style: .file)))
+            Text(group.sizeBytes.formatted(.byteCount(style: .file)))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
-            if let outcome = state.outcomes[unit.id] {
+            if let outcome = state.outcome(of: group) {
                 OutcomeBadge(outcome: outcome)
-            } else if state.deselected.contains(unit.id), state.phase != .reviewing {
+            } else if state.deselected.contains(group.id), state.phase != .reviewing {
                 Text("Not selected").font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+
+    private var detail: String {
+        guard group.isConversation else {
+            return (group.isUnverified ? "Not verified · " : "") + group.units[0].category.displayName
+        }
+        var parts: [String] = []
+        if let session = group.session {
+            let path = model.results.projectPath(agent: group.units[0].agent, projectID: session.projectID)
+            parts.append(path.map { RealHome.abbreviate(URL(fileURLWithPath: $0)) } ?? session.projectID)
+        }
+        if parts.last?.isEmpty != false { parts = ["Conversation"] }
+        if group.units.count > 1 { parts.append("\(group.units.count - 1) related folders") }
+        if let modified = group.modifiedAt {
+            parts.append("last changed \(modified.dayStamp)")
+        }
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -182,32 +221,33 @@ private struct CleanupSummary: View {
     let state: CleanupState
 
     var body: some View {
-        let units = state.selectedUnits
-        let moved = units.filter { state.outcomes[$0.id] == .moved }
-        let movedBytes = moved.reduce(Int64(0)) { $0 + $1.sizeBytes }
-        let skipped = units.filter { if case .skipped = state.outcomes[$0.id] { true } else { false } }.count
-        let failed = units.filter { if case .failed = state.outcomes[$0.id] { true } else { false } }.count
-        let notAttempted = units.count - moved.count - skipped - failed
+        let groups = state.selectedGroups
+        let units = groups.flatMap(\.units)
+        let movedBytes = units.filter { state.outcomes[$0.id] == .moved }.reduce(Int64(0)) { $0 + $1.sizeBytes }
+        let outcomes = groups.map { state.outcome(of: $0) }
+        let moved = outcomes.filter { $0 == .moved }.count
+        let skipped = outcomes.filter { if case .skipped = $0 { true } else { false } }.count
+        let failed = outcomes.filter { if case .failed = $0 { true } else { false } }.count
 
         VStack(alignment: .leading, spacing: 4) {
-            if moved.count == units.count {
+            if moved == groups.count {
                 Label(
-                    "Moved all \(units.count.formatted()) items (\(movedBytes.formatted(.byteCount(style: .file)))) to the Trash.",
+                    "Moved all \(groups.count.formatted()) items (\(movedBytes.formatted(.byteCount(style: .file)))) to the Trash.",
                     systemImage: "checkmark.circle.fill"
                 )
                 .foregroundStyle(.green)
             } else {
                 Label(
-                    "Moved \(moved.count.formatted()) of \(units.count.formatted()) items (\(movedBytes.formatted(.byteCount(style: .file)))).",
+                    "Moved \(moved.formatted()) of \(groups.count.formatted()) items (\(movedBytes.formatted(.byteCount(style: .file)))).",
                     systemImage: "exclamationmark.triangle.fill"
                 )
                 .foregroundStyle(.orange)
                 Text(
-                    "Skipped \(skipped.formatted()) · Failed \(failed.formatted()) · Not attempted \(notAttempted.formatted()). Hover over a status for the reason."
+                    "Skipped \(skipped.formatted()) · Failed \(failed.formatted()) · Not attempted \((groups.count - moved - skipped - failed).formatted()). Hover over a status for the reason."
                 )
                 .foregroundStyle(.secondary)
             }
-            Text("Done rescans \(state.agent.displayName). To retry, review again after the scan.")
+            Text("Done rescans \(state.agent.displayName). To put items back, open Recently Moved on the agent's page.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

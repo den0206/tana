@@ -33,15 +33,28 @@ struct CleanupState {
     let agent: AgentID
     /// Matching files counted in totals but not retained for this plan.
     let unlistedItemCount: Int
-    let mode: CleanupMode
-    var historyConfirmed = false
+    /// True when the review holds only what was ticked in the list.
+    let isSelection: Bool
+    /// The user accepted the risk of moving files that no rule describes.
+    var unverifiedConfirmed = false
     var phase: Phase = .preparing
     var plan: CleanupPlan?
-    var deselected: Set<CleanupUnit.ID> = []
+    var deselected: Set<CleanupGroup.ID> = []
     var outcomes: [CleanupUnit.ID: CleanupOutcome] = [:]
 
-    var selectedUnits: [CleanupUnit] {
-        plan?.units.filter { !deselected.contains($0.id) } ?? []
+    var selectedGroups: [CleanupGroup] {
+        plan?.groups.filter { !deselected.contains($0.id) } ?? []
+    }
+
+    var needsUnverifiedConfirmation: Bool {
+        !unverifiedConfirmed && selectedGroups.contains(where: \.isUnverified)
+    }
+
+    /// Moved only if every unit moved; otherwise the first unit that did not.
+    func outcome(of group: CleanupGroup) -> CleanupOutcome? {
+        let results = group.units.compactMap { outcomes[$0.id] }
+        guard !results.isEmpty else { return nil }
+        return results.first { $0 != .moved } ?? (results.count == group.units.count ? .moved : nil)
     }
 }
 
@@ -72,7 +85,13 @@ final class AppModel {
     private(set) var lastCompletion: [AgentID: ScanCompletion] = [:]
     private(set) var results = ScanResultStore()
     var cleanup: CleanupState?
+    /// Cleanup groups ticked in the agent lists. Cleared by every scan, because IDs belong to one scan.
+    var cleanupSelection: Set<CleanupGroup.ID> = []
+    /// Recent moves that can still be put back (design §48 D5). Paths only.
+    private(set) var restoreBatches: [RestoreBatch]
 
+    private let restoreStore = RestoreStore(
+        fileURL: URL.applicationSupportDirectory.appending(path: "AgentSweep/restore.json"))
     private let bookmarks = BookmarkStore()
     private var scanTask: Task<Void, Never>?
     private var scanGeneration = 0
@@ -80,6 +99,7 @@ final class AppModel {
     private var cleanupSession: CleanupSession?
 
     init() {
+        restoreBatches = restoreStore.load()
         reloadRoots()
     }
 
@@ -186,6 +206,7 @@ final class AppModel {
         let targets = grantedRoots.filter { agents.contains($0.agent) }
         guard !targets.isEmpty else { return }
         let scope = Set(targets.map(\.agent))
+        cleanupSelection = []
         results.removeAll(agents: scope)
         if let selected = selectedArtifact, scope.contains(selected.agent) { selectedArtifactID = nil }
         for agent in scope { lastCompletion[agent] = nil }
@@ -237,17 +258,34 @@ final class AppModel {
 
     // MARK: Cleanup
 
-    /// Opens a bounded review. History starts deselected and requires acknowledgement before execution.
-    func reviewCleanup(for agent: AgentID, mode: CleanupMode = .safeItems) {
+    /// Group this file moves in, if it can be ticked on its own.
+    func cleanupGroupID(for artifact: Artifact) -> CleanupGroup.ID? {
+        CleanupPlanner.groupID(for: artifact, providers: AgentProviders.all)
+    }
+
+    /// Ticked groups that belong to the agent's folders.
+    func cleanupSelection(for agent: AgentID) -> Set<CleanupGroup.ID> {
+        let prefixes = grantedRoots.filter { $0.agent == agent }.map { $0.id.uuidString + "/" }
+        return cleanupSelection.filter { id in prefixes.contains { id.hasPrefix($0) } }
+    }
+
+    /// Opens a bounded review. If items are ticked in the list, it holds exactly those. Otherwise it
+    /// holds every Safe item and quiet conversation, with the conversations deselected.
+    func reviewCleanup(for agent: AgentID) {
         guard !isScanning, cleanup == nil else { return }
         let roots = grantedRoots.filter { $0.agent == agent }
-        let artifacts = results.retainedItems.filter { $0.agent == agent && mode.accepts($0) }
-        let total = mode == .safeItems
-            ? results.total(agent: agent, safety: .safe).count
-            : results.total(agent: agent, safeties: [.review, .unknown], category: .session).count
-        let unlisted = max(0, total - artifacts.count)
+        let ticked = cleanupSelection(for: agent)
+        let artifacts = results.retainedItems.filter {
+            guard $0.agent == agent, let id = cleanupGroupID(for: $0) else { return false }
+            // Unverified files are never offered in bulk; they come only from the user's own ticks.
+            return ticked.isEmpty ? $0.effectiveSafety != .unknown : ticked.contains(id)
+        }
+        let total = results.total(agent: agent, safety: .safe).count
+            + results.total(agent: agent, safety: .review, category: .session).count
         let scanID = scanGeneration
-        cleanup = CleanupState(agent: agent, unlistedItemCount: unlisted, mode: mode)
+        cleanup = CleanupState(
+            agent: agent, unlistedItemCount: ticked.isEmpty ? max(0, total - artifacts.count) : 0,
+            isSelection: !ticked.isEmpty)
         let requestID = cleanup?.id
 
         cleanupTask = Task {
@@ -256,13 +294,27 @@ final class AppModel {
             let accessible = roots.filter { access.isAccessing($0.url) }
             let plan = await Task.detached {
                 CleanupPlanner.plan(
-                    artifacts: artifacts, roots: accessible, providers: AgentProviders.all, scanID: scanID, mode: mode)
+                    artifacts: artifacts, roots: accessible, providers: AgentProviders.all, scanID: scanID,
+                    includeUnverified: !ticked.isEmpty)
             }.value
             guard !Task.isCancelled, cleanup?.id == requestID, cleanup?.phase == .preparing else { return }
             cleanupTask = nil
             cleanup?.plan = plan
-            if mode == .conversationHistory { cleanup?.deselected = Set(plan.units.map(\.id)) }
+            if ticked.isEmpty { cleanup?.deselected = Set(plan.groups.filter(\.isConversation).map(\.id)) }
             cleanup?.phase = .reviewing
+        }
+    }
+
+    /// Selects the conversations unchanged for at least `days`, and deselects the rest. Nil selects none.
+    func selectConversations(olderThanDays days: Int?) {
+        guard let plan = cleanup?.plan, cleanup?.phase == .reviewing else { return }
+        let cutoff = days.map { Date().addingTimeInterval(-Double($0) * 86_400) }
+        for group in plan.groups where group.isConversation {
+            if let cutoff, let modified = group.modifiedAt, modified < cutoff {
+                cleanup?.deselected.remove(group.id)
+            } else {
+                cleanup?.deselected.insert(group.id)
+            }
         }
     }
 
@@ -272,9 +324,8 @@ final class AppModel {
             cleanup = nil
             return
         }
-        guard state.mode != .conversationHistory || state.historyConfirmed else { return }
-        let units = state.selectedUnits
-        guard !units.isEmpty else { return }
+        let groupIDs = Set(state.selectedGroups.map(\.id))
+        guard !groupIDs.isEmpty, !state.needsUnverifiedConfirmation else { return }
         let roots = grantedRoots.filter { $0.agent == state.agent }
         cleanup?.phase = .running
 
@@ -282,8 +333,8 @@ final class AppModel {
             // Scoped access must outlive every move, so it is released only after `.finished`.
             let access = ScopedAccess(urls: roots.map(\.url))
             let session = CleanupSession(
-                plan: plan, units: units, roots: roots.filter { access.isAccessing($0.url) },
-                providers: AgentProviders.all, historyConfirmed: state.historyConfirmed)
+                plan: plan, groupIDs: groupIDs, roots: roots.filter { access.isAccessing($0.url) },
+                providers: AgentProviders.all, allowUnverified: state.unverifiedConfirmed)
             cleanupSession = session
             defer {
                 access.stop()
@@ -293,8 +344,45 @@ final class AppModel {
             while case .result(let unitID, let outcome) = await session.next() {
                 cleanup?.outcomes[unitID] = outcome
             }
+            let trashed = await session.trashed
+            if !trashed.isEmpty {
+                restoreBatches.insert(RestoreBatch(agent: state.agent, items: trashed), at: 0)
+                saveRestoreBatches()
+            }
             cleanup?.phase = .finished
         }
+    }
+
+    // MARK: Restore
+
+    /// Puts one moved group back. Returns a message when nothing, or not everything, was restored.
+    func restore(groupID: String, in batchID: UUID) -> String? {
+        guard !isScanning, cleanup == nil, let index = restoreBatches.firstIndex(where: { $0.id == batchID })
+        else { return "Wait for the current scan or cleanup to finish." }
+        let batch = restoreBatches[index]
+        let items = batch.items.filter { $0.groupID == groupID }
+        guard let root = grantedRoots.first(where: { $0.id == items.first?.rootID }) else {
+            return "The folder these items came from is no longer granted. Put them back from the Trash in Finder."
+        }
+        let access = ScopedAccess(urls: [root.url])
+        defer { access.stop() }
+        guard access.isAccessing(root.url) else { return BookmarkError.accessDenied.message }
+        if let failure = Restorer.restore(items, root: root) { return failure.message }
+
+        restoreBatches[index].items.removeAll { $0.groupID == groupID }
+        saveRestoreBatches()
+        startScan(agents: [batch.agent])
+        return nil
+    }
+
+    func clearRestoreRecords() {
+        restoreBatches = []
+        restoreStore.clear()
+    }
+
+    private func saveRestoreBatches() {
+        try? restoreStore.save(restoreBatches)
+        restoreBatches = restoreStore.load()
     }
 
     /// Stops after the current move. Finished moves stay in the Trash (design §20).
@@ -321,6 +409,7 @@ final class AppModel {
         }
         scanTask?.cancel()
         scanGeneration += 1
+        cleanupSelection = []
         results = ScanResultStore()
         lastCompletion = [:]
         selectedArtifactID = nil

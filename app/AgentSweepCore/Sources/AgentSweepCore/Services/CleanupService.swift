@@ -1,18 +1,5 @@
 import Foundation
 
-public enum CleanupMode: Sendable, Equatable {
-    case safeItems
-    /// User accepts unverified activity and possible stale agent indexes; never treated as Safe.
-    case conversationHistory
-
-    public func accepts(_ artifact: Artifact) -> Bool {
-        switch self {
-        case .safeItems: artifact.effectiveSafety == .safe
-        case .conversationHistory: artifact.classification.isConversationTranscript && artifact.activity != .active
-        }
-    }
-}
-
 public enum CleanupUnitKind: Sendable, Hashable {
     case file(ArtifactFingerprint)
     /// Every entry below a rule-defined directory keyed by its path relative to that directory.
@@ -29,6 +16,7 @@ public struct CleanupUnit: Identifiable, Sendable, Hashable {
     public let url: URL
     public let relativePath: String
     public let category: ArtifactCategory
+    public let safety: SafetyLevel
     public let ruleID: String
     public let sizeBytes: Int64
     public let kind: CleanupUnitKind
@@ -38,16 +26,30 @@ public struct CleanupUnit: Identifiable, Sendable, Hashable {
     }
 }
 
+/// What the user selects and what moves together: one Safe item, or a conversation transcript
+/// followed by the directories dedicated to it (design §48 D3).
+public struct CleanupGroup: Identifiable, Sendable, Hashable {
+    public var id: String { units[0].id }
+    public let units: [CleanupUnit]
+    public let modifiedAt: Date?
+    public let session: SessionInfo?
+
+    public var isConversation: Bool { units[0].safety == .review }
+    /// No rule says what this file is for. It moves only on the user's explicit decision.
+    public var isUnverified: Bool { units[0].safety == .unknown }
+    public var title: String { units[0].relativePath }
+    public var sizeBytes: Int64 { units.reduce(0) { $0 + $1.sizeBytes } }
+}
+
 /// Valid only within the scan that produced it (design §17, §19).
 public struct CleanupPlan: Sendable {
     public let scanID: Int
-    public let mode: CleanupMode
-    public let units: [CleanupUnit]
+    public let groups: [CleanupGroup]
     /// Matching items left out because verification failed or the plan reached a resource limit.
     public let unplannableCount: Int
     let rootIdentities: [UUID: ArtifactFingerprint]
 
-    public var totalBytes: Int64 { units.reduce(0) { $0 + $1.sizeBytes } }
+    public var units: [CleanupUnit] { groups.flatMap(\.units) }
 }
 
 public enum CleanupSkipReason: Sendable, Equatable {
@@ -56,7 +58,7 @@ public enum CleanupSkipReason: Sendable, Equatable {
     case itemChanged
     case ruleChanged
     case inUse
-    case confirmationRequired
+    case notConfirmed
 
     public var message: String {
         switch self {
@@ -65,7 +67,7 @@ public enum CleanupSkipReason: Sendable, Equatable {
         case .itemChanged: "The item changed after the scan."
         case .ruleChanged: "The item no longer matches a removable rule."
         case .inUse: "The agent may be using this item."
-        case .confirmationRequired: "Confirm agent shutdown and history loss before moving conversation files."
+        case .notConfirmed: "Unverified items move only after you confirm the risk."
         }
     }
 }
@@ -83,119 +85,196 @@ public enum CleanupStep: Sendable, Equatable {
 }
 
 public enum CleanupPlanner {
-    /// Builds a bounded plan. History mode requires explicit confirmation at execution.
+    private struct Unplannable: Error {}
+
+    /// Running totals against the plan-wide limits. A group is charged only if all of it fits.
+    private struct Budget {
+        var units = 0
+        var entries = 0
+        var bytes = 0
+
+        mutating func charge(entries count: Int, bytes size: Int) throws {
+            units += 1
+            entries += count
+            bytes += size
+            guard units <= ResourceLimits.maxPlanItems, entries <= ResourceLimits.maxPlanEntries,
+                bytes <= ResourceLimits.maxPlanBytes
+            else { throw Unplannable() }
+        }
+    }
+
+    /// Builds a bounded plan from Safe items and quiet conversations. Every unit has passed the same
+    /// checks the move repeats, so the review lists only what can currently move.
+    /// Unverified files are planned only with `includeUnverified`, for items the user picked one by one.
     public static func plan(
         artifacts: [Artifact], roots: [AuthorizedRoot], providers: [AgentID: any AgentProvider], scanID: Int,
-        mode: CleanupMode = .safeItems
+        includeUnverified: Bool = false
     ) -> CleanupPlan {
         let rootsByID = Dictionary(uniqueKeysWithValues: roots.map { ($0.id, $0) })
-        var units: [String: CleanupUnit] = [:]
-        var plannedEntries = 0
-        var plannedBytes = 0
-        var unplannable = 0
-
-        for artifact in artifacts where mode.accepts(artifact) {
-            guard let root = rootsByID[artifact.rootID], let provider = providers[artifact.agent],
-                let fingerprint = artifact.fingerprint, fingerprint.isRegularFile
-            else {
-                unplannable += 1
-                continue
-            }
-            guard units.count < ResourceLimits.maxPlanItems else {
-                unplannable += 1
-                continue
-            }
-            let directory = mode == .safeItems ? provider.cleanupDirectory(for: artifact.classification) : nil
-            guard let directory else {
-                if units[artifact.id] != nil { continue }
-                let bytes = 768 + 2 * (artifact.relativePath.utf8.count + artifact.url.path.utf8.count)
-                guard plannedEntries < ResourceLimits.maxPlanEntries,
-                    bytes <= ResourceLimits.maxPlanBytes - plannedBytes
-                else {
-                    unplannable += 1
-                    continue
-                }
-                plannedEntries += 1
-                plannedBytes += bytes
-                units[artifact.id] = CleanupUnit(
-                    agent: artifact.agent, rootID: root.id, url: artifact.url, relativePath: artifact.relativePath,
-                    category: artifact.classification.category, ruleID: artifact.classification.ruleID,
-                    sizeBytes: artifact.sizeBytes, kind: .file(fingerprint))
-                continue
-            }
-
-            let relativePath = directory.joined(separator: "/")
-            let key = "\(root.id.uuidString)/\(relativePath)"
-            if units[key] != nil { continue }
-            let url = root.url.appending(path: relativePath, directoryHint: .isDirectory)
-            let inner = artifact.relativePath.dropFirst(relativePath.count + 1)
-            let unitBytes = 512 + 2 * (relativePath.utf8.count + url.path.utf8.count)
-            guard let entries = autoreleasepool(invoking: {
-                DirectorySnapshot.read(
-                    url, maxEntries: min(ResourceLimits.maxDirectoryItems, ResourceLimits.maxPlanEntries - plannedEntries),
-                    maxBytes: ResourceLimits.maxPlanBytes - plannedBytes - unitBytes)
-            }),
-                entries[String(inner)] == fingerprint
-            else {
-                unplannable += 1
-                continue
-            }
-            plannedEntries += entries.count
-            plannedBytes += unitBytes + entries.keys.reduce(0) { $0 + 256 + 2 * $1.utf8.count }
-            units[key] = CleanupUnit(
-                agent: artifact.agent, rootID: root.id, url: url, relativePath: relativePath,
-                category: artifact.classification.category, ruleID: artifact.classification.ruleID,
-                sizeBytes: entries.values.filter(\.isRegularFile).reduce(0) { $0 + $1.sizeBytes },
-                kind: .directory(entries))
-        }
-
         var identities: [UUID: ArtifactFingerprint] = [:]
         var contexts: [UUID: ProviderContext] = [:]
         for root in roots {
             identities[root.id] = ArtifactFingerprint.read(path: root.url.path)
             contexts[root.id] = providers[root.agent]?.prepare(root: root)
         }
-        // Run the same checks the move will repeat, so the review lists only items that can pass them.
-        let verified = units.values.filter { unit in
-            guard let root = rootsByID[unit.rootID], let provider = providers[unit.agent],
-                let context = contexts[unit.rootID]
-            else { return false }
-            return autoreleasepool {
-                CleanupPreflight.check(
-                    unit, root: root, rootIdentity: identities[unit.rootID], provider: provider, context: context, mode: mode)
-                    == nil
+
+        var groups: [String: CleanupGroup] = [:]
+        var budget = Budget()
+        var unplannable = 0
+
+        // Largest first, so many tiny Safe items cannot use up the plan before the conversations.
+        for artifact in artifacts.sorted(by: { $0.sizeBytes > $1.sizeBytes }) {
+            guard includeUnverified || artifact.effectiveSafety != .unknown else { continue }
+            guard let root = rootsByID[artifact.rootID], let provider = providers[artifact.agent],
+                let context = contexts[artifact.rootID], let fingerprint = artifact.fingerprint,
+                fingerprint.isRegularFile, let target = target(of: artifact, provider: provider)
+            else {
+                if artifact.isSelectable { unplannable += 1 }
+                continue
+            }
+            let (isConversation, components, directory, key) = target
+            if groups[key] != nil { continue }
+
+            var trial = budget
+            do {
+                var units: [CleanupUnit] = []
+                if let directory {
+                    guard
+                        let unit = try directoryUnit(
+                            directory, expecting: artifact, root: root, provider: provider, context: context,
+                            budget: &trial)
+                    else { throw Unplannable() }
+                    units.append(unit)
+                } else {
+                    try trial.charge(
+                        entries: 1, bytes: 768 + 2 * (artifact.relativePath.utf8.count + artifact.url.path.utf8.count))
+                    units.append(
+                        CleanupUnit(
+                            agent: artifact.agent, rootID: root.id, url: artifact.url,
+                            relativePath: artifact.relativePath, category: artifact.classification.category,
+                            safety: artifact.classification.safety, ruleID: artifact.classification.ruleID,
+                            sizeBytes: artifact.sizeBytes, kind: .file(fingerprint)))
+                }
+                if isConversation {
+                    for related in provider.relatedDirectories(for: artifact.classification, components: components) {
+                        if let unit = try directoryUnit(
+                            related, expecting: nil, root: root, provider: provider, context: context, budget: &trial)
+                        {
+                            units.append(unit)
+                        }
+                    }
+                }
+                let rootIdentity = identities[root.id]
+                guard
+                    units.allSatisfy({ unit in
+                        autoreleasepool {
+                            CleanupPreflight.check(
+                                unit, root: root, rootIdentity: rootIdentity, provider: provider, context: context)
+                                == nil
+                        }
+                    })
+                else { throw Unplannable() }
+                groups[key] = CleanupGroup(units: units, modifiedAt: artifact.modifiedAt, session: artifact.session)
+                budget = trial
+            } catch {
+                unplannable += 1
             }
         }
+
         return CleanupPlan(
-            scanID: scanID, mode: mode, units: verified.sorted { ($0.sizeBytes, $1.relativePath) > ($1.sizeBytes, $0.relativePath) },
-            unplannableCount: unplannable + units.count - verified.count, rootIdentities: identities)
+            scanID: scanID,
+            groups: groups.values.sorted { ($0.sizeBytes, $1.title) > ($1.sizeBytes, $0.title) },
+            unplannableCount: unplannable, rootIdentities: identities)
+    }
+
+    /// ID of the group this file would move in, which is also that group's `id` in a plan. Nil when
+    /// the file cannot be selected on its own: it is not removable, or it is a conversation's related
+    /// file and moves only with its transcript.
+    public static func groupID(for artifact: Artifact, providers: [AgentID: any AgentProvider]) -> String? {
+        providers[artifact.agent].flatMap { target(of: artifact, provider: $0) }?.id
+    }
+
+    private static func target(
+        of artifact: Artifact, provider: any AgentProvider
+    ) -> (isConversation: Bool, components: [String], directory: [String]?, id: String)? {
+        let isConversation = artifact.isCleanableConversation
+        guard artifact.isSelectable else { return nil }
+        let components = artifact.relativePath.split(separator: "/").map(String.init)
+        // Only a Safe rule can define a directory unit. Everything else moves as the single file.
+        let directory = artifact.effectiveSafety == .safe
+            ? provider.cleanupDirectory(for: artifact.classification, components: components) : nil
+        let id = "\(artifact.rootID.uuidString)/\((directory ?? components).joined(separator: "/"))"
+        return (isConversation, components, directory, id)
+    }
+
+    /// Snapshots a rule-defined directory as one unit. Returns nil when the directory does not exist
+    /// or holds no files; throws when it exists but cannot be moved whole.
+    private static func directoryUnit(
+        _ directory: [String], expecting artifact: Artifact?, root: AuthorizedRoot, provider: any AgentProvider,
+        context: ProviderContext, budget: inout Budget
+    ) throws -> CleanupUnit? {
+        let relativePath = directory.joined(separator: "/")
+        let url = root.url.appending(path: relativePath, directoryHint: .isDirectory)
+        guard ArtifactFingerprint.read(path: url.path) != nil else { return nil }
+        let unitBytes = 512 + 2 * (relativePath.utf8.count + url.path.utf8.count)
+        guard
+            let entries = autoreleasepool(invoking: {
+                DirectorySnapshot.read(
+                    url, maxEntries: min(ResourceLimits.maxDirectoryItems, ResourceLimits.maxPlanEntries - budget.entries),
+                    maxBytes: ResourceLimits.maxPlanBytes - budget.bytes - unitBytes)
+            })
+        else { throw Unplannable() }
+
+        let classification: ArtifactClassification
+        if let artifact {
+            guard entries[String(artifact.relativePath.dropFirst(relativePath.count + 1))] == artifact.fingerprint
+            else { throw Unplannable() }
+            classification = artifact.classification
+        } else {
+            guard let file = entries.first(where: { $0.value.isRegularFile })?.key else { return nil }
+            classification = provider.classify(
+                components: directory + file.split(separator: "/").map(String.init), isSymbolicLink: false,
+                context: context)
+        }
+        try budget.charge(
+            entries: entries.count, bytes: unitBytes + entries.keys.reduce(0) { $0 + 256 + 2 * $1.utf8.count })
+        return CleanupUnit(
+            agent: root.agent, rootID: root.id, url: url, relativePath: relativePath,
+            category: classification.category, safety: classification.safety, ruleID: classification.ruleID,
+            sizeBytes: entries.values.filter(\.isRegularFile).reduce(0) { $0 + $1.sizeBytes },
+            kind: .directory(entries))
     }
 }
 
-/// Moves planned units one at a time, re-verifying each immediately before its move (design §20, §21).
+/// Moves planned groups one unit at a time (design §20, §21, §48). A group starts only if every unit
+/// in it passes the checks, and each unit is checked again immediately before its move.
 /// After a Trash failure or cancellation, no new move starts and the rest are reported as not attempted.
 /// The caller owns security-scoped access and must keep it open until `.finished`.
 public actor CleanupSession {
-    public typealias Trash = @Sendable (URL) throws -> Void
+    /// Moves one item to the Trash and returns where it went, if known.
+    public typealias Trash = @Sendable (URL) throws -> URL?
 
-    private var pending: [CleanupUnit]
+    /// Items moved so far, with their Trash locations, for the restore record (design §48 D5).
+    public private(set) var trashed: [TrashedItem] = []
+
+    private var pendingGroups: [CleanupGroup]
+    private var queue: [(unit: CleanupUnit, groupID: String, preset: CleanupOutcome?)] = []
     private let roots: [UUID: AuthorizedRoot]
     private let rootIdentities: [UUID: ArtifactFingerprint]
     private let providers: [AgentID: any AgentProvider]
     private let trash: Trash
-    private let mode: CleanupMode
-    private let historyConfirmed: Bool
     private var contexts: [UUID: ProviderContext] = [:]
     private var stopped = false
 
+    private let allowUnverified: Bool
+
     public init(
-        plan: CleanupPlan, units: [CleanupUnit]? = nil, roots: [AuthorizedRoot],
+        plan: CleanupPlan, groupIDs: Set<CleanupGroup.ID>? = nil, roots: [AuthorizedRoot],
         providers: [AgentID: any AgentProvider], trash: @escaping Trash = TrashService.moveToTrash,
-        historyConfirmed: Bool = false
+        allowUnverified: Bool = false
     ) {
-        mode = plan.mode
-        self.historyConfirmed = historyConfirmed
-        pending = units ?? plan.units
+        self.allowUnverified = allowUnverified
+        pendingGroups = plan.groups.filter { groupIDs?.contains($0.id) ?? true }
         self.roots = Dictionary(uniqueKeysWithValues: roots.map { ($0.id, $0) })
         rootIdentities = plan.rootIdentities
         self.providers = providers
@@ -203,30 +282,36 @@ public actor CleanupSession {
     }
 
     public func next() -> CleanupStep {
-        guard !pending.isEmpty else { return .finished }
-        let unit = pending.removeFirst()
+        if queue.isEmpty {
+            guard !pendingGroups.isEmpty else { return .finished }
+            let group = pendingGroups.removeFirst()
+            // One unit is checked right before its move anyway; a group must pass as a whole first.
+            let refusal: CleanupSkipReason? = if group.isUnverified, !allowUnverified {
+                .notConfirmed
+            } else if stopped || Task.isCancelled || group.units.count == 1 {
+                nil
+            } else {
+                group.units.lazy.compactMap { self.check($0) }.first
+            }
+            queue = group.units.map { ($0, group.id, refusal.map { .skipped($0) }) }
+        }
+        let (unit, groupID, preset) = queue.removeFirst()
         if stopped || Task.isCancelled {
             stopped = true
             return .result(unitID: unit.id, outcome: .notAttempted)
         }
-        guard mode != .conversationHistory || historyConfirmed else {
-            stopped = true
-            return .result(unitID: unit.id, outcome: .skipped(.confirmationRequired))
-        }
-        guard let root = roots[unit.rootID], let provider = providers[unit.agent] else {
-            return .result(unitID: unit.id, outcome: .skipped(.rootChanged))
-        }
-        let context = contexts[root.id] ?? provider.prepare(root: root)
-        contexts[root.id] = context
+        if let preset { return .result(unitID: unit.id, outcome: preset) }
 
         let outcome: CleanupOutcome = autoreleasepool {
-            if let reason = CleanupPreflight.check(
-                unit, root: root, rootIdentity: rootIdentities[root.id], provider: provider, context: context, mode: mode)
-            {
-                return .skipped(reason)
-            }
+            if let reason = check(unit) { return .skipped(reason) }
             do {
-                try trash(unit.url)
+                let destination = try trash(unit.url)
+                if let destination {
+                    trashed.append(
+                        TrashedItem(
+                            groupID: groupID, rootID: unit.rootID, relativePath: unit.relativePath,
+                            trashPath: destination.path, sizeBytes: unit.sizeBytes))
+                }
                 return .moved
             } catch {
                 return .failed(error.localizedDescription)
@@ -239,19 +324,31 @@ public actor CleanupSession {
     public func cancel() {
         stopped = true
     }
+
+    private func check(_ unit: CleanupUnit) -> CleanupSkipReason? {
+        guard let root = roots[unit.rootID], let provider = providers[unit.agent] else { return .rootChanged }
+        let context = contexts[root.id] ?? provider.prepare(root: root)
+        contexts[root.id] = context
+        return autoreleasepool {
+            CleanupPreflight.check(
+                unit, root: root, rootIdentity: rootIdentities[root.id], provider: provider, context: context)
+        }
+    }
 }
 
 public enum TrashService {
     /// The only caller of `trashItem`. Permanent deletion is never used (design §20).
-    public static func moveToTrash(_ url: URL) throws {
-        try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+    public static func moveToTrash(_ url: URL) throws -> URL? {
+        var destination: NSURL?
+        try FileManager.default.trashItem(at: url, resultingItemURL: &destination)
+        return destination as URL?
     }
 }
 
 enum CleanupPreflight {
     static func check(
         _ unit: CleanupUnit, root: AuthorizedRoot, rootIdentity: ArtifactFingerprint?, provider: any AgentProvider,
-        context: ProviderContext, mode: CleanupMode
+        context: ProviderContext
     ) -> CleanupSkipReason? {
         guard let rootIdentity, let current = ArtifactFingerprint.read(path: root.url.path), current.isDirectory,
             current.deviceID == rootIdentity.deviceID, current.inode == rootIdentity.inode
@@ -269,36 +366,51 @@ enum CleanupPreflight {
 
         switch unit.kind {
         case .file(let expected):
-            guard expected.isRegularFile, mode != .conversationHistory || expected.linkCount == 1 else { return .ruleChanged }
+            // A hard link would leave the content reachable elsewhere and make the move misleading.
+            guard expected.isRegularFile, expected.linkCount == 1 else { return .ruleChanged }
             guard ArtifactFingerprint.read(path: unit.url.path) == expected else { return .itemChanged }
-            return checkRule(components, unit: unit, provider: provider, context: context, mode: mode)
+            return checkRule(components, fingerprint: expected, unit: unit, provider: provider, context: context)
         case .directory(let expected):
-            guard mode == .safeItems else { return .ruleChanged }
             guard let entries = DirectorySnapshot.read(unit.url), entries == expected else { return .itemChanged }
             for (relative, fingerprint) in entries where !relative.isEmpty && !fingerprint.isDirectory {
-                guard fingerprint.isRegularFile else { return .ruleChanged }
                 let path = components + relative.split(separator: "/").map(String.init)
-                if let reason = checkRule(path, unit: unit, provider: provider, context: context, mode: mode) { return reason }
+                if fingerprint.isSymbolicLink, staysInside(link: unit.url.appending(path: relative), depth: path.count - components.count - 1) {
+                    continue
+                }
+                guard fingerprint.isRegularFile else { return .ruleChanged }
+                if let reason = checkRule(path, fingerprint: fingerprint, unit: unit, provider: provider, context: context) {
+                    return reason
+                }
             }
             return nil
         }
     }
 
+    /// A link may move with its directory only if it is relative and cannot point outside that
+    /// directory (design §14). `depth` is how many folders below the unit the link sits.
+    private static func staysInside(link: URL, depth: Int) -> Bool {
+        guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: link.path),
+            !target.isEmpty, !target.hasPrefix("/")
+        else { return false }
+        var level = depth
+        for component in target.split(separator: "/") where component != "." {
+            level += component == ".." ? -1 : 1
+            if level < 0 { return false }
+        }
+        return true
+    }
+
+    /// Gates 1 and 2 (design §48): the file still matches the unit's rule, and shows no sign of use.
     private static func checkRule(
-        _ components: [String], unit: CleanupUnit, provider: any AgentProvider, context: ProviderContext,
-        mode: CleanupMode
+        _ components: [String], fingerprint: ArtifactFingerprint, unit: CleanupUnit, provider: any AgentProvider,
+        context: ProviderContext
     ) -> CleanupSkipReason? {
         let classification = provider.classify(components: components, isSymbolicLink: false, context: context)
-        guard classification.ruleID == unit.ruleID, classification.category == unit.category else { return .ruleChanged }
-        let activity = provider.activityStatus(for: classification, context: context)
-        switch mode {
-        case .safeItems:
-            guard classification.safety == .safe else { return .ruleChanged }
-            return activity == .notApplicable ? nil : .inUse
-        case .conversationHistory:
-            guard classification.isConversationTranscript else { return .ruleChanged }
-            return activity == .active ? .inUse : nil
-        }
+        guard classification.ruleID == unit.ruleID, classification.category == unit.category,
+            classification.safety == unit.safety, classification.quietPeriod != nil
+        else { return .ruleChanged }
+        return provider.activity(of: classification, fingerprint: fingerprint, context: context) == .active
+            ? .inUse : nil
     }
 }
 

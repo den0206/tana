@@ -155,7 +155,7 @@ public actor ScanSession {
         }
         let classification = cursor.provider.classify(
             components: components, isSymbolicLink: fingerprint.isSymbolicLink, context: cursor.context)
-        let activity = cursor.provider.activityStatus(for: classification, context: cursor.context)
+        let activity = cursor.provider.activity(of: classification, fingerprint: fingerprint, context: cursor.context)
         let mtime = fingerprint.modifiedAt
         return Artifact(
             agent: cursor.root.agent, rootID: cursor.root.id, url: url,
@@ -163,7 +163,8 @@ public actor ScanSession {
             sizeBytes: fingerprint.isRegularFile ? fingerprint.sizeBytes : 0,
             modifiedAt: Date(
                 timeIntervalSince1970: TimeInterval(mtime.seconds) + TimeInterval(mtime.nanoseconds) / 1e9),
-            fingerprint: fingerprint)
+            fingerprint: fingerprint,
+            session: classification.isConversation ? cursor.provider.sessionInfo(components: components, url: url) : nil)
     }
 }
 

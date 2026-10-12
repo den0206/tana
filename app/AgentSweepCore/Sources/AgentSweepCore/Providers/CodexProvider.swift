@@ -4,7 +4,31 @@ import Foundation
 public struct CodexProvider: AgentProvider {
     public let id = AgentID.codex
 
+    /// codex-rs treats a missing file as a cache miss and fetches again: the plugin catalog
+    /// (core-plugins/src/remote/catalog_cache.rs, 3 hour TTL), the connector tool lists
+    /// (connectors/src/connector_runtime/persistence.rs) and the model list
+    /// (models-manager/src/manager.rs, 5 minute TTL).
+    private static let cache = ArtifactClassification(
+        category: .cache, safety: .safe, ruleID: "codex.cache.v2",
+        reason: "Catalogs and tool lists fetched from the server. Codex fetches them again when they are missing or a few hours old.")
+
     static let currentReleaseKey = "codex.currentRelease"
+    static let oldReleasesKey = "codex.oldReleases"
+
+    /// Releases that can go: a lower version than `current`, except the one right before it, which
+    /// a daemon may still be running just after an update (design §48 D6). Names that do not start
+    /// with a numeric version are never included.
+    static func oldReleases(current: String, all: [String]) -> [String] {
+        func version(_ name: String) -> [Int]? {
+            let parts = name.prefix { $0 != "-" }.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+            return parts.count == 3 && parts.allSatisfy { $0 != nil } ? parts.map { $0! } : nil
+        }
+        guard let currentVersion = version(current) else { return [] }
+        return all.compactMap { name in version(name).map { (name, $0) } }
+            .filter { $0.1.lexicographicallyPrecedes(currentVersion) }
+            .sorted { $1.1.lexicographicallyPrecedes($0.1) }
+            .dropFirst().map(\.0)
+    }
 
     public init() {}
 
@@ -23,9 +47,44 @@ public struct CodexProvider: AgentProvider {
         let link = root.url.appending(path: "packages/app-server-daemon/current").path
         var values: [String: String] = [:]
         if let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: link) {
-            values[Self.currentReleaseKey] = URL(fileURLWithPath: destination).lastPathComponent
+            let current = URL(fileURLWithPath: destination).lastPathComponent
+            values[Self.currentReleaseKey] = current
+            let releases = root.url.appending(path: "packages/app-server-daemon/releases").path
+            if let all = try? FileManager.default.contentsOfDirectory(atPath: releases) {
+                values[Self.oldReleasesKey] = Self.oldReleases(current: current, all: all).joined(separator: "\n")
+            }
         }
-        return ProviderContext(root: root, values: values)
+        return ProviderContext(root: root, values: values, conversationIDs: Self.conversationIDs(in: root.url))
+    }
+
+    /// Thread IDs of every rollout under `sessions` and `archived_sessions`. Nil if the listing is
+    /// incomplete or implausibly large.
+    private static func conversationIDs(in root: URL) -> Set<String>? {
+        var ids: Set<String> = []
+        for folder in ["sessions", "archived_sessions"] {
+            let url = root.appending(path: folder)
+            guard ArtifactFingerprint.read(path: url.path) != nil else { continue }
+            var failed = false
+            guard
+                let enumerator = FileManager.default.enumerator(
+                    at: url, includingPropertiesForKeys: nil, options: [],
+                    errorHandler: { _, _ in
+                        failed = true
+                        return false
+                    })
+            else { return nil }
+            var visited = 0
+            while let file = autoreleasepool(invoking: { enumerator.nextObject() as? URL }) {
+                visited += 1
+                guard visited <= ResourceLimits.standard.maxScannedItems else { return nil }
+                let name = file.lastPathComponent
+                guard name.hasPrefix("rollout-"), name.hasSuffix(".jsonl") else { continue }
+                let id = String(name.dropLast(6).suffix(36))
+                if PathRules.isUUID(id) { ids.insert(id) }
+            }
+            if failed { return nil }
+        }
+        return ids
     }
 
     public func classify(components c: [String], isSymbolicLink: Bool, context: ProviderContext)
@@ -69,12 +128,12 @@ public struct CodexProvider: AgentProvider {
                 reason: "Memories shared across threads.")
         case "generated_images":
             if c.count >= 3, PathRules.isUUID(c[1]) {
-                return .init(
-                    category: .sessionRelated, safety: .review, ruleID: "codex.generated-images.v1", groupKey: c[1],
-                    reason: "Images generated in one thread. They cannot be regenerated.")
+                return PathRules.related(
+                    c[1], agent: "codex", ruleID: "codex.generated-images.v1",
+                    reason: "Images generated in one thread. They cannot be regenerated.", context: context)
             }
         case "cache":
-            return .unknown("codex.cache-unverified.v1", category: .cache)
+            return Self.cache
         case ".tmp":
             return classifyDotTmp(c)
         case "tmp":
@@ -99,9 +158,51 @@ public struct CodexProvider: AgentProvider {
         else {
             return .notApplicable
         }
-        // A held lock proves activity. A missing or free lock is not yet proof of idleness.
+        // A held lock proves activity, and a lock that cannot be queried is treated the same way.
+        // A free or absent lock is not proof of idleness; the quiet period covers that (design §48).
         let lock = context.root.url.appending(path: "thread-writer-locks/\(threadID).lock").path
-        return ActivityProbe.lockState(path: lock) == .locked ? .active : .unverified
+        switch ActivityProbe.lockState(path: lock) {
+        case .locked, .unavailable: return .active
+        case .unlocked, .absent: return .notApplicable
+        }
+    }
+
+    public func cleanupDirectory(for classification: ArtifactClassification, components c: [String]) -> [String]? {
+        switch classification.ruleID {
+        case "codex.git-staging.v3", "codex.orphan-related.v1": Array(c.prefix(2))
+        case "codex.daemon-release-old.v3": Array(c.prefix(4))
+        default: nil
+        }
+    }
+
+    public func relatedDirectories(for classification: ArtifactClassification, components: [String]) -> [[String]] {
+        classification.groupKey.map { [["generated_images", $0]] } ?? []
+    }
+
+    /// `session_meta` carries the working directory; the first user message follows the injected
+    /// context, which is wrapped in tags.
+    public func sessionInfo(components: [String], url: URL) -> SessionInfo? {
+        var path: String?
+        var title: String?
+        var isSubagent = false
+        var sawMeta = false
+        SessionHead.scan(url) { record in
+            let payload = record["payload"] as? [String: Any] ?? [:]
+            switch (record["type"] as? String, payload["type"] as? String) {
+            case ("session_meta", _):
+                sawMeta = true
+                path = payload["cwd"] as? String
+                isSubagent = payload["parent_thread_id"] != nil || payload["source"] is [String: Any]
+            case ("event_msg", "user_message"):
+                title = (payload["message"] as? String).flatMap(SessionInfo.title(from:))
+            case ("response_item", "message") where payload["role"] as? String == "user":
+                let text = (payload["content"] as? [[String: Any]])?.lazy.compactMap { $0["text"] as? String }.first
+                if let text, !text.drop(while: \.isWhitespace).hasPrefix("<") { title = SessionInfo.title(from: text) }
+            default: break
+            }
+            return !sawMeta || title == nil
+        }
+        return SessionInfo(projectID: path ?? "", projectPath: path, title: title, isSubagent: isSubagent)
     }
 
     private func classifyPackage(_ c: [String], context: ProviderContext) -> ArtifactClassification {
@@ -116,10 +217,21 @@ public struct CodexProvider: AgentProvider {
                 category: .agentPackage, safety: .protected, ruleID: "codex.daemon-release-current.v1",
                 groupKey: version, reason: "The release referenced by `current`, or the current reference cannot be determined.")
         }
+        guard let old = context.values[Self.oldReleasesKey]?.split(separator: "\n") else {
+            return .init(
+                category: .agentPackage, safety: .protected, ruleID: "codex.daemon-release-current.v1",
+                groupKey: version, reason: "The installed releases could not be listed, so none is treated as old.")
+        }
+        if old.contains(Substring(version)) {
+            return .init(
+                category: .agentPackage, safety: .safe, ruleID: "codex.daemon-release-old.v3", groupKey: version,
+                reason:
+                    "An older daemon release. Codex runs the release referenced by `current`, keeps old ones after each update, and can download it again.")
+        }
         return .init(
-            category: .agentPackage, safety: .unknown, ruleID: "codex.daemon-release-unverified.v2", groupKey: version,
-            reason: "A release not referenced by `current`. It may be staged for an update or still used by a running daemon; cleanup is not verified."
-        )
+            category: .agentPackage, safety: .protected, ruleID: "codex.daemon-release-kept.v1", groupKey: version,
+            reason:
+                "The release right before `current`, which a daemon may still be running after an update, or one whose version is not older than `current`.")
     }
 
     private func classifyDotTmp(_ c: [String]) -> ArtifactClassification {
@@ -130,13 +242,15 @@ public struct CodexProvider: AgentProvider {
                 return .unknown("codex.git-staging-unexpected.v1", category: .temporary)
             }
             return .init(
-                category: .temporary, safety: .unknown, ruleID: "codex.git-staging-unverified.v2", groupKey: c[1],
+                category: .temporary, safety: .safe, ruleID: "codex.git-staging.v3", groupKey: c[1],
                 reason:
-                    "Potential Git staging repository. Its name and age do not prove its contents or that the Git command has exited; cleanup is not verified.")
+                    "Empty Git staging repository left by one Git command. It holds no data, and Codex removes it itself when the command ends normally.")
         }
-        // .tmp/{plugins,marketplaces} are synced plugin sources; plugins.sha and the lock track that sync.
+        // .tmp/{plugins,marketplaces,bundled-marketplaces} are plugin sources that Codex resolves
+        // installed and discoverable plugins from (core-plugins/src/marketplace_policy.rs);
+        // plugins.sha and the lock track their sync.
         if c.count >= 2,
-            ["plugins", "marketplaces", "plugins.sha", "plugins.sync.lock"].contains(c[1])
+            ["plugins", "marketplaces", "bundled-marketplaces", "plugins.sha", "plugins.sync.lock"].contains(c[1])
                 || c[1].hasPrefix("app-server-remote-plugin-sync")
         {
             return .init(
@@ -162,9 +276,7 @@ public struct CodexProvider: AgentProvider {
                 category: .history, safety: .protected, ruleID: "codex.history.v1",
                 reason: "History or index shared by all threads.")
         }
-        if name == "models_cache.json" {
-            return .unknown("codex.cache-unverified.v1", category: .cache)
-        }
+        if name == "models_cache.json" { return Self.cache }
         if name.hasPrefix("config.toml") || name.hasPrefix("hooks.json") || name.hasPrefix(".")
             || ["installation_id", "version.json"].contains(name)
         {

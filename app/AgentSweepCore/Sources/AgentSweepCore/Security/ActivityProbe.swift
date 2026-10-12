@@ -3,6 +3,8 @@ import Darwin
 public enum LockState: Sendable, Equatable {
     case locked
     case unlocked
+    /// No lock file exists.
+    case absent
     case unavailable
 }
 
@@ -11,7 +13,7 @@ public enum ActivityProbe {
     /// block the agent. On macOS this also reports `flock` locks.
     public static func lockState(path: String) -> LockState {
         let fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
-        guard fd >= 0 else { return .unavailable }
+        guard fd >= 0 else { return errno == ENOENT ? .absent : .unavailable }
         defer { close(fd) }
 
         var lock = flock()

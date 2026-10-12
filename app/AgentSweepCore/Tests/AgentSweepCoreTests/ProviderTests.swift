@@ -12,9 +12,17 @@ private func claude(_ path: String) -> ArtifactClassification {
         context: ProviderContext(root: root))
 }
 
+private let installedReleases = ["0.158.0", "0.159.3", "0.160.0", "0.160.1", "99.0.0", "nightly"]
+
 private func codex(_ path: String, currentRelease: String? = "0.160.1") -> ArtifactClassification {
     let root = AuthorizedRoot(id: UUID(), agent: .codex, url: URL(fileURLWithPath: "/nonexistent/.codex"))
-    let values = currentRelease.map { [CodexProvider.currentReleaseKey: $0] } ?? [:]
+    let values = currentRelease.map {
+        [
+            CodexProvider.currentReleaseKey: $0,
+            CodexProvider.oldReleasesKey: CodexProvider.oldReleases(current: $0, all: installedReleases)
+                .joined(separator: "\n"),
+        ]
+    } ?? [:]
     return CodexProvider().classify(
         components: path.split(separator: "/").map(String.init), isSymbolicLink: false,
         context: ProviderContext(root: root, values: values))
@@ -60,12 +68,21 @@ private func codex(_ path: String, currentRelease: String? = "0.160.1") -> Artif
         #expect(artifact.effectiveSafety == .protected)
     }
 
+    @Test func documentedLeftoversAndCachesAreSafe() {
+        for path in [
+            "cache/changelog.md", "cache/model-catalog/published.json", "shell-snapshots/snap.sh", "debug/a.txt",
+            "todos/old.json", "statsig/x", "logs/x.log", "image-cache/id/1.png",
+        ] {
+            #expect(claude(path).safety == .safe, "\(path)")
+            #expect(claude(path).quietPeriod == TimeInterval(7 * 86_400))
+        }
+    }
+
     @Test func unrecognizedIsUnknown() {
         #expect(claude("projects/-Users-me-app/not-a-session.jsonl").safety == .unknown)
         #expect(claude("brand-new-dir/file").safety == .unknown)
-        #expect(claude("cache/changelog.md").safety == .unknown)
-        for path in ["plans/plan.md", "session-env/id/env", "shell-snapshots/snap.sh", "todos/old.json"] {
-            #expect(claude(path).safety == .unknown)
+        for path in ["plans/plan.md", "session-env/id/env", "telemetry/1p_failed_events.a.json"] {
+            #expect(claude(path).safety == .unknown, "\(path)")
         }
         #expect(claude("paste-cache/paste.txt").category == .history)
     }
@@ -78,11 +95,26 @@ private func codex(_ path: String, currentRelease: String? = "0.160.1") -> Artif
         #expect(rollout.groupKey == sessionID)
     }
 
-    @Test func unreferencedReleasesAreUnverified() {
-        #expect(codex("packages/app-server-daemon/releases/0.160.1/bin/codex").safety == .protected)
-        #expect(codex("packages/app-server-daemon/releases/0.159.3/bin/codex").safety == .unknown)
+    @Test func onlyReleasesOlderThanThePreviousOneAreSafe() {
+        func release(_ version: String, current: String? = "0.160.1") -> SafetyLevel {
+            codex("packages/app-server-daemon/releases/\(version)/bin/codex", currentRelease: current).safety
+        }
+        #expect(release("0.160.1") == .protected)
+        #expect(release("0.160.0") == .protected)
+        #expect(release("0.159.3") == .safe)
+        #expect(release("0.158.0") == .safe)
+        #expect(release("99.0.0") == .protected)
+        #expect(release("nightly") == .protected)
+        #expect(release("0.159.3", current: nil) == .protected)
+        #expect(release("0.159.3", current: "nightly") == .protected)
+        #expect(codex("packages/app-server-daemon/releases/0.159.3/bin/codex").quietPeriod == 0)
+
         #expect(
-            codex("packages/app-server-daemon/releases/0.159.3/bin/codex", currentRelease: nil).safety == .protected)
+            CodexProvider.oldReleases(
+                current: "0.162.1-aarch64-apple-darwin",
+                all: ["0.160.0-aarch64-apple-darwin", "0.162.0-aarch64-apple-darwin", "0.162.1-aarch64-apple-darwin",
+                      "0.9.0-aarch64-apple-darwin", "0.161.0-x", ".DS_Store"])
+                == ["0.161.0-x", "0.160.0-aarch64-apple-darwin", "0.9.0-aarch64-apple-darwin"])
     }
 
     @Test func protectedData() {
@@ -90,6 +122,7 @@ private func codex(_ path: String, currentRelease: String? = "0.160.1") -> Artif
             "auth.json", "config.toml", "state_5.sqlite", "logs_2.sqlite-wal", "session_index.jsonl",
             "thread-writer-locks/\(sessionID).lock", "hooks.json.backup",
             ".tmp/plugins/plugins/x/README.md", ".tmp/marketplaces/m/.git/HEAD", ".tmp/plugins.sync.lock",
+            ".tmp/bundled-marketplaces/openai-bundled/plugin.json",
             "tmp/arg0/codex-arg0AbCdEf/.lock", "shell_snapshots/snap.sh",
         ] {
             #expect(codex(path).safety == .protected, "\(path)")
@@ -99,35 +132,40 @@ private func codex(_ path: String, currentRelease: String? = "0.160.1") -> Artif
 
     @Test func unverifiedDataIsUnknown() {
         #expect(codex(".tmp/git-abc/objects/ab/cdef").safety == .unknown)
-        #expect(codex(".tmp/git-abc/HEAD").safety == .unknown)
-        #expect(codex("packages/app-server-daemon/releases/99.0.0/bin/codex").safety == .unknown)
-        #expect(codex("cache/x.json").safety == .unknown)
+        #expect(codex(".tmp/git-abc/HEAD").safety == .safe)
+        #expect(codex("cache/remote_plugin_catalog/x.json").safety == .safe)
+        #expect(codex("models_cache.json").safety == .safe)
+        #expect(codex("log/x.log").safety == .unknown)
         #expect(codex("sessions/2026/10/07/notes.txt").safety == .unknown)
         #expect(codex("tmp/other/file").safety == .unknown)
     }
 
-    @Test func gitStagingAgeDoesNotProveEligibility() throws {
+    @Test func quietPeriodGatesSafeAndReviewItems() throws {
         let home = FileManager.default.temporaryDirectory.appending(path: "agentsweep-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: home) }
-        let root = AuthorizedRoot(id: UUID(), agent: .codex, url: home)
-        let context = ProviderContext(root: root)
+        let context = ProviderContext(root: AuthorizedRoot(id: UUID(), agent: .codex, url: home))
         let provider = CodexProvider()
 
-        func activity(_ name: String, age: TimeInterval) throws -> AgentActivityStatus {
-            let head = home.appending(path: ".tmp/\(name)/HEAD")
+        func activity(_ path: String, ageDays: Double) throws -> AgentActivityStatus {
+            let file = home.appending(path: path)
             try FileManager.default.createDirectory(
-                at: head.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data("ref: refs/heads/main\n".utf8).write(to: head)
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: file)
             try FileManager.default.setAttributes(
-                [.modificationDate: Date().addingTimeInterval(-age)], ofItemAtPath: head.path)
+                [.modificationDate: Date().addingTimeInterval(-ageDays * 86_400)], ofItemAtPath: file.path)
             let classification = provider.classify(
-                components: [".tmp", name, "HEAD"], isSymbolicLink: false, context: context)
-            #expect(classification.safety == .unknown)
-            return provider.activityStatus(for: classification, context: context)
+                components: path.split(separator: "/").map(String.init), isSymbolicLink: false, context: context)
+            return provider.activity(
+                of: classification, fingerprint: try #require(ArtifactFingerprint.read(path: file.path)),
+                context: context)
         }
 
-        #expect(try activity("git-old", age: 2 * 3600) == .notApplicable)
-        #expect(try activity("git-new", age: 60) == .notApplicable)
+        let rollout = "sessions/2026/10/07/rollout-2026-10-07T10-00-00-\(sessionID).jsonl"
+        #expect(try activity(".tmp/git-a/HEAD", ageDays: 8) == .notApplicable)
+        #expect(try activity(".tmp/git-b/HEAD", ageDays: 6) == .active)
+        #expect(try activity(rollout, ageDays: 2) == .notApplicable)
+        #expect(try activity(rollout, ageDays: 0.5) == .active)
+        #expect(try activity("config.toml", ageDays: 0) == .notApplicable)
     }
 
     @Test func generatedImagesBelongToThread() {
@@ -137,11 +175,17 @@ private func codex(_ path: String, currentRelease: String? = "0.160.1") -> Artif
         #expect(codex("generated_images/not-a-thread/ig_1.png").safety == .unknown)
     }
 
-    @Test func sessionRelatedNeedsActivityCheck() {
+    @Test func relatedFilesAreOrphansOnlyWhenEveryTranscriptIsKnown() {
         let root = AuthorizedRoot(id: UUID(), agent: .codex, url: URL(fileURLWithPath: "/nonexistent/.codex"))
-        let activity = CodexProvider().activityStatus(
-            for: codex("generated_images/\(sessionID)/ig_1.png"), context: ProviderContext(root: root))
-        #expect(activity == .unverified)
+        func image(_ ids: Set<String>?) -> ArtifactClassification {
+            CodexProvider().classify(
+                components: ["generated_images", sessionID, "ig_1.png"], isSymbolicLink: false,
+                context: ProviderContext(root: root, conversationIDs: ids))
+        }
+        #expect(image(nil).safety == .review)
+        #expect(image([sessionID]).safety == .review)
+        #expect(image([]).safety == .safe)
+        #expect(image([]).ruleID == "codex.orphan-related.v1")
     }
 }
 

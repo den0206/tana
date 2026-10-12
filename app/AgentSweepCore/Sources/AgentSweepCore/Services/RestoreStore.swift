@@ -1,0 +1,124 @@
+import Foundation
+
+/// Where one moved unit came from and where it went. Paths only; never content (design §48 D5).
+public struct TrashedItem: Codable, Sendable, Hashable {
+    public let groupID: String
+    public let rootID: UUID
+    public let relativePath: String
+    public let trashPath: String
+    public let sizeBytes: Int64
+
+    public init(groupID: String, rootID: UUID, relativePath: String, trashPath: String, sizeBytes: Int64) {
+        self.groupID = groupID
+        self.rootID = rootID
+        self.relativePath = relativePath
+        self.trashPath = trashPath
+        self.sizeBytes = sizeBytes
+    }
+}
+
+/// The items one cleanup run moved.
+public struct RestoreBatch: Codable, Sendable, Identifiable {
+    public let id: UUID
+    public let date: Date
+    public let agent: AgentID
+    public var items: [TrashedItem]
+
+    public init(id: UUID = UUID(), date: Date = Date(), agent: AgentID, items: [TrashedItem]) {
+        self.id = id
+        self.date = date
+        self.agent = agent
+        self.items = items
+    }
+}
+
+/// Bounded record of recent moves: the newest 20 runs, each kept for 30 days.
+public struct RestoreStore: Sendable {
+    public static let maxBatches = 20
+    public static let maxAge: TimeInterval = 30 * 86_400
+
+    let fileURL: URL
+
+    public init(fileURL: URL) {
+        self.fileURL = fileURL
+    }
+
+    public func load(now: Date = Date()) -> [RestoreBatch] {
+        guard let data = try? Data(contentsOf: fileURL),
+            let batches = try? JSONDecoder().decode([RestoreBatch].self, from: data)
+        else { return [] }
+        return Array(
+            batches.filter { !$0.items.isEmpty && now.timeIntervalSince($0.date) < Self.maxAge }
+                .sorted { $0.date > $1.date }.prefix(Self.maxBatches))
+    }
+
+    public func save(_ batches: [RestoreBatch]) throws {
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(batches).write(to: fileURL, options: .atomic)
+    }
+
+    public func clear() {
+        try? FileManager.default.removeItem(at: fileURL)
+    }
+}
+
+public enum RestoreFailure: Error, Sendable, Equatable {
+    case invalidPath
+    case occupied(String)
+    case missingFromTrash(String)
+    case pathChanged(String)
+    case moveFailed(String)
+
+    public var message: String {
+        switch self {
+        case .invalidPath: "The record does not describe a location inside the agent folder."
+        case .occupied(let path): "Something already exists at \(path). Nothing was overwritten."
+        case .missingFromTrash(let path): "\(path) is no longer in the Trash."
+        case .pathChanged(let path): "A folder on the way to \(path) is missing or is a link."
+        case .moveFailed(let reason): "The move back failed: \(reason) You can still put the items back from the Trash in Finder."
+        }
+    }
+}
+
+public enum Restorer {
+    /// Puts one group's items back where they came from. Every item is checked before any moves, and
+    /// nothing is overwritten. An item already back in place is left alone, so a retry is safe.
+    public static func restore(_ items: [TrashedItem], root: AuthorizedRoot) -> RestoreFailure? {
+        let fm = FileManager.default
+        var moves: [(from: URL, to: URL)] = []
+        for item in items {
+            let components = item.relativePath.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+            guard item.rootID == root.id, !components.isEmpty,
+                components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." })
+            else { return .invalidPath }
+            var parent = root.url
+            for component in components.dropLast() {
+                parent.append(path: component)
+                // A missing parent is recreated below; an existing one must be a real directory.
+                if let existing = ArtifactFingerprint.read(path: parent.path), !existing.isDirectory {
+                    return .pathChanged(item.relativePath)
+                }
+            }
+            let destination = root.url.appending(path: item.relativePath)
+            let source = ArtifactFingerprint.read(path: item.trashPath)
+            if ArtifactFingerprint.read(path: destination.path) != nil {
+                if source == nil { continue }
+                return .occupied(item.relativePath)
+            }
+            guard let source, source.isRegularFile || source.isDirectory else {
+                return .missingFromTrash(item.relativePath)
+            }
+            moves.append((URL(fileURLWithPath: item.trashPath), destination))
+        }
+        for move in moves {
+            do {
+                try fm.createDirectory(at: move.to.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try fm.moveItem(at: move.from, to: move.to)
+            } catch {
+                return .moveFailed(error.localizedDescription)
+            }
+        }
+        return nil
+    }
+}

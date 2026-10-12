@@ -18,7 +18,7 @@ private struct TestDirectoryProvider: AgentProvider {
     func activityStatus(for classification: ArtifactClassification, context: ProviderContext) -> AgentActivityStatus {
         .notApplicable
     }
-    func cleanupDirectory(for classification: ArtifactClassification) -> [String]? {
+    func cleanupDirectory(for classification: ArtifactClassification, components: [String]) -> [String]? {
         classification.groupKey.map { [".tmp", $0] }
     }
 }
@@ -62,7 +62,9 @@ private final class CleanupFixture: @unchecked Sendable {
     var fakeTrash: CleanupSession.Trash {
         let folder = trashFolder
         return { url in
-            try FileManager.default.moveItem(at: url, to: folder.appending(path: UUID().uuidString))
+            let destination = folder.appending(path: UUID().uuidString)
+            try FileManager.default.moveItem(at: url, to: destination)
+            return destination
         }
     }
 
@@ -77,7 +79,7 @@ private final class CleanupFixture: @unchecked Sendable {
 @Suite struct CleanupTests {
     @Test func plansOnlySafeDirectoriesAndMovesThem() async throws {
         let fixture = try CleanupFixture()
-        try fixture.stagingRepository("safe-old", ageSeconds: 7200)
+        try fixture.stagingRepository("safe-old", ageSeconds: 8 * 86_400)
         try fixture.stagingRepository("keep-new", ageSeconds: 10)
         try Data("{}".utf8).write(to: fixture.home.appending(path: "config.toml"))
 
@@ -92,9 +94,18 @@ private final class CleanupFixture: @unchecked Sendable {
         #expect(FileManager.default.fileExists(atPath: fixture.home.appending(path: "config.toml").path))
     }
 
+    @Test func refusesSafeItemsInsideTheQuietPeriod() async throws {
+        let fixture = try CleanupFixture()
+        try fixture.stagingRepository("safe-recent", ageSeconds: 6 * 86_400)
+        let artifacts = await fixture.scan()
+        #expect(artifacts.map(\.effectiveSafety) == [.inUse])
+        let plan = CleanupPlanner.plan(artifacts: artifacts, roots: [fixture.root], providers: fixture.providers, scanID: 1)
+        #expect(plan.units.isEmpty)
+    }
+
     @Test func skipsDirectoryThatChangedAfterPlanning() async throws {
         let fixture = try CleanupFixture()
-        try fixture.stagingRepository("safe-old", ageSeconds: 7200)
+        try fixture.stagingRepository("safe-old", ageSeconds: 8 * 86_400)
         let plan = CleanupPlanner.plan(
             artifacts: await fixture.scan(), roots: [fixture.root], providers: fixture.providers, scanID: 1)
 
@@ -106,7 +117,7 @@ private final class CleanupFixture: @unchecked Sendable {
 
     @Test func refusesDirectoryWithUnexpectedContents() async throws {
         let fixture = try CleanupFixture()
-        try fixture.stagingRepository("safe-old", ageSeconds: 7200)
+        try fixture.stagingRepository("safe-old", ageSeconds: 8 * 86_400)
         try Data("x".utf8).write(to: fixture.home.appending(path: ".tmp/safe-old/objects/pack"))
 
         let plan = CleanupPlanner.plan(
@@ -118,8 +129,8 @@ private final class CleanupFixture: @unchecked Sendable {
 
     @Test func trashFailureStopsRemainingMoves() async throws {
         let fixture = try CleanupFixture()
-        try fixture.stagingRepository("safe-a", ageSeconds: 7200)
-        try fixture.stagingRepository("safe-b", ageSeconds: 7200)
+        try fixture.stagingRepository("safe-a", ageSeconds: 8 * 86_400)
+        try fixture.stagingRepository("safe-b", ageSeconds: 8 * 86_400)
         let plan = CleanupPlanner.plan(
             artifacts: await fixture.scan(), roots: [fixture.root], providers: fixture.providers, scanID: 1)
 
@@ -133,8 +144,8 @@ private final class CleanupFixture: @unchecked Sendable {
 
     @Test func cancelLeavesRestNotAttempted() async throws {
         let fixture = try CleanupFixture()
-        try fixture.stagingRepository("safe-a", ageSeconds: 7200)
-        try fixture.stagingRepository("safe-b", ageSeconds: 7200)
+        try fixture.stagingRepository("safe-a", ageSeconds: 8 * 86_400)
+        try fixture.stagingRepository("safe-b", ageSeconds: 8 * 86_400)
         let plan = CleanupPlanner.plan(
             artifacts: await fixture.scan(), roots: [fixture.root], providers: fixture.providers, scanID: 1)
 
@@ -152,26 +163,62 @@ private final class CleanupFixture: @unchecked Sendable {
     }
 }
 
-@Test func realProvidersRejectGitStagingRegardlessOfContents() async throws {
+@Test func realProvidersMoveOnlyQuietEmptyGitStaging() async throws {
     let fixture = try CleanupFixture()
-    try fixture.stagingRepository("git-old", ageSeconds: 7200)
-    let head = fixture.home.appending(path: ".tmp/git-old/HEAD")
-    try Data("not a Git HEAD".utf8).write(to: head)
-    try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-7200)], ofItemAtPath: head.path)
-    try FileManager.default.createDirectory(
-        at: fixture.home.appending(path: ".tmp/git-old/unexpected"), withIntermediateDirectories: true)
+    try fixture.stagingRepository("git-old", ageSeconds: 8 * 86_400)
+    try fixture.stagingRepository("git-recent", ageSeconds: 6 * 86_400)
+    try fixture.stagingRepository("git-data", ageSeconds: 8 * 86_400)
+    try Data("x".utf8).write(to: fixture.home.appending(path: ".tmp/git-data/objects/pack"))
+
     let scan = ScanSession(roots: [fixture.root], providers: AgentProviders.all)
     var store = ScanResultStore()
     while case .batch(let batch) = await scan.next() { store.add(batch.artifacts) }
-    #expect(store.total(safety: .safe).count == 0)
+    // The recent repository's HEAD, and the stray file written just now.
+    #expect(store.total(safety: .inUse).count == 2)
     let plan = CleanupPlanner.plan(
         artifacts: store.retainedItems, roots: [fixture.root], providers: AgentProviders.all, scanID: 1)
-    #expect(plan.units.isEmpty)
+    #expect(plan.units.map(\.relativePath) == [".tmp/git-old"])
+    #expect(plan.groups.first?.isConversation == false)
+    #expect(plan.unplannableCount == 1)
+}
+
+@Test func movesOldDaemonReleasesButKeepsCurrentAndPrevious() async throws {
+    let fixture = try CleanupFixture()
+    let releases = fixture.home.appending(path: "packages/app-server-daemon/releases")
+    for version in ["0.1.0", "0.2.0", "0.3.0", "0.4.0"] {
+        let bin = releases.appending(path: "\(version)/bin")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        try Data("binary".utf8).write(to: bin.appending(path: "codex"))
+        try FileManager.default.createSymbolicLink(
+            atPath: releases.appending(path: "\(version)/codex").path, withDestinationPath: "bin/codex")
+    }
+    // A link that leaves its release keeps that release in place.
+    try FileManager.default.createSymbolicLink(
+        atPath: releases.appending(path: "0.1.0/bin/escape").path, withDestinationPath: "../../0.4.0/bin/codex")
+    try FileManager.default.createSymbolicLink(
+        at: fixture.home.appending(path: "packages/app-server-daemon/current"),
+        withDestinationURL: releases.appending(path: "0.4.0"))
+
+    let scan = ScanSession(roots: [fixture.root], providers: AgentProviders.all)
+    var store = ScanResultStore()
+    while case .batch(let batch) = await scan.next() { store.add(batch.artifacts) }
+    let plan = CleanupPlanner.plan(
+        artifacts: store.retainedItems, roots: [fixture.root], providers: AgentProviders.all, scanID: 1)
+
+    #expect(plan.units.map(\.relativePath) == ["packages/app-server-daemon/releases/0.2.0"])
+    #expect(plan.unplannableCount == 1)
+    let session = CleanupSession(
+        plan: plan, roots: [fixture.root], providers: AgentProviders.all, trash: fixture.fakeTrash)
+    #expect(await session.next() == .result(unitID: plan.units[0].id, outcome: .moved))
+    let trashed = await session.trashed
+    #expect(try FileManager.default.contentsOfDirectory(atPath: releases.path).sorted() == ["0.1.0", "0.3.0", "0.4.0"])
+    #expect(Restorer.restore(trashed, root: fixture.root) == nil)
+    #expect(FileManager.default.fileExists(atPath: releases.appending(path: "0.2.0/codex").path))
 }
 
 @Test func directorySnapshotHonorsEntryAndByteLimits() throws {
     let fixture = try CleanupFixture()
-    try fixture.stagingRepository("safe-old", ageSeconds: 7200)
+    try fixture.stagingRepository("safe-old", ageSeconds: 8 * 86_400)
     let directory = fixture.home.appending(path: ".tmp/safe-old")
     #expect(DirectorySnapshot.read(directory, maxEntries: 3) == nil)
     #expect(DirectorySnapshot.read(directory, maxEntries: 4)?.count == 4)
@@ -183,7 +230,7 @@ private final class CleanupFixture: @unchecked Sendable {
 func cleanupPlanHonorsTotalEntryAndByteLimits(longNames: Bool) async throws {
     let fixture = try CleanupFixture()
     for name in ["safe-a", "safe-b"] {
-        try fixture.stagingRepository(name, ageSeconds: 7200)
+        try fixture.stagingRepository(name, ageSeconds: 8 * 86_400)
         for i in 0..<(longNames ? 3000 : 5000) {
             let child = (longNames ? String(repeating: "x", count: 230) : "") + String(i)
             try FileManager.default.createDirectory(
@@ -199,7 +246,7 @@ func cleanupPlanHonorsTotalEntryAndByteLimits(longNames: Bool) async throws {
 @Test func cleanupPlanHonorsUnitLimit() async throws {
     let fixture = try CleanupFixture()
     for i in 0...ResourceLimits.maxPlanItems {
-        try fixture.stagingRepository("safe-\(i)", ageSeconds: 7200)
+        try fixture.stagingRepository("safe-\(i)", ageSeconds: 8 * 86_400)
     }
     let plan = CleanupPlanner.plan(
         artifacts: await fixture.scan(), roots: [fixture.root], providers: fixture.providers, scanID: 1)

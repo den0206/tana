@@ -17,22 +17,13 @@ struct OverviewView: View {
             if model.results.aggregatedCount > 0 {
                 Section {
                     ForEach(SafetyLevel.allCases, id: \.self) { safety in
-                        if safety == .unknown {
-                            SafetyTotalRow(
-                                title: "Unknown · activity not verified",
-                                total: model.results.total(safety: safety, awaitingActivityCheck: true))
-                            SafetyTotalRow(
-                                title: "Unknown · not identified",
-                                total: model.results.total(safety: safety, awaitingActivityCheck: false))
-                        } else {
-                            SafetyTotalRow(title: safety.displayName, total: model.results.total(safety: safety))
-                        }
+                        SafetyTotalRow(title: safety.displayName, total: model.results.groupedTotal(safeties: [safety]))
                     }
                 } header: {
                     Text("By Safety")
                 } footer: {
                     Text(
-                        "Logical sizes within the granted folders. Sessions and their files are recognized, but stay Unknown until the agent's idle state can be verified."
+                        "Logical sizes within the granted folders. Conversations show as In Use until they have gone 24 hours without a change, and other removable items until 7 days."
                     )
                 }
             }

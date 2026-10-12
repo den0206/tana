@@ -2,15 +2,13 @@
 
 `design.md` §45 の検証記録。session ID・project名・本文は記録せず、件数・容量・構造のみを残す。
 
-## 2026-10-12 Safety correction
+## 現在の扱い（2026-10-12）
 
-以下の調査記録にあるSafe / Review候補は、現在の削除許可を意味しない。
+以下の調査記録にあるSafe / Review候補は、調査時点の案である。現在の区分は `design.md` §48の対象カタログに従う。
 
-- Codex `.tmp/git-*` はUnknownへ変更。HEADのmtimeは作成時刻の目安にすぎず、1時間を超えるGit commandの終了を証明しない。任意内容のHEADと未知の空directoryも旧preflightを通るため、名前だけで用途・内容を保証できない。
-- `current` 未参照のdaemon releaseはUnknownへ変更。旧版とは限らず、更新準備中の新版や実行中の旧daemonの利用を除外できない。
-- 現在の同梱ProviderにはCleanupを許可するSafe ruleはない。Safe Cleanup engineはテスト専用Providerと隔離した疑似Trashで検証する。会話本体の手動整理は下記の別操作。
-- CleanupPlanは暫定500 unit / 10,000 entry / accounting上4MiB。entryごとに256 byteとpathのUTF-8 byte数の2倍、unitにもpathと固定overheadを計上する。RSSの保証ではなく、Sandboxでの測定は未完了。
-- Claudeのagent-memory・tasks・uploads・paste-cacheの用途を分類し、保護する。plans・session-env・shell-snapshots・todosは用途を表示し、削除許可はUnknownのままとする。
+- 終了の証明は要求せず、静止（lockなし・一定期間変更なし）で判定する。会話は本体と専用関連fileを1単位で扱う。
+- Safe: Codexの旧daemon release（`current` と直前の1版を除く）・`.tmp/git-*`・`cache/`、Claudeの `cache/`・`shell-snapshots/`・`debug/`・旧版のdirectory、本体のない関連file。
+- CleanupPlanは500 unit / 10,000 entry / accounting上4MiB。entryごとに256 byteとpathのUTF-8 byte数の2倍、unitにもpathと固定overheadを計上する。RSSの保証ではない。
 
 ## Environment
 
@@ -171,12 +169,53 @@
 4. Sandbox で bookmark が失効した場合の再選択（§5）。
 5. directory 単位の移動（`design.md` §14 で条件付き採用を決定済み）の実装と、旧 release を Trash に移した後の Codex daemon の挙動確認。
 
-## 2026-10-12 手動の会話履歴整理
+## 2026-10-12 旧 daemon release の移動（§48 検証2）
 
-`design.md` §47の合意により、機械的な終了証明を前提とする通常Cleanupとは別に、ユーザーがリスクを確認して本体をゴミ箱へ移動する方式を追加。
-Claudeの本体JSONL、Codexの通常・アーカイブ済みrollout JSONLだけを対象とし、関連file・共有履歴・DBは残す。
-CodexのDB / indexは更新しないため一覧に項目が残る場合がある。参照関係のある別の会話にも影響しうることを画面に示す。
-初期選択OFF、実行前の手動確認、変更・symlink・hard link・稼働lock検出時の拒否をsynthetic dataで検証する。
-Core 37 test / 6 suiteとSandbox設定のDebug buildが成功。終了保証、実Agentの一覧・再開・復元、署名済みSandbox Trash動作は未検証。確認checkboxを終了証明とは扱わない。
+Codex CLI / daemon 0.162.1、非Sandbox。daemon が動いていない状態で、最も古い `releases/0.157.1-aarch64-apple-darwin`（329MB）を `trashItem` でTrashへ移動した。
 
-参照: [Claudeのsession保存・再開](https://code.claude.com/docs/en/sessions)、[Codex rolloutとstate DBの実装](https://github.com/openai/codex/blob/main/codex-rs/rollout/src/state_db.rs)。
+| 操作 | 結果 |
+|---|---|
+| `codex app-server daemon start` | 成功。`current/bin/codex`（0.162.1）で起動 |
+| `daemon restart` | 成功 |
+| `daemon update` | `noUpdate`。導入済みと稼働中がともに最新と判定 |
+| `daemon stop` | 成功。`daemon.pid` は停止時に削除される |
+
+所見:
+
+- daemon は `current` が指す release の binary だけを実行した。古い release への参照は観測されなかった。
+- 各 release は42 fileで、symlinkは `codex -> bin/codex`（release内を指す相対link）の1つだけ。
+- release内fileのmtimeは導入時刻とほぼ一致する。古さの根拠にはならないため、ruleはversionで識別する。
+- `daemon.pid` の `executableIdentity` はdigestで、どのreleaseが稼働中かをmetadataだけでは特定できない。更新は稼働中のversionと導入済みversionを比較して再起動するため、旧版が残るのは更新直後に限られると判断し、直前の1版を残す。
+
+未確認: 新しいversionを実際に取得する更新、署名済みSandboxでの移動。0.157.1はTrashに残してあり、Finderから戻せる。
+
+## 2026-10-12 Sandbox での Trash 移動と復元（§48 検証5）
+
+ad-hoc 署名の Sandbox Debug build で `AgentSweep --sandbox-probe-trash` を2回実行した。対象は、許可済み root の直下に作った合成フォルダ `agent-sweep-probe-<uuid>/probe.txt` だけである。
+
+| 項目 | 結果 |
+|---|---|
+| `trashItem` による移動 | 成功。移動先は実ユーザーの `~/.Trash` で、移動先URLが返る |
+| 同じ起動内で `Restorer` により元の場所へ戻す | 成功 |
+| 再度移動し、別プロセス（再起動後）で記録から戻す | 成功 |
+
+Sandbox は、アプリ自身が移動した item について、再起動後も `~/.Trash` 内の path からの移動を許した。復元記録はpathだけで足り、bookmarkは不要だった。
+合成フォルダは検証後に削除した。未確認: 配布用署名の build、ユーザーが Finder で Trash 内の item を改名・移動した場合。
+
+## 2026-10-12 Not Verified Yet の個別検証
+
+Codexは利用中だったため、実データのcacheは移動していない。一次資料で確認した。
+
+| 対象 | 結論 | 根拠 |
+|---|---|---|
+| Claude `cache/` | Safe | 公式directory reference: cacheは削除可。`cache/changelog.md` は「Nothing. Refreshed in the background.」 |
+| Claude `shell-snapshots/`・`debug/` | Safe | 同: 失うものは「Nothing user-facing」。snapshotは正常終了時に削除される |
+| Claude `todos/`・`statsig/`・`logs/`・`image-cache/` | Safe | 同: 現行版が書かない旧directory |
+| Claude `plans/` | Unknown | 同資料では失うものなしだが、ユーザーが読み返しうる文書のため一括対象にしない |
+| Claude `telemetry/` | Unknown | 同資料に記載がない |
+| Codex `cache/`・`models_cache.json` | Safe | codex-rsのsource: 欠落はcache missとして再取得（plugin catalog 3時間、model一覧 5分のTTL） |
+| Codex `.tmp/bundled-marketplaces` | Protected | 同: pluginの参照元（`core-plugins/src/marketplace_policy.rs`） |
+
+実データでは、cacheは毎日書き換わるため7日の静止期間に入らず、対象になったのはClaude `cache/` の2件・0.3MBだけだった。
+
+参照: [Claude Code directory reference](https://code.claude.com/docs/en/claude-directory)、[codex-rs](https://github.com/openai/codex/tree/main/codex-rs)。

@@ -24,10 +24,13 @@ public struct Artifact: Identifiable, Sendable, Hashable {
     public let sizeBytes: Int64
     public let modifiedAt: Date?
     public let fingerprint: ArtifactFingerprint?
+    /// Set only for conversation transcripts.
+    public let session: SessionInfo?
 
     public init(
         agent: AgentID, rootID: UUID, url: URL, relativePath: String, classification: ArtifactClassification,
-        activity: AgentActivityStatus, sizeBytes: Int64, modifiedAt: Date?, fingerprint: ArtifactFingerprint?
+        activity: AgentActivityStatus, sizeBytes: Int64, modifiedAt: Date?, fingerprint: ArtifactFingerprint?,
+        session: SessionInfo? = nil
     ) {
         self.agent = agent
         self.rootID = rootID
@@ -38,22 +41,23 @@ public struct Artifact: Identifiable, Sendable, Hashable {
         self.sizeBytes = sizeBytes
         self.modifiedAt = modifiedAt
         self.fingerprint = fingerprint
+        self.session = session
     }
 
     public var displayName: String { url.lastPathComponent }
 
-    /// Safety shown to the user: runtime activity overrides the rule result, and
-    /// session data without verified idle evidence is Unknown (design §16, §21).
-    /// Unknown only because idle state is unverified; the rule itself recognizes the item.
-    public var isAwaitingActivityCheck: Bool {
-        activity == .unverified && classification.safety != .unknown
+    var isCleanableConversation: Bool {
+        effectiveSafety == .review && classification.isConversation
     }
 
+    /// Whether the file can be ticked for cleanup: a Safe item, a quiet conversation's transcript, or
+    /// an unverified file the user may move at their own risk.
+    var isSelectable: Bool {
+        effectiveSafety == .safe || effectiveSafety == .unknown || isCleanableConversation
+    }
+
+    /// Safety shown to the user: evidence of use overrides the rule result (design §16, §48).
     public var effectiveSafety: SafetyLevel {
-        switch activity {
-        case .active: .inUse
-        case .unverified: .unknown
-        case .notApplicable: classification.safety
-        }
+        activity == .active ? .inUse : classification.safety
     }
 }

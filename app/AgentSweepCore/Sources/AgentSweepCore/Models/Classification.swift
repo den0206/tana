@@ -1,3 +1,5 @@
+import Foundation
+
 public enum ArtifactCategory: String, Sendable, CaseIterable {
     case session
     case sessionRelated
@@ -55,10 +57,9 @@ public enum SafetyLevel: String, Sendable, CaseIterable {
 }
 
 public enum AgentActivityStatus: String, Sendable {
-    /// Positive evidence that an agent is writing (e.g. a held Codex thread-writer lock).
+    /// Evidence of use: a held or unreadable lock, or a change within the quiet period (design §48).
     case active
-    /// The artifact needs an activity check, but no supported evidence proves it is idle.
-    case unverified
+    /// No evidence of use, or the item is never cleaned so no check applies. Not proof the agent exited.
     case notApplicable
 }
 
@@ -80,10 +81,22 @@ public struct ArtifactClassification: Sendable, Hashable {
         self.reason = reason
     }
 
-    /// Only the two transcript rules participate in manual history cleanup.
-    public var isConversationTranscript: Bool {
+    /// A conversation transcript: the first item of a conversation cleanup unit (design §48).
+    public var isConversation: Bool {
         category == .session && safety == .review && groupKey.map(PathRules.isUUID) == true
             && ["claude.session.v1", "codex.rollout.v1"].contains(ruleID)
+    }
+
+    /// How long an item must stay unchanged before it can move: 24 hours for conversations and for
+    /// unverified items the user chooses to move, 7 days for Safe items (design §48 D2).
+    /// Nil for items that are never cleaned.
+    public var quietPeriod: TimeInterval? {
+        switch safety {
+        // An old agent release is identified by its version, not its age (design §21, §48 D6).
+        case .safe: category == .agentPackage ? 0 : 7 * 86_400
+        case .review, .unknown: 86_400
+        case .protected, .inUse: nil
+        }
     }
 
     public static func unknown(_ ruleID: String, category: ArtifactCategory = .other) -> Self {

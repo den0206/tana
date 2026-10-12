@@ -1,7 +1,7 @@
 # Agent Sweep — AI Agent Cleaner for macOS
 ## UI / Architecture Design — Swift-only Edition
 
-- Status: v0.1 in progress (§40 / §45 candidate A) — Scan / Inspector and Cleanup engine implemented; manual conversation-file Trash cleanup added (§47); no verified Safe categories; Sandbox Trash move pending verification
+- Status: v0.1 in progress — Scan / Inspector, Cleanup under the four-gate safety model (§48: Safe items, conversation units, user-confirmed unverified files) and in-app restore implemented; GUI behavior and a release-signed Sandbox build not yet verified
 - Target: macOS GUI application / macOS 26+
 - Distribution: Mac App Store from v0.1
 - Primary Agents: Claude Code / Codex
@@ -45,7 +45,7 @@ Rust Core、独自Helper Process、Swift ↔ Rust IPCは使用しない。
 外部CLI（`claude` / `codex` 等）の実行はMVPでは行わない。
 Sandbox下の子processは親のSandboxを継承し、ユーザーがインストールしたCLI本体や依存runtimeを読めない可能性が高い。
 また状態照会にも副作用がある（例: Codex `thread/list` のmetadata repair）ため、App Store審査上のリスクも含めて採用しない。
-稼働確認はアプリ自身がAuthorized Root内のmetadataから行える範囲に限定し、確認不能は通常のCleanupを禁止する（§21）。ユーザーがリスクを承認した手動の会話履歴整理は§47に定義する。
+稼働確認はアプリ自身がAuthorized Root内のmetadataから行える範囲に限定し、確認不能はIn UseとしてCleanupを禁止する（§21、§48）。
 
 採用技術:
 
@@ -221,7 +221,7 @@ Scan は Agent 単位で実行でき、再Scanでは対象Agentの結果だけ�
 14. Agent CLIをwrapper化しない。
 15. Cleanup直前にfile identityを再検証する。
 16. Cleanup直前の再検証でScan後の変更を検出した対象は移動しない。
-17. 稼働中と検出したsessionは移動しない。終了確認不能のsessionは通常のCleanup不可とし、手動整理は§47の明示確認を必須とする。
+17. 稼働中と検出した、または静止を確認できないsessionは移動しない（§48）。
 18. Security-scoped accessは必要最小限のscopeとする。
 19. User consentなしにアクセス範囲を拡張しない。
 20. 不明なケースでは削除しない。
@@ -244,7 +244,7 @@ Cleanup Candidate
 
 Unknown
     ↓
-Do Not Clean
+Do Not Clean (unless the user ticks the file and confirms the risk, §48)
 ```
 
 次の場合は必ずCleanup対象外とする。
@@ -638,6 +638,11 @@ Trash移動成功量も同じ論理サイズ定義とする。
 本文プレビューは、ユーザーが開いたsessionについてだけ冒頭をbounded readする。
 全文閲覧・全文検索・ページ送りはMVPでは実装しない。
 
+例外として、一覧でsessionを見分けるために、Scan時に各会話本体の先頭からprojectの場所（`cwd`）と最初のユーザー発言の冒頭を抽出する（2026-10-12合意）。
+読み取りは先頭1MiB・1record 64KiBまで、題名は1行120文字までとし、必要な値が揃った時点で読み取りを止める。
+抽出した値はScan結果とともにメモリ内にだけ保持し、復元記録・履歴・診断には書き出さない。
+抽出できないsessionは題名なし・project不明として表示し、Cleanupの可否には影響させない。
+
 紐付けに内容検査が必要な場合は、対応済みschemaの識別子など必要なfieldだけをboundedに抽出する。
 会話本文を紐付けのためにcache・永続化・ログ出力しない。
 上限内で必要なschema / 関係を確認できなければ、紐付け不能として操作を禁止する。
@@ -708,7 +713,7 @@ file単位で移動すると壊れたdirectoryが残るため、この種の対�
 directory単位の移動の条件:
 
 - ruleが対象directoryのpath patternと、除外条件（例: `current` symlinkが指すrelease）を明示している
-- 対象directory自体がsymlinkではなく、配下にAuthorized Root外を指すsymlinkがない
+- 対象directory自体がsymlinkではなく、配下のsymlinkは相対pathで、その対象directoryの外を指しえないものに限る
 - 配下を `MAX_DIRECTORY_ITEMS` 以内で全件列挙できる。上限を超えたら移動しない
 - 配下に、Protected / Unknown / In Useと判定されるfileがない
 - 列挙した全entryについてfingerprintを取り、直前に再列挙して件数・identity・size・mtime・ctimeが一致する
@@ -764,10 +769,11 @@ Unknown
 In Use
 ```
 
-Safeは、既知ruleでユーザーの会話・設定・履歴を失わず再生成可能と確認した対象に限定する。
-古いmtime、`cache`という名前、session終了だけをSafeの根拠としない。
-session本体と専用関連fileは削除による損失があるためReview Required、初期選択OFFとする。
-稼働検出時はIn Use、確認不能時はUnknownとして通常のCleanup不可とする。§47の手動整理は安全性分類を変えず、識別済み会話本体のみを別経路で提示する。
+区分とCleanup可否は§48の4関門（識別・静止・単位・復元）で決める。
+Safeは、既知ruleで再取得可能、またはどこからも参照されていないと確認でき、4関門を通過した対象に限定する。初期選択ON。
+古いmtime、`cache`という名前だけをSafeの根拠としない。静止期間は必要条件であり、ruleの一致が先である。
+会話（本体と専用関連file）は削除による損失があるためReview Required、初期選択OFFとする。4関門を通過すれば通常のCleanupで選択できる。
+lock保持中、または静止期間内に変更がある対象はIn Use、ruleに一致しない・用途未確認の対象はUnknownとし、どちらもCleanup不可とする。
 UIでは、ruleで識別できたが稼働状態を確認できないUnknown（「activity not verified」）と、ruleに一致しないUnknown（「not identified」）を分けて表示する。
 Safety表示とは別に、現在のpreflightに通ることが実行条件となる。
 
@@ -843,7 +849,8 @@ claude.session.review.v1
 Planはscan ID・root ID・rule version・fingerprintと、sessionごとの関連集合を保持する。
 再scan / rule変更 / root変更時はPlanと選択を無効化し、改めてReviewする。
 
-session本体に加え、そのsession専用と確認できた関連fileも選択可能とする。
+会話は、本体とそのsession専用と確認できた関連fileを1単位として選択・検証・移動する（§48）。
+単位内の1件でもpreflightに落ちた場合は、その単位を丸ごと移動しない。
 各fileの紐付け根拠・用途・容量・移動後に失う機能をReviewに表示する。
 親子sessionや関連fileを、ユーザーに見せず自動追加しない。
 紐付け不能・未許可・未調査・共有用途の対象は追加しない。
@@ -897,17 +904,19 @@ Not attempted
 移動成功量は成功したfileの論理サイズ合計。
 再試行は再scan・再選択・再Reviewを必要とする。
 
-復元はFinderのTrashから手動で行う。
+復元はアプリから単位ごとに行える（§48）。FinderのTrashからの手動復元も引き続き可能。
+`trashItem` が返す移動先URLと元pathの対を復元記録として保存し、元の場所へ戻す。
+アプリは対象のコピーを保持しない。容量はユーザーがTrashを空にした時点で回収され、その後は復元できない。
+元の場所に別のfileがある場合、Trash内の実体がない場合は、その単位を復元せず理由を表示する。上書きはしない。
 元の場所との衝突、関連fileの一部復元、Agentの再認識まで含めて、対応versionで挙動を検証する。
-Trash内URLが変わる場合があるため、元pathをそのままTrash内pathとみなさない。
-個別pathや本文を永続履歴には残さず、操作結果の詳細は当該画面のメモリ内表示に限定する。
+復元記録はpathのみ・直近20回・30日で失効・手動消去可能とし、本文は保存しない。
 
 ---
 
 # 21. Cleanup Preflight / Agent Activity
 
 対象AgentのCLI・IDE連携・Desktop・background sessionを終了してからCleanupするよう要求する。
-ユーザーの終了確認だけ、mtimeの古さだけ、アプリ一覧だけでは終了済みと判定しない。§47の手動整理でも機械的に終了確認済みとは表示しない。
+ユーザーの終了確認だけ、mtimeの古さだけ、アプリ一覧だけでは終了済みと判定しない。静止の確認を、終了確認済みとは表示しない。
 Provider別に、対応version・保存形式の終了確認根拠を定義し、署名済みSandbox buildで検証する。
 idle / notLoaded / process不在を、他の稼働経路まで終了した証明とは扱わない。
 
@@ -919,26 +928,29 @@ Sandbox下の観測制約:
 
 このため、全稼働経路の終了を機械的に証明できない可能性が高い。
 観測できる根拠は、Authorized Root内のlock file・mtime・sizeの変化等のmetadataに限られる。
-根拠の強さに応じて、稼働確認の要件をcategoryごとに定義する。
+このため終了の証明は要求せず、観測できるmetadataによる「静止」を条件とする（§48、2026-10-12合意）。
 
 ```text
-session本体 / 専用関連file
-  対応versionで機械的な終了根拠を実証できた場合のみCleanup可。実証できなければ通常のCleanup不可（§47の手動整理を除く）
-rotate済みlog / 書き込みが終了した既知のfile
-  対応versionで「書き込み中のfileではない」とmetadataから判定できる根拠を実証した場合のみCleanup可
+会話（本体 / 専用関連file）
+  lockを保持していない、かつ単位内の全fileが24時間以上変更されていない
+Safe項目（旧daemon release / 一時directory / 孤立した関連file）
+  ruleの条件を満たし、かつ7日以上変更されていない（旧releaseはversion条件による）
+lockを照会できない / metadataを取得できない
+  In Useと扱いCleanup不可
 上記以外
   Cleanup不可
 ```
 
-通常のCleanupではAgent終了要求を表示し、ユーザー確認だけでは代替しない。§47の手動整理はユーザーが未確認のリスクを承認する別操作とする。
+静止は終了の証明ではない。Agent終了の要求は表示するが、ユーザー確認は静止条件の代替にしない。
+残るリスク（放置されたsessionへの再入力等）はTrashからの復元で補う。
 
 確認済みの根拠（Codex 0.160.1、非Sandbox。`docs/FEASIBILITY.md` §2）:
 
 - Codexはapp-server daemonが常駐するため、process不在は根拠にならない
 - `~/.codex/thread-writer-locks/<thread-id>.lock` は書き込み中のthreadについて `flock` で保持される
 - `fcntl(F_GETLK)` は `flock` 由来のlockも検出でき、lockを取得しない照会として使える
-- lock保持中はIn Useとする。lockがないことを終了根拠にできるかは未確認のため、現時点ではUnknownとする
-- Claude Codeの終了根拠は未確認
+- lock保持中はIn Useとする。lockがないことだけでは根拠とせず、静止期間と併せて判定する
+- Claude Codeにはlockに当たるものがなく、静止期間だけで判定する
 
 ```text
 CleanupPlan / explicit user selection
@@ -964,7 +976,7 @@ preflightに失敗したfileは移動せずskipとする。
 終了確認や紐付けがsession全体で成立しない場合は、そのsessionの選択fileをすべて対象外とする。
 plan全体を検証した後も、実際に移動する各fileを直前に再検証する。
 Agent再起動を原子的に阻止できるとは保証しない。
-実現性が成立しなければ要件を再協議する。2026-10-12に合意した手動整理の条件は§47に記録する。
+実現性が成立しなければ要件を再協議する。2026-10-12の再協議の結果は§48に記録する。
 
 ---
 
@@ -1287,14 +1299,13 @@ CleanupView
 Safe        selected
 Review      unselected
 Protected   unavailable
-Unknown     unavailable
+Unknown     unselected (only what the user ticks, after confirming the risk)
 In Use      unavailable
 ```
 
-session本体・関連fileはReviewとして初期選択OFF。
-sessionごとに本体と関連fileの紐付け・用途・影響を表示し、各fileを明示選択する。
-Agent終了要求とpreflightを満たさない対象は選択や実行を許可しない。
-通常のCleanupにはsession本体・関連fileを出さない。手動の会話本体整理は§47に従う。
+会話はReviewとして初期選択OFF。本体と専用関連fileを1単位で選択し、内訳を表示する（§48）。
+一覧で選択してから開いた場合、Reviewにはその選択だけを表示する。
+Agent終了要求を表示し、preflightを満たさない対象は選択や実行を許可しない。
 
 ---
 
@@ -1552,20 +1563,16 @@ Settings
 ```
 
 v0.1は§45のスコープ候補Aを採用する。
-Cleanupの対象は、§21の稼働根拠と§45の検証を満たしたcategoryに限る。
-通常のCleanupはsession本体・関連fileを対象にしない。会話本体に限り、§47の手動整理を提供する。表示・Inspector・previewも提供する。
-通常のCleanup処理はSafeのみを受け付けるが、現時点で検証済みのSafe対象categoryはない。手動の会話履歴整理は§47の別操作。
-Codexの `.tmp/git-*` は、名前・構造・HEADの古さだけで終了を証明できないためUnknownとする。
-`current` 未参照のdaemon releaseも、更新準備中や旧daemonによる使用を除外できないためUnknownとする。
-Cleanup対象の追加には、終了根拠・保存形式・Trash移動後と復元後のAgent挙動の検証を必要とする。
+Cleanupの対象は§48の対象カタログに従い、4関門を通過したものに限る。
+Safe（旧daemon release・`.tmp/git-*`・孤立した関連file・cache類）とReview（会話単位）を同じCleanupで扱う。会話本体だけを別操作で移動する旧方式は廃止した。
+Cleanup対象の追加には、ruleの根拠・保存形式・Trash移動後と復元後のAgent挙動の検証を必要とする。
 Planの作成時に、移動直前と同じpreflightを実行し、通らない対象はReviewに表示しない。
-Codexでlockがないsessionは、「lockがない = 書き込み終了」を検証できるまでUnknownとする。
 
 v0.1以降に回すもの:
 
 ```text
-Session and verified related-file selection / Cleanup
-Session-level agent-exit preflight
+Codex DB / index synchronization (§48 D4)
+Cleanup of caches and logs whose purpose is not yet verified
 ```
 
 ---
@@ -1611,7 +1618,7 @@ Version 0.1は以下を満たした場合のみ完成とする。
 - Finderで表示できる
 - macOS 26以降のApp Store Sandbox構成で動作する
 - 許可rootの手動追加とアクセス未許可の初回フローがある
-- sessionと関連fileを表示する。通常のCleanupには出さず、会話本体の手動整理は§47に従う
+- sessionと関連fileを表示し、会話単位でCleanup・復元できる（§48）
 - 本文は操作時だけboundedな冒頭プレビュー
 - 上限到達 / 取消 / 読取不能の未完了状態と調査範囲を表示する
 - 途中失敗 / 取消で移動済み・失敗・skip・未実行を区別する
@@ -1624,6 +1631,7 @@ Version 0.1は以下を満たした場合のみ完成とする。
 - Diagnostic dataがbounded
 - Temporary fileを残さない
 - Cleanup Historyは集計のみ直近100回、手動消去可能
+- 復元記録はpathのみ・直近20回・30日で失効、手動消去可能
 
 ## Memory
 
@@ -1640,7 +1648,7 @@ Version 0.1は以下を満たした場合のみ完成とする。
 - credential内容を読まない
 - Protected fileをCleanup不可
 - Unknown fileをCleanup不可
-- Active / 終了確認不能のfileをCleanup不可
+- Active / 静止を確認できないfileをCleanup不可
 - 紐付け不能・未許可の関連fileをCleanup不可
 - 各fileを移動する直前のidentity / root / parent / 変更検証あり
 - TOCTOU完全排除を保証しない
@@ -1650,13 +1658,13 @@ Version 0.1は以下を満たした場合のみ完成とする。
 - Agent設定を書き換えない
 - Trash操作を単一Serviceへ集中
 - 外部CLIを実行しない
-- category別の稼働確認根拠を対応versionごとに実証済み
+- category別の静止条件と§48の検証項目を対応versionごとに確認済み
 - ruleはアプリ同梱、未知の保存形式はCleanup不可
 
 ## Feasibility Gate
 
 v0.1で提供する機能とCleanup対象categoryについて、§45の検証が成立していること。
-機械的な終了・整合性を保証するsession Cleanupは§45のスコープ候補Aに従いv0.1の対象外とする。手動の会話本体整理は§47に従う。
+終了の証明は要求しない。会話単位のCleanupは§48の4関門と検証項目に従う。
 
 ---
 
@@ -1753,8 +1761,8 @@ MVPの標準構成は **Swift-only** とする。
 検証はsynthetic dataを基本とし、通常のユーザーsessionで破壊的な試行を行わない。
 結果は対応Agent version / 保存形式 / macOS / entitlement / 観測範囲 / 副作用 / 制約とともに記録する。
 
-終了確認とsession整合性を満たす方式が成立しない場合、リリースを止めて要件を再協議する。
-ユーザーの終了checkbox、古いmtimeだけを代替の保証としない。
+終了確認は成立しないと判断し、2026-10-12に再協議して§48の4関門へ切り替えた。
+ユーザーの終了checkbox、古いmtimeだけを単独の根拠としない点は維持する。
 Trashのみ・設定変更なし・確認不能禁止を黙って弱めない。
 
 再協議時のスコープ候補（いずれも安全原則は弱めない）:
@@ -1785,20 +1793,56 @@ C. 上記が不成立ならCleanupを持たないInspectorとしてリリース�
 - [Claude agent view](https://code.claude.com/docs/en/agent-view): `agents --json` による状態照会。外部CLI実行はMVPで採用しない（§2）。
 - [Codex App Server](https://learn.chatgpt.com/docs/app-server): 公式 `thread/delete` はrollout・関連metadata・子threadを扱う。`thread/list` は既定でmetadata repairを行うため、純粋なread-only照会と仮定しない。外部CLI / App Server実行はMVPで採用しない（§2）。
 
-# 47. 手動の会話履歴整理（2026-10-12合意）
+# 48. クリーンの安全モデル（2026-10-12合意）
 
-ユーザーは永久削除を採用せず、ゴミ箱を自分で空にして容量を回収する方式を選択した。
-Agentの終了を機械的に保証できないことと、Codexの一覧・DB情報が残る可能性を了承し、手動整理として提供する。
-この節は§16 / §19 / §21 / §33 / §40 / §45の通常Cleanup制限に対する、会話本体に限った明示的な例外である。
-Safe分類や終了確認済みの保証には置き換えない。Direct版・外部CLI・公式永久削除は追加しない。
+安全の根拠を「Agentが終了したことの証明」から、次の4関門に切り替える。
+Sandboxではprocessを観測できず、証明を要求する設計ではCleanup対象が0件になるためである。
+§16 / §19 / §20 / §21 / §33 / §40 / §45の該当箇所はこの節に合わせて改訂済み。検証の記録は `docs/FEASIBILITY.md` に残す。
 
-- Agent詳細の「整理：会話履歴」から、識別済みのClaude会話JSONLとCodex rollout JSONL（通常・アーカイブ済み）を提示する。年齢による自動削除は行わない。
-- 元のUnknown / In Use / Review表示を維持する。手動整理は`claude.session.v1` / `codex.rollout.v1`の本体だけを対象にし、rule上Unknown / Protectedのfileは追加しない。
-- 本体は初期選択OFF。AgentのCLI・IDE・アプリ・background処理の終了、履歴喪失、別の会話への参照影響、一覧情報が残る可能性を確認するcheckboxも初期OFF。選択と確認が揃うまで実行不可とする。
-- 関連file・親子session・共有履歴・DB・memory・設定・認証情報を自動追加しない。関連fileは残るため、会話の完全削除や会話単位の容量回収とは表示しない。
-- CodexのDB / indexを更新しない。開けない項目がAgentの一覧に残る場合があり、元のpathへ戻した後のAgentによる再開・一覧復旧も保証しない。
-- Plan時と移動直前にroot・path・symlink・regular file・fingerprint・rule・稼働lockを再検証する。hard linkの本体は除外し、使用中と検出した本体は拒否する。未検出は終了の証明ではない。
-- UIだけでなくCleanupSessionでも手動確認を要求する。標準Trash APIのcheck-and-moveは原子的ではなく、Agent再起動との競合が残る。
-- 既存のPlan全体上限・取消・途中失敗停止・結果別集計を維持する。権限取得に失敗したrootは実行対象に渡さない。
-- 表示は「ゴミ箱へ移動した容量」。空き容量増加とは表示せず、ゴミ箱を空にする操作はユーザーが行う。
-- 検証は隔離した疑似Trashとsynthetic transcriptを使い、実ユーザーの会話を削除しない。署名済みSandboxでのTrash・実Agentの一覧・再開・復元確認は未完了。
+| 関門 | 条件 |
+|---|---|
+| 識別 | 同梱ruleがpathの形・用途・失うものを定義している。一致しないものはUnknown |
+| 静止 | lockを保持していない、かつ対象の全fileが静止期間のあいだ変更されていない。照会できない場合はIn Use |
+| 単位 | 会話は本体と専用関連fileを1単位で動かす。1件でも関門に落ちたら単位ごと動かさない |
+| 復元 | Trashへの移動のみ。移動先を記録し、アプリから単位ごとに元へ戻せる |
+
+4関門すべてを通った対象だけを動かす。fail-closed（§3.4）は維持する。
+
+例外（2026-10-12合意）: Unknownのfileは「識別」を満たさないが、ユーザーが1件ずつ選び、Reviewでリスクを確認した場合に限り移動できる。
+- 自動選択・一括提案には含めない。一覧で選択したものだけをPlanに入れ、確認がなければCleanupSessionが拒否する。
+- 単位は個別のregular fileのみ。24時間の静止、root・path・symlink・hard link・fingerprintの検証、Trash移動と復元記録は他と同じ。
+- Protected（設定・認証・DB・memory・plugin・共有履歴・symlink）とIn Useは、この例外でも選択できない。
+
+決定事項:
+
+- D1: 4関門に切り替える。会話本体だけを別操作で移動する旧方式は廃止する。
+- D2: 静止期間は会話が24時間、Safe項目が7日。経過日数による一括選択は7 / 30 / 90日。
+- D3: 会話の単位は、本体とIDで紐付く専用関連file。共有memory・履歴・DBは含めない。Reviewに内訳を表示する。
+- D4: v0.1はCodexのDB / indexに触れない。一覧情報と内容の写し（`thread_history_1.sqlite`）がDBに残ることをReviewに明記する。検証1の結果で再判断する。
+- D5: `trashItem` の移動先URLと元pathを復元記録として保存し、単位ごとに戻す。pathのみ・直近20回・30日で失効・手動消去可。アプリはコピーを持たず、Trashを空にした後は復元できない。
+- D6: Codexの旧daemon releaseは、`current` と直前の1版を残し、それより低いversionをSafeとする。静止期間は適用しない（file の mtime は導入時刻であり、古さではなくversionで識別するため）。検証2のうち起動・再起動・更新確認が通ったため有効にした（`docs/FEASIBILITY.md`）。
+- D7: 設定file（`~/.claude.json` / settings）の掃除は扱わない。
+
+対象カタログ:
+
+| 対象 | 区分 | 根拠 | 単位 |
+|---|---|---|---|
+| Codex 旧daemon release | Safe | `current` より低いversion、かつ直前の1版ではない。再取得できる | release directory |
+| Codex `.tmp/git-*` | Safe | `HEAD` と空の `objects/`・`refs/` だけの構造、かつ7日以上変更なし | directory |
+| 孤立した関連file | Safe | 同じIDの会話本体がどこにもない、かつ7日以上変更なし | IDごと |
+| Claude 会話 | Review | 本体 + `<id>/subagents`・`tool-results` + `file-history/<id>` + `session-env/<id>`。全fileが24時間静止 | 会話 |
+| Codex 会話 | Review | rollout + `generated_images/<id>`。lockなし、かつ24時間静止 | thread |
+| Codex `cache/`・`models_cache.json` | Safe | 欠落時はcache missとして再取得する（codex-rsのsource。TTLは5分〜3時間）。7日以上変更なし | file |
+| Claude `cache/`・`shell-snapshots/`・`debug/`・旧版の `todos/` `statsig/` `logs/` `image-cache/` | Safe | 公式directory referenceが「削除しても失うものなし」と記載。7日以上変更なし | file |
+| Claude `telemetry/`・`plans/` | Unknown | telemetryは公式資料に記載なし。plansはAgentには不要だがユーザーが読み返しうる | — |
+| DB、`.tmp/plugins`、設定、認証、memory、履歴、symlink | Protected | 現行どおり | — |
+
+実装前の検証（synthetic dataと隔離した `CODEX_HOME` / 疑似Trashで行う）:
+
+1. Codex: rolloutがないthreadを一覧・再開したときの挙動。DB行が消えるか、壊れた項目として残るか。
+2. Codex: 旧releaseをTrashへ移した状態でdaemonの再起動・更新が正常に進むか。→ 0.162.1で起動・再起動・更新確認（更新なし）は正常。新版を実際に取得する更新は未確認。
+3. Claude: 1日以上放置した開いたままのsessionに入力したとき、移動済みJSONLのpathに何が書かれるか。
+4. Trashから元のpathへ戻した会話を、各Agentが一覧・再開できるか。
+5. 署名済みSandbox buildで、`trashItem` の移動先URLから元へ戻せるか。→ ad-hoc署名のSandbox Debug buildで、同一起動内・再起動後とも成功（`docs/FEASIBILITY.md`）。配布用署名では未確認。
+
+やらないこと: 永久削除、Trashを空にする操作、定期実行、worktreeとbuild生成物の削除、ユーザー定義の除外リスト、mtimeだけを根拠にしたSafe判定。

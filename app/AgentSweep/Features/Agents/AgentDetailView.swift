@@ -31,13 +31,13 @@ enum Removability: CaseIterable, Identifiable {
     var explanation: String {
         switch self {
         case .canRemove:
-            "Verified to hold no conversations, settings or history. The agent recreates or no longer needs them."
+            "Hold no conversations, settings or history, and unchanged for at least 7 days. The agent recreates or no longer needs them. Tick items to move only those."
         case .checkFirst:
-            "Recognized data whose removal loses history or output. Conversation transcripts can be moved through manual history cleanup after you confirm the risks. Other Review items remain unavailable."
+            "Conversations unchanged for at least 24 hours. Moving one loses its history and the ability to resume it. Each moves together with the files that belong only to it. Tick the ones to move."
         case .notVerified:
-            "Not removable until verified. Sessions wait for proof the agent is no longer using them; other items have no supported rule yet."
+            "No supported rule describes these items, so they are never moved for you. You can tick items that have been unchanged for 24 hours and move them at your own risk; they go to the Trash and can be put back."
         case .keep:
-            "Needed by the agent or in use now, such as settings, credentials, plugins and history. These are never removed."
+            "Needed by the agent, changed recently, or locked by it: settings, credentials, plugins, shared history, and recent conversations. A conversation stays here while any of its files changed in the last 24 hours."
         }
     }
 
@@ -64,14 +64,9 @@ struct AgentDetailView: View {
     @Environment(AppModel.self) private var model
     let agent: AgentID
     @State private var group: Removability = .canRemove
+    @State private var showsRestore = false
 
     var body: some View {
-        @Bindable var model = model
-        let items = group.safetyLevels
-            .flatMap { model.results.items(agent: agent, safety: $0) }
-            .sorted { $0.sizeBytes > $1.sizeBytes }
-        let groupTotal = total(of: group)
-
         VStack(alignment: .leading, spacing: 12) {
             AgentScanHeader(agent: agent)
 
@@ -84,50 +79,21 @@ struct AgentDetailView: View {
             }
 
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(group.explanation)
-                    if let breakdown = categoryBreakdown(of: group) {
-                        Text(breakdown).foregroundStyle(.secondary)
-                    }
-                }
-                .font(.callout)
+                Text(group.explanation)
+                    .font(.callout)
                 Spacer()
-                if group == .canRemove, groupTotal.count > 0 {
-                    Button("Move to Trash…", systemImage: "trash") { model.reviewCleanup(for: agent) }
+                let ticked = model.cleanupSelection(for: agent).count
+                if ticked > 0 || ((group == .canRemove || group == .checkFirst) && total(of: group).count > 0) {
+                    Button(
+                        ticked > 0 ? "Move \(ticked.formatted()) Selected to Trash…" : "Move to Trash…",
+                        systemImage: "trash"
+                    ) { model.reviewCleanup(for: agent) }
                         .buttonStyle(.borderedProminent)
                         .disabled(model.isScanning || model.cleanup != nil)
                 }
             }
 
-            Table(items, selection: $model.selectedArtifactID) {
-                TableColumn("Name") { Text($0.displayName).help($0.relativePath) }
-                    .width(min: 60, ideal: 200)
-                TableColumn("Type") { Text($0.classification.category.displayName) }
-                    .width(min: 50, ideal: 110)
-                TableColumn("Size") { Text($0.sizeBytes.formatted(.byteCount(style: .file))).monospacedDigit() }
-                    .width(min: 50, ideal: 80)
-                TableColumn("Modified") {
-                    Text($0.modifiedAt?.formatted(date: .abbreviated, time: .shortened) ?? "—")
-                }
-                .width(min: 60, ideal: 140)
-                TableColumn("Safety") {
-                    SafetyBadge(safety: $0.effectiveSafety, awaitingActivityCheck: $0.isAwaitingActivityCheck)
-                }
-                .width(min: 60, ideal: 180)
-            }
-            .overlay {
-                if model.lastCompletion[agent] != nil, items.isEmpty {
-                    ContentUnavailableView("Nothing Here", systemImage: group.symbol)
-                }
-            }
-
-            if groupTotal.count > items.count {
-                Text(
-                    "Showing the largest \(items.count.formatted()) of \(groupTotal.count.formatted()) files. Totals include every file."
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
+            AgentContentList(agent: agent, safeties: group.safetyLevels)
         }
         .padding()
         .overlay {
@@ -145,12 +111,10 @@ struct AgentDetailView: View {
         }
         .navigationTitle(agent.displayName)
         .toolbar {
-            Button("整理：会話履歴", systemImage: "clock.arrow.circlepath") {
-                model.reviewCleanup(for: agent, mode: .conversationHistory)
-            }
-            .disabled(model.isScanning || model.cleanup != nil
-                || !model.results.retainedItems.contains { $0.agent == agent && CleanupMode.conversationHistory.accepts($0) })
+            Button("Recently Moved", systemImage: "arrow.uturn.backward") { showsRestore = true }
+                .disabled(!model.restoreBatches.contains { $0.agent == agent })
         }
+        .sheet(isPresented: $showsRestore) { RestoreView(agent: agent) }
         .onChange(of: model.lastCompletion[agent], initial: true) { selectFirstNonEmptyGroup() }
         .onChange(of: agent) { selectFirstNonEmptyGroup() }
     }
@@ -159,19 +123,9 @@ struct AgentDetailView: View {
         group = Removability.allCases.first { total(of: $0).count > 0 } ?? .canRemove
     }
 
+    /// A conversation counts as a whole under its overall safety, matching the list below.
     private func total(of removability: Removability) -> ScanTotal {
-        model.results.total(agent: agent, safeties: removability.safetyLevels)
-    }
-
-    /// e.g. "Includes Session 405 MB · Cache 51 MB · Temporary 28 KB"
-    private func categoryBreakdown(of removability: Removability) -> String? {
-        let parts = ArtifactCategory.allCases
-            .map { ($0, model.results.total(agent: agent, safeties: removability.safetyLevels, category: $0)) }
-            .filter { $0.1.count > 0 }
-            .sorted { $0.1.bytes > $1.1.bytes }
-            .prefix(4)
-            .map { "\($0.0.displayName) \($0.1.bytes.formatted(.byteCount(style: .file)))" }
-        return parts.isEmpty ? nil : "Includes " + parts.joined(separator: " · ")
+        model.results.groupedTotal(agent: agent, safeties: removability.safetyLevels)
     }
 }
 
@@ -247,16 +201,11 @@ private struct RemovabilityTile: View {
 
 struct SafetyBadge: View {
     let safety: SafetyLevel
-    var awaitingActivityCheck = false
 
     var body: some View {
-        Label(title, systemImage: symbol)
+        Label(safety.displayName, systemImage: symbol)
             .foregroundStyle(color)
-            .help(awaitingActivityCheck ? "Recognized, but whether the agent still uses it cannot be verified." : "")
-    }
-
-    private var title: String {
-        awaitingActivityCheck ? "Unknown · activity not verified" : safety.displayName
+            .help(safety == .inUse ? "Changed recently, or locked by the agent." : "")
     }
 
     private var symbol: String {
@@ -264,7 +213,7 @@ struct SafetyBadge: View {
         case .safe: "checkmark.circle"
         case .review: "eye"
         case .protected: "lock"
-        case .unknown: awaitingActivityCheck ? "clock.badge.questionmark" : "questionmark.circle"
+        case .unknown: "questionmark.circle"
         case .inUse: "bolt.circle"
         }
     }

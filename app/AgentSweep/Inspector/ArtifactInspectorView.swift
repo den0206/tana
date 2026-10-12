@@ -11,7 +11,7 @@ struct ArtifactInspectorView: View {
                 Section {
                     InspectorField("Name") { Text(artifact.displayName) }
                     InspectorField("Safety") {
-                        SafetyBadge(safety: artifact.effectiveSafety, awaitingActivityCheck: artifact.isAwaitingActivityCheck)
+                        SafetyBadge(safety: artifact.effectiveSafety)
                     }
                     InspectorField("Type") { Text(artifact.classification.category.displayName) }
                     InspectorField("Agent") { Text(artifact.agent.displayName) }
@@ -21,10 +21,18 @@ struct ArtifactInspectorView: View {
                     }
                     InspectorField("Path") { Text(artifact.relativePath).font(.callout.monospaced()) }
                 }
+                if let session = artifact.session {
+                    Section("Conversation") {
+                        if let path = session.projectPath {
+                            InspectorField("Project") { Text(RealHome.abbreviate(URL(fileURLWithPath: path))) }
+                        }
+                        InspectorField("First Message") { Text(session.title ?? "No messages") }
+                    }
+                }
                 Section("Reason") {
                     Text(artifact.classification.reason)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(activityText(artifact.activity))
+                    Text(activityText(artifact))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     InspectorField("Rule") { Text(artifact.classification.ruleID).font(.caption.monospaced()) }
@@ -41,11 +49,13 @@ struct ArtifactInspectorView: View {
         }
     }
 
-    private func activityText(_ activity: AgentActivityStatus) -> String {
-        switch activity {
-        case .active: "The agent is writing to this item."
-        case .unverified: "Whether the agent is still using this item cannot be verified."
-        case .notApplicable: "No activity check applies to this item."
+    private func activityText(_ artifact: Artifact) -> String {
+        switch artifact.activity {
+        case .active: "Changed recently, or the agent holds a lock on it. It cannot be moved yet."
+        case .notApplicable:
+            artifact.classification.quietPeriod == nil
+                ? "No activity check applies to this item."
+                : "Unchanged for the required quiet period, and no lock is held. This does not prove the agent has quit."
         }
     }
 }

@@ -4,10 +4,14 @@ import Foundation
 public struct ProviderContext: Sendable {
     public let root: AuthorizedRoot
     public let values: [String: String]
+    /// IDs of every conversation transcript in the root, or nil when they could not all be listed.
+    /// Related files are orphans only when this is known and lacks their ID.
+    public let conversationIDs: Set<String>?
 
-    public init(root: AuthorizedRoot, values: [String: String] = [:]) {
+    public init(root: AuthorizedRoot, values: [String: String] = [:], conversationIDs: Set<String>? = nil) {
         self.root = root
         self.values = values
+        self.conversationIDs = conversationIDs
     }
 }
 
@@ -25,15 +29,45 @@ public protocol AgentProvider: Sendable {
     /// Classifies by path only. `components` are relative to the root.
     func classify(components: [String], isSymbolicLink: Bool, context: ProviderContext) -> ArtifactClassification
 
+    /// Lock evidence only. `.active` when a lock is held or cannot be queried.
     func activityStatus(for classification: ArtifactClassification, context: ProviderContext) -> AgentActivityStatus
 
     /// Root-relative directory that a rule defines as one cleanup unit (design §14), or nil to move
-    /// the file alone.
-    func cleanupDirectory(for classification: ArtifactClassification) -> [String]?
+    /// the file alone. `components` is the path of a file the rule matched.
+    func cleanupDirectory(for classification: ArtifactClassification, components: [String]) -> [String]?
+
+    /// Root-relative directories dedicated to one conversation, given its transcript. They move
+    /// together with the transcript as one unit (design §48 D3).
+    func relatedDirectories(for classification: ArtifactClassification, components: [String]) -> [[String]]
+
+    /// Project and first message of a conversation, from a bounded read of the start of its transcript.
+    func sessionInfo(components: [String], url: URL) -> SessionInfo?
 }
 
 extension AgentProvider {
-    public func cleanupDirectory(for classification: ArtifactClassification) -> [String]? { nil }
+    public func activityStatus(for classification: ArtifactClassification, context: ProviderContext)
+        -> AgentActivityStatus
+    { .notApplicable }
+
+    public func cleanupDirectory(for classification: ArtifactClassification, components: [String]) -> [String]? {
+        nil
+    }
+
+    public func relatedDirectories(for classification: ArtifactClassification, components: [String]) -> [[String]] {
+        []
+    }
+
+    public func sessionInfo(components: [String], url: URL) -> SessionInfo? { nil }
+
+    /// The quiescence gate (design §48): unchanged for the rule's quiet period, and no lock evidence.
+    public func activity(
+        of classification: ArtifactClassification, fingerprint: ArtifactFingerprint, context: ProviderContext,
+        now: Date = Date()
+    ) -> AgentActivityStatus {
+        guard let quiet = classification.quietPeriod else { return .notApplicable }
+        if TimeInterval(fingerprint.modifiedAt.seconds) > now.timeIntervalSince1970 - quiet { return .active }
+        return activityStatus(for: classification, context: context)
+    }
 }
 
 public enum AgentProviders {
@@ -48,7 +82,20 @@ enum PathRules {
         value.count == 36 && UUID(uuidString: String(value)) != nil
     }
 
+    /// A file in a directory dedicated to one conversation. It is an orphan, and Safe, only when
+    /// every transcript was listed and none has this ID.
+    static func related(
+        _ id: String, agent: String, ruleID: String, reason: String, context: ProviderContext
+    ) -> ArtifactClassification {
+        if context.conversationIDs?.contains(id) == false {
+            return .init(
+                category: .sessionRelated, safety: .safe, ruleID: "\(agent).orphan-related.v1", groupKey: id,
+                reason: "Left over from a conversation whose transcript no longer exists.")
+        }
+        return .init(category: .sessionRelated, safety: .review, ruleID: ruleID, groupKey: id, reason: reason)
+    }
+
     static let symlink = ArtifactClassification(
         category: .symbolicLink, safety: .protected, ruleID: "common.symlink.v2",
-        reason: "Symbolic links are never followed or cleaned.")
+        reason: "Symbolic links are never followed, and never cleaned on their own.")
 }

@@ -18,7 +18,24 @@ public struct ClaudeCodeProvider: AgentProvider {
     }
 
     public func prepare(root: AuthorizedRoot) -> ProviderContext {
-        ProviderContext(root: root)
+        ProviderContext(root: root, conversationIDs: Self.conversationIDs(in: root.url))
+    }
+
+    /// Lists `projects/<encoded-cwd>/<session-id>.jsonl`. Nil if any folder cannot be listed.
+    private static func conversationIDs(in root: URL) -> Set<String>? {
+        let fm = FileManager.default
+        let projects = root.appending(path: "projects")
+        guard let names = try? fm.contentsOfDirectory(atPath: projects.path) else { return nil }
+        var ids: Set<String> = []
+        for name in names {
+            let project = projects.appending(path: name).path
+            guard ArtifactFingerprint.read(path: project)?.isDirectory == true else { continue }
+            guard let files = try? fm.contentsOfDirectory(atPath: project) else { return nil }
+            for file in files where file.hasSuffix(".jsonl") && PathRules.isUUID(file.dropLast(6)) {
+                ids.insert(String(file.dropLast(6)))
+            }
+        }
+        return ids
     }
 
     public func classify(components c: [String], isSymbolicLink: Bool, context: ProviderContext)
@@ -29,13 +46,23 @@ public struct ClaudeCodeProvider: AgentProvider {
 
         switch first {
         case "projects":
-            return classifyProjects(c)
+            return classifyProjects(c, context: context)
         case "file-history":
             if c.count >= 3, PathRules.isUUID(c[1]) {
-                return .init(
-                    category: .sessionRelated, safety: .review, ruleID: "claude.file-history.v1", groupKey: c[1],
-                    reason: "Edit checkpoints for one session. Removing them loses rewind for that session.")
+                return PathRules.related(
+                    c[1], agent: "claude", ruleID: "claude.file-history.v1",
+                    reason: "Edit checkpoints for one session. Removing them loses rewind for that session.",
+                    context: context)
             }
+        case "session-env":
+            if c.count >= 3, PathRules.isUUID(c[1]) {
+                return PathRules.related(
+                    c[1], agent: "claude", ruleID: "claude.session-env.v1",
+                    reason: "Shell environment captured for one session.", context: context)
+            }
+            return .init(
+                category: .runtimeState, safety: .unknown, ruleID: "claude.runtime-unverified.v2",
+                reason: "Session environment in an unrecognized layout. Cleanup eligibility is not verified.")
         case "plugins", "skills", "agents", "commands", "output-styles", "hooks":
             return .init(
                 category: .extensions, safety: .protected, ruleID: "claude.extensions.v1",
@@ -64,10 +91,24 @@ public struct ClaudeCodeProvider: AgentProvider {
             return .init(
                 category: .runtimeState, safety: .protected, ruleID: "claude.runtime-state.v1",
                 reason: "State used by running or resumable sessions.")
-        case "session-env", "shell-snapshots", "todos", "plans":
+        // The rules below follow "Clear local data" in the Claude Code directory reference
+        // (code.claude.com/docs/en/claude-directory), which lists what deleting each path loses.
+        case "shell-snapshots":
             return .init(
-                category: .runtimeState, safety: .unknown, ruleID: "claude.runtime-unverified.v2",
-                reason: "Session metadata, shell environment, plans, or legacy state. Cleanup eligibility is not verified.")
+                category: .temporary, safety: .safe, ruleID: "claude.shell-snapshot.v1",
+                reason: "Shell setup captured when a session started. Claude Code removes it on a clean exit, so an old one is left over from a crash.")
+        case "debug":
+            return .init(
+                category: .log, safety: .safe, ruleID: "claude.debug-log.v1",
+                reason: "Debug logs written while debug logging was on. Nothing reads them back.")
+        case "todos", "statsig", "logs", "image-cache":
+            return .init(
+                category: .temporary, safety: .safe, ruleID: "claude.legacy.v1",
+                reason: "Left by an older Claude Code version. Current versions no longer write or read it.")
+        case "plans":
+            return .init(
+                category: .runtimeState, safety: .unknown, ruleID: "claude.plans-kept.v1",
+                reason: "Plans written in plan mode. Claude Code does not need them, but you may still want to read them, so they are not offered for cleanup.")
         case "backups":
             return .init(
                 category: .configuration, safety: .protected, ruleID: "claude.backups.v1",
@@ -76,25 +117,52 @@ public struct ClaudeCodeProvider: AgentProvider {
             return .init(
                 category: .history, safety: .protected, ruleID: "claude.prompt-history.v1",
                 reason: "Prompt history shared by all sessions.")
-        case "cache", "telemetry", "statsig":
-            return .unknown("claude.cache-unverified.v1", category: .cache)
+        case "cache":
+            return .init(
+                category: .cache, safety: .safe, ruleID: "claude.cache.v2",
+                reason: "Cached copies, such as the changelog and model catalog, that Claude Code fetches again when missing.")
+        case "telemetry":
+            return .init(
+                category: .other, safety: .unknown, ruleID: "claude.telemetry-unverified.v1",
+                reason: "Usage events waiting to be sent. Not described in the Claude Code directory reference, so cleanup is not verified.")
         default:
             if c.count == 1 { return classifyTopLevelFile(first) }
         }
         return .unknown("claude.unknown.v1")
     }
 
-    public func activityStatus(for classification: ArtifactClassification, context: ProviderContext)
-        -> AgentActivityStatus
-    {
-        if classification.safety == .protected { return .notApplicable }
-        return switch classification.category {
-        case .session, .sessionRelated: .unverified
-        default: .notApplicable
-        }
+    // Claude Code holds no lock, so only the quiet period applies (design §21).
+
+    public func cleanupDirectory(for classification: ArtifactClassification, components c: [String]) -> [String]? {
+        guard classification.category == .sessionRelated, classification.groupKey != nil else { return nil }
+        return Array(c.prefix(c.first == "projects" ? 3 : 2))
     }
 
-    private func classifyProjects(_ c: [String]) -> ArtifactClassification {
+    public func relatedDirectories(for classification: ArtifactClassification, components c: [String]) -> [[String]] {
+        guard let id = classification.groupKey, c.count == 3 else { return [] }
+        return [["projects", c[1], id], ["file-history", id], ["session-env", id]]
+    }
+
+    /// The project is the `projects/<encoded-cwd>` folder; its real path is the `cwd` a record carries.
+    public func sessionInfo(components c: [String], url: URL) -> SessionInfo? {
+        guard c.count == 3 else { return nil }
+        var path: String?
+        var title: String?
+        SessionHead.scan(url) { record in
+            if path == nil { path = record["cwd"] as? String }
+            if title == nil, record["type"] as? String == "user", record["isSidechain"] as? Bool != true,
+                record["isMeta"] as? Bool != true, let message = record["message"] as? [String: Any]
+            {
+                let text = message["content"] as? String
+                    ?? (message["content"] as? [[String: Any]])?.lazy.compactMap { $0["text"] as? String }.first
+                title = text.flatMap(SessionInfo.title(from:))
+            }
+            return path == nil || title == nil
+        }
+        return SessionInfo(projectID: c[1], projectPath: path, title: title, isSubagent: false)
+    }
+
+    private func classifyProjects(_ c: [String], context: ProviderContext) -> ArtifactClassification {
         // projects/<encoded-cwd>/<session-id>.jsonl
         if c.count == 3, c[2].hasSuffix(".jsonl"), PathRules.isUUID(c[2].dropLast(6)) {
             return .init(
@@ -106,11 +174,11 @@ public struct ClaudeCodeProvider: AgentProvider {
                 category: .memory, safety: .protected, ruleID: "claude.project-memory.v1",
                 reason: "Project memory shared across sessions.")
         }
-        // projects/<encoded-cwd>/<session-id>/{subagents,tool-results}/...
-        if c.count >= 5, PathRules.isUUID(c[2]), ["subagents", "tool-results"].contains(c[3]) {
-            return .init(
-                category: .sessionRelated, safety: .review, ruleID: "claude.session-sidecar.v1", groupKey: c[2],
-                reason: "Subagent transcripts or tool output belonging to one session.")
+        // projects/<encoded-cwd>/<session-id>/... (subagents, tool-results, and other per-session output)
+        if c.count >= 4, PathRules.isUUID(c[2]) {
+            return PathRules.related(
+                c[2], agent: "claude", ruleID: "claude.session-sidecar.v2",
+                reason: "Subagent transcripts or tool output belonging to one session.", context: context)
         }
         return .unknown("claude.projects-unknown.v1")
     }

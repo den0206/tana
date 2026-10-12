@@ -15,6 +15,8 @@ public struct ResourceLimits: Sendable {
         maxScannedItems: 500_000, maxBatchSize: 1_000, maxResultItemsPerGroup: 500)
 
     public static let maxAuthorizedRoots = 16
+    /// Conversations summarized for the Sessions view. Each holds one transcript artifact.
+    public static let maxSessions = 10_000
 
     /// Entries a rule-defined directory may contain and still be moved as one unit (design §14).
     public static let maxDirectoryItems = 10_000

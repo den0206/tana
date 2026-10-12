@@ -6,6 +6,7 @@ import Testing
 
 private let threadA = "11111111-1111-4111-8111-111111111111"
 private let threadB = "22222222-2222-4222-8222-222222222222"
+private let threadC = "33333333-3333-4333-8333-333333333333"
 
 /// Synthetic agent folder that is removed when the test ends.
 private final class TempTree {
@@ -18,11 +19,13 @@ private final class TempTree {
 
     deinit { try? FileManager.default.removeItem(at: url) }
 
-    func write(_ path: String, bytes: Int = 1) throws {
+    func write(_ path: String, bytes: Int = 1, ageDays: Double = 0) throws {
         let file = url.appending(path: path)
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(repeating: 0x61, count: bytes).write(to: file)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-ageDays * 86_400)], ofItemAtPath: file.path)
     }
 }
 
@@ -38,8 +41,9 @@ private func drain(_ session: ScanSession, into store: inout ScanResultStore) as
 @Suite struct ScanSessionTests {
     @Test func aggregatesCodexTreeAndDetectsHeldLock() async throws {
         let tree = try TempTree()
-        try tree.write("sessions/2026/10/07/rollout-2026-10-07T10-00-00-\(threadA).jsonl", bytes: 100)
-        try tree.write("sessions/2026/10/07/rollout-2026-10-07T11-00-00-\(threadB).jsonl", bytes: 50)
+        try tree.write("sessions/2026/10/07/rollout-2026-10-07T10-00-00-\(threadA).jsonl", bytes: 100, ageDays: 2)
+        try tree.write("sessions/2026/10/07/rollout-2026-10-07T11-00-00-\(threadB).jsonl", bytes: 50, ageDays: 2)
+        try tree.write("sessions/2026/10/07/rollout-2026-10-07T12-00-00-\(threadC).jsonl", bytes: 0)
         try tree.write("thread-writer-locks/\(threadA).lock", bytes: 0)
         try tree.write("auth.json", bytes: 10)
         try tree.write("packages/app-server-daemon/releases/0.1.0/bin/codex", bytes: 1000)
@@ -59,8 +63,9 @@ private func drain(_ session: ScanSession, into store: inout ScanResultStore) as
         #expect(completion == .complete)
         let byName = Dictionary(uniqueKeysWithValues: store.retainedItems.map { ($0.relativePath, $0) })
         #expect(byName.values.first { $0.classification.groupKey == threadA }?.effectiveSafety == .inUse)
-        #expect(byName.values.first { $0.classification.groupKey == threadB }?.effectiveSafety == .unknown)
-        #expect(byName["packages/app-server-daemon/releases/0.1.0/bin/codex"]?.effectiveSafety == .unknown)
+        #expect(byName.values.first { $0.classification.groupKey == threadB }?.effectiveSafety == .review)
+        #expect(byName.values.first { $0.classification.groupKey == threadC }?.effectiveSafety == .inUse)
+        #expect(byName["packages/app-server-daemon/releases/0.1.0/bin/codex"]?.effectiveSafety == .protected)
         #expect(byName["packages/app-server-daemon/releases/0.2.0/bin/codex"]?.effectiveSafety == .protected)
         #expect(byName["packages/app-server-daemon/current"]?.classification.category == .symbolicLink)
         #expect(store.total(agent: .codex).bytes == 2160)
@@ -112,7 +117,7 @@ private func drain(_ session: ScanSession, into store: inout ScanResultStore) as
 
     @Test func smallSafeItemsAreNotCrowdedOut() async throws {
         let tree = try TempTree()
-        for i in 0..<10 { try tree.write("cache/\(i).json", bytes: 1000) }
+        for i in 0..<10 { try tree.write("log/\(i).log", bytes: 1000, ageDays: 2) }
         let codex = AuthorizedRoot(id: UUID(), agent: .codex, url: tree.url)
         let claudeTree = try TempTree()
         try claudeTree.write("history.jsonl", bytes: 5)
@@ -167,7 +172,7 @@ private func drain(_ session: ScanSession, into store: inout ScanResultStore) as
         defer { close(fd) }
         #expect(flock(fd, LOCK_EX) == 0)
         #expect(ActivityProbe.lockState(path: path) == .locked)
-        #expect(ActivityProbe.lockState(path: tree.url.appending(path: "missing.lock").path) == .unavailable)
+        #expect(ActivityProbe.lockState(path: tree.url.appending(path: "missing.lock").path) == .absent)
     }
 
     @Test func overlappingRootsAreRejected() throws {

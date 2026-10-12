@@ -4,12 +4,30 @@ public struct ScanTotalKey: Hashable, Sendable {
     public let agent: AgentID
     public let category: ArtifactCategory
     public let safety: SafetyLevel
-    public let awaitingActivityCheck: Bool
 }
 
 public struct ScanTotal: Sendable, Equatable {
     public var count = 0
     public var bytes: Int64 = 0
+}
+
+/// Everything scanned for one conversation: its transcript and the files dedicated to it.
+public struct SessionSummary: Identifiable, Sendable {
+    public var id: String { "\(agent.rawValue)/\(sessionID)" }
+    public let agent: AgentID
+    public let sessionID: String
+    /// The transcript. Nil when only related files remain.
+    public var transcript: Artifact?
+    public var fileCount = 0
+    public var bytes: Int64 = 0
+    public var modifiedAt: Date?
+    var inUse = false
+    var relatedSafety: SafetyLevel?
+
+    /// In Use if any file is; otherwise the transcript's rule result, or the related files' when it is gone.
+    public var safety: SafetyLevel {
+        inUse ? .inUse : transcript?.classification.safety ?? relatedSafety ?? .unknown
+    }
 }
 
 private struct ItemGroupKey: Hashable, Sendable {
@@ -23,6 +41,13 @@ private struct ItemGroupKey: Hashable, Sendable {
 public struct ScanResultStore: Sendable {
     public private(set) var totals: [ScanTotalKey: ScanTotal] = [:]
     private var groups: [ItemGroupKey: [Artifact]] = [:]
+    private var sessions: [String: SessionSummary] = [:]
+    /// The part of `totals` that belongs to files counted in `sessions`.
+    private var sessionFileTotals: [ScanTotalKey: ScanTotal] = [:]
+    /// Real path of each project, learned from any transcript that records it.
+    private var projectPaths: [String: String] = [:]
+    /// Conversations left out of `sessions` after it reached `ResourceLimits.maxSessions`.
+    public private(set) var omittedSessionCount = 0
     private let maxItemsPerGroup: Int
 
     public init(maxItemsPerGroup: Int = ResourceLimits.standard.maxResultItemsPerGroup) {
@@ -44,10 +69,14 @@ public struct ScanResultStore: Sendable {
         var touched: Set<ItemGroupKey> = []
         for artifact in artifacts {
             let key = ScanTotalKey(
-                agent: artifact.agent, category: artifact.classification.category, safety: artifact.effectiveSafety,
-                awaitingActivityCheck: artifact.isAwaitingActivityCheck)
+                agent: artifact.agent, category: artifact.classification.category, safety: artifact.effectiveSafety)
             totals[key, default: ScanTotal()].count += 1
             totals[key, default: ScanTotal()].bytes += artifact.sizeBytes
+
+            if addToSession(artifact) {
+                sessionFileTotals[key, default: ScanTotal()].count += 1
+                sessionFileTotals[key, default: ScanTotal()].bytes += artifact.sizeBytes
+            }
 
             let group = ItemGroupKey(agent: artifact.agent, safety: artifact.effectiveSafety)
             groups[group, default: []].append(artifact)
@@ -61,26 +90,95 @@ public struct ScanResultStore: Sendable {
         }
     }
 
+    /// Whether the file belongs to one conversation: its transcript, or a file dedicated to it.
+    public static func isSessionFile(_ artifact: Artifact) -> Bool {
+        [.session, .sessionRelated].contains(artifact.classification.category)
+            && artifact.classification.groupKey.map(PathRules.isUUID) == true
+    }
+
+    /// Returns whether the file was counted in a conversation.
+    private mutating func addToSession(_ artifact: Artifact) -> Bool {
+        let classification = artifact.classification
+        guard Self.isSessionFile(artifact), let id = classification.groupKey else { return false }
+        let key = "\(artifact.agent.rawValue)/\(id)"
+        if sessions[key] == nil {
+            guard sessions.count < ResourceLimits.maxSessions else {
+                if classification.isConversation { omittedSessionCount += 1 }
+                return false
+            }
+            sessions[key] = SessionSummary(agent: artifact.agent, sessionID: id)
+        }
+        sessions[key]?.fileCount += 1
+        sessions[key]?.bytes += artifact.sizeBytes
+        if artifact.activity == .active { sessions[key]?.inUse = true }
+        if let modified = artifact.modifiedAt, modified > sessions[key]?.modifiedAt ?? .distantPast {
+            sessions[key]?.modifiedAt = modified
+        }
+        if classification.isConversation {
+            sessions[key]?.transcript = artifact
+            if let info = artifact.session, let path = info.projectPath {
+                projectPaths["\(artifact.agent.rawValue)/\(info.projectID)"] = path
+            }
+        } else {
+            sessions[key]?.relatedSafety = classification.safety
+        }
+        return true
+    }
+
+    public func sessions(agent: AgentID) -> [SessionSummary] {
+        sessions.values.filter { $0.agent == agent }
+    }
+
+    /// The project's real path if any of its transcripts records one.
+    public func projectPath(agent: AgentID, projectID: String) -> String? {
+        projectPaths["\(agent.rawValue)/\(projectID)"]
+    }
+
     /// Drops one agent's results before that agent is scanned again.
     public mutating func removeAll(agents: Set<AgentID>) {
         totals = totals.filter { !agents.contains($0.key.agent) }
         groups = groups.filter { !agents.contains($0.key.agent) }
+        sessions = sessions.filter { !agents.contains($0.value.agent) }
+        sessionFileTotals = sessionFileTotals.filter { !agents.contains($0.key.agent) }
+        projectPaths = projectPaths.filter { key, _ in !agents.contains { key.hasPrefix($0.rawValue + "/") } }
+        omittedSessionCount = 0
     }
 
     public func total(
-        agent: AgentID? = nil, safety: SafetyLevel? = nil, awaitingActivityCheck: Bool? = nil,
-        category: ArtifactCategory? = nil
+        agent: AgentID? = nil, safety: SafetyLevel? = nil, category: ArtifactCategory? = nil
     ) -> ScanTotal {
-        total(agent: agent, safeties: safety.map { [$0] }, awaitingActivityCheck: awaitingActivityCheck, category: category)
+        total(agent: agent, safeties: safety.map { [$0] }, category: category)
     }
 
     public func total(
-        agent: AgentID? = nil, safeties: Set<SafetyLevel>?, awaitingActivityCheck: Bool? = nil,
-        category: ArtifactCategory? = nil
+        agent: AgentID? = nil, safeties: Set<SafetyLevel>?, category: ArtifactCategory? = nil
+    ) -> ScanTotal {
+        Self.sum(totals, agent: agent, safeties: safeties, category: category)
+    }
+
+    /// Totals as the agent page groups them: a conversation counts as a whole under its overall
+    /// safety, so one recently changed file puts all of its files under In Use. With a `category`,
+    /// only files outside conversations are counted.
+    public func groupedTotal(
+        agent: AgentID? = nil, safeties: Set<SafetyLevel>, category: ArtifactCategory? = nil
+    ) -> ScanTotal {
+        var result = Self.sum(totals, agent: agent, safeties: safeties, category: category)
+        let inSessions = Self.sum(sessionFileTotals, agent: agent, safeties: safeties, category: category)
+        result.count -= inSessions.count
+        result.bytes -= inSessions.bytes
+        guard category == nil else { return result }
+        for session in sessions.values where (agent == nil || session.agent == agent) && safeties.contains(session.safety) {
+            result.count += session.fileCount
+            result.bytes += session.bytes
+        }
+        return result
+    }
+
+    private static func sum(
+        _ totals: [ScanTotalKey: ScanTotal], agent: AgentID?, safeties: Set<SafetyLevel>?, category: ArtifactCategory?
     ) -> ScanTotal {
         totals.reduce(into: ScanTotal()) { result, entry in
             guard agent == nil || entry.key.agent == agent, safeties?.contains(entry.key.safety) ?? true,
-                awaitingActivityCheck == nil || entry.key.awaitingActivityCheck == awaitingActivityCheck,
                 category == nil || entry.key.category == category
             else { return }
             result.count += entry.value.count
