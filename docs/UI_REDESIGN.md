@@ -53,7 +53,7 @@ NavigationSplitView
 | `line` | `#e2dfd6` | 区切り線・カードの縁 |
 | `ink` | `#17181b` | 本文の文字 |
 | `muted` | `#66655f` | 補足の文字 |
-| `lime` | `#c8f560` | 主ボタンの背景・選択中のタブ・スライダー |
+| `lime` | `#c8f560` | 強調（見出しの日数マーカー・ロゴ・未読バッジ） |
 | `limeInk` | `#4a7a00` / 濃い方 `#2f5200` | ライム上の文字・リンク |
 | `bubbleSelected` | `#e2f2b8` | 選択した会話の吹き出し |
 | `check` | `#5e9600` | 丸チェックの塗り |
@@ -64,7 +64,7 @@ NavigationSplitView
 
 - アプリの文字はシステムフォントです。モックは Web 表示のために Geist を使っています。
 - 角丸はカードとシートが 14〜16pt、ボタンが 10pt、吹き出しが 16pt です。チップは丸型です。
-- 主ボタンは `lime` の背景に `ink` の文字です。危険な操作は文言で示し、赤い面は使いません。
+- 主ボタンと選択中のプリセットは `ink` の背景に `paper` の文字です（モックと同じ）。黒い面はこの小さな部品だけに限ります。危険な操作は文言で示し、赤い面は使いません。
 - 影は控えめに、縁の線 1pt と薄い影だけを使います。
 
 ## 4. Overview
@@ -99,7 +99,7 @@ NavigationSplitView
 - 会話: `modifiedAt < now - N日` かつ静止期間（24 時間）を満たすもの。In Use は含めません。
 - Safe 項目: すべて含めます（Safe の静止期間 7 日は Planner 側で判定済みです）。
 - Not verified: 含めません（§48 のとおり、ユーザーが自分でチェックしたものだけです）。
-- 対象が両 Agent にまたがる場合は、Agent ごとに順にシートを開きます。v1 では Overview から開くシートは Agent ごとに1つにします（§9）。
+- 対象が両 Agent にまたがる場合は、Agent ごとに順にシートを開きます（Claude Code → Codex）。1つ目のシートを閉じると次の Agent のシートを開きます。途中で Cancel した場合は残りも開きません。既存の `CleanupState` が Agent 単位なので、モデルはそのまま使えます。
 
 ## 5. Agent 画面
 
@@ -205,12 +205,17 @@ NavigationSplitView
 1. **`reviewCleanup(for:keepDays:)`**
    - 既存の `reviewCleanup(for:)` と同じ流れで計画を作ります。
    - 違うのは `deselected` の初期化で、`selectConversations(olderThanDays:)` と同じ判定を使い、`keepDays` より古い会話を選択済みにします。
+   - 両 Agent に対象がある場合のため、AppModel に `pendingSweepAgents: [AgentID]` を持たせます。`closeCleanup()` の後に次の Agent があれば、同じ `keepDays` でその Agent の `reviewCleanup` を開きます。Cancel したら列を空にします。
    - `selectConversations` 自体は UI から呼ばなくなります。内部用として残すか、この関数に統合します。
 2. **最も古い会話の日数**: スライダーの最大値に使います。`ScanResultStore` の `SessionSummary.modifiedAt` の最小値から計算します。
 3. **週ごとの会話量**: 棒グラフに使います。`SessionSummary` の `modifiedAt` と `bytes` を週ごとに集計します。
 4. **会話ごとのファイル内訳**: 吹き出しのタイルに使います。
    - スキャン結果の `SessionSummary.fileCount` / `bytes` で件数と合計を出します。
-   - 種別の内訳（subagents / tool-results / file-history / session-env、Codex では rollout / generated_images）は、`CleanupPlanner` が作る単位から取ります。ただし計画はシートを開くまで作られません。そこで、スキャン時に会話 ID ごとの関連ファイル一覧を `ScanResultStore` に持たせる案を推します（§9）。
+   - 種別の内訳（subagents / tool-results / file-history / session-env、Codex では rollout / generated_images）は、`CleanupPlanner` が作る単位から取ります。ただし計画はシートを開くまで作られないので、**スキャン時に集計して持ちます**。
+   - `SessionSummary` に `parts: [SessionPartKind: ScanTotal]` を追加し、`addToSession` で種別ごとの件数とバイト数を足します。
+   - 持つのは種別ごとの合計だけで、ファイルの一覧は持ちません。会話1件あたりの増加は種別の数（最大5）に比例する一定量なので、メモリ上限（design §3.2）に影響しません。
+   - 種別は Provider が相対パスから判定します。Claude は transcript / subagents / tool-results / file-history / session-env、Codex は rollout / generated_images です。
+   - 吹き出しのタイルは種別ごとに1枚（名前・件数・サイズ）です。個々のファイルを見たい場合はシートの内訳（D3）で確認します。
 5. **プロジェクトごとの集計**: `SessionInfo.projectID` / `projectPath` で会話をまとめます。
 6. **In Use / 静止期間内の判定**: `SessionSummary.inUse` と `modifiedAt` で判定します。どちらも既にあります。
 
@@ -226,10 +231,8 @@ NavigationSplitView
 
 ## 9. 決まっていないこと
 
-- Overview の Move to Trash で両 Agent に対象がある場合の扱い。案は2つあります。
-  - (a) Agent ごとに順にシートを出す（推奨。既存の `CleanupState` が Agent 単位のため）。
-  - (b) 1 つのシートで 2 Agent をまとめる。
-- 会話ごとのファイル内訳をスキャン時に持つか、表示時に計算するか。持つ場合はメモリの上限（design §3.2）の範囲に収める必要があります。
+決定済み: Overview から両 Agent を掃除するときは Agent ごとに順にシートを出す（§4.3）。会話ごとのファイル内訳はスキャン時に種別ごとの合計として持つ（§8.3）。
+
 - ダークモードの配色。
 - Settings を廃止した後の「⌘,」の扱い。Overview のフォルダ部分へ移動させるかどうか。
 
