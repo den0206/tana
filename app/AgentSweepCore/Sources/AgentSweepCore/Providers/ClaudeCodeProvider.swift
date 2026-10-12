@@ -138,6 +138,17 @@ public struct ClaudeCodeProvider: AgentProvider {
         return Array(c.prefix(c.first == "projects" ? 3 : 2))
     }
 
+    public func sessionPart(components c: [String]) -> SessionPartKind {
+        if c.first == "file-history" { return .fileHistory }
+        if c.first == "session-env" { return .sessionEnvironment }
+        if c.first == "projects", c.count == 3 { return .transcript }
+        if c.first == "projects", c.count > 3 {
+            if c[3] == "subagents" { return .subagents }
+            if c[3] == "tool-results" { return .toolResults }
+        }
+        return .other
+    }
+
     public func relatedDirectories(for classification: ArtifactClassification, components c: [String]) -> [[String]] {
         guard let id = classification.groupKey, c.count == 3 else { return [] }
         return [["projects", c[1], id], ["file-history", id], ["session-env", id]]

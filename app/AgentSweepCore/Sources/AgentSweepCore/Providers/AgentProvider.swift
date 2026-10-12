@@ -40,6 +40,9 @@ public protocol AgentProvider: Sendable {
     /// together with the transcript as one unit (design §48 D3).
     func relatedDirectories(for classification: ArtifactClassification, components: [String]) -> [[String]]
 
+    /// Display-only breakdown of dedicated session files; never a cleanup rule.
+    func sessionPart(components: [String]) -> SessionPartKind
+
     /// Project and first message of a conversation, from a bounded read of the start of its transcript.
     func sessionInfo(components: [String], url: URL) -> SessionInfo?
 }
@@ -56,6 +59,8 @@ extension AgentProvider {
     public func relatedDirectories(for classification: ArtifactClassification, components: [String]) -> [[String]] {
         []
     }
+
+    public func sessionPart(components: [String]) -> SessionPartKind { .other }
 
     public func sessionInfo(components: [String], url: URL) -> SessionInfo? { nil }
 

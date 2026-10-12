@@ -2,31 +2,31 @@ import AgentSweepCore
 import AppKit
 import SwiftUI
 
-struct ArtifactInspectorView: View {
-    let artifact: Artifact?
+struct FileDetailPopover: View {
+    let artifact: Artifact
 
     var body: some View {
-        if let artifact {
-            Form {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
                 Section {
-                    InspectorField("Name") { Text(artifact.displayName) }
-                    InspectorField("Safety") {
+                    DetailField("Name") { Text(artifact.displayName) }
+                    DetailField("Safety") {
                         SafetyBadge(safety: artifact.effectiveSafety)
                     }
-                    InspectorField("Type") { Text(artifact.classification.category.displayName) }
-                    InspectorField("Agent") { Text(artifact.agent.displayName) }
-                    InspectorField("Size") { Text(artifact.sizeBytes.formatted(.byteCount(style: .file))) }
+                    DetailField("Type") { Text(artifact.classification.category.displayName) }
+                    DetailField("Agent") { Text(artifact.agent.displayName) }
+                    DetailField("Size") { Text(artifact.sizeBytes.formatted(.byteCount(style: .file))) }
                     if let modified = artifact.modifiedAt {
-                        InspectorField("Modified") { Text(modified.formatted(date: .abbreviated, time: .standard)) }
+                        DetailField("Modified") { Text(modified.formatted(date: .abbreviated, time: .standard)) }
                     }
-                    InspectorField("Path") { Text(artifact.relativePath).font(.callout.monospaced()) }
+                    DetailField("Path") { Text(artifact.relativePath).font(.callout.monospaced()) }
                 }
                 if let session = artifact.session {
                     Section("Conversation") {
                         if let path = session.projectPath {
-                            InspectorField("Project") { Text(RealHome.abbreviate(URL(fileURLWithPath: path))) }
+                            DetailField("Project") { Text(RealHome.abbreviate(URL(fileURLWithPath: path))) }
                         }
-                        InspectorField("First Message") { Text(session.title ?? "No messages") }
+                        DetailField("First Message") { Text(session.title ?? "No messages") }
                     }
                 }
                 Section("Reason") {
@@ -35,7 +35,15 @@ struct ArtifactInspectorView: View {
                     Text(activityText(artifact))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    InspectorField("Rule") { Text(artifact.classification.ruleID).font(.caption.monospaced()) }
+                    DetailField("Rule") { Text(artifact.classification.ruleID).font(.caption.monospaced()) }
+                }
+                Section("Move unit") {
+                    if let provider = AgentProviders.all[artifact.agent] {
+                        let components = artifact.relativePath.split(separator: "/").map(String.init)
+                        let directory = provider.cleanupDirectory(for: artifact.classification, components: components)
+                        Text(directory?.joined(separator: "/") ?? (artifact.classification.isConversation ? "Transcript and dedicated related folders" : "Individual file"))
+                            .font(.callout).textSelection(.enabled)
+                    }
                 }
                 Section {
                     Button("Reveal in Finder") {
@@ -43,10 +51,10 @@ struct ArtifactInspectorView: View {
                     }
                 }
             }
-            .formStyle(.grouped)
-        } else {
-            ContentUnavailableView("No Selection", systemImage: "sidebar.right")
+            .padding(20)
         }
+        .frame(width: 380, height: 520)
+        .background(Palette.card)
     }
 
     private func activityText(_ artifact: Artifact) -> String {
@@ -60,8 +68,8 @@ struct ArtifactInspectorView: View {
     }
 }
 
-/// Label above a wrapping, selectable value, so long names and paths stay readable in a narrow inspector.
-private struct InspectorField<Value: View>: View {
+/// Label above a wrapping, selectable value, so long names and paths stay readable in a detail popover.
+private struct DetailField<Value: View>: View {
     let title: String
     let value: Value
 

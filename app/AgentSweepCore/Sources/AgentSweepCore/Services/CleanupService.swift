@@ -21,6 +21,25 @@ public struct CleanupUnit: Identifiable, Sendable, Hashable {
     public let sizeBytes: Int64
     public let kind: CleanupUnitKind
 
+    /// Latest file change, including every entry that moves with a directory unit.
+    var latestFileModifiedAt: Date? {
+        let fingerprints: [ArtifactFingerprint]
+        switch kind {
+        case .file(let file): fingerprints = [file]
+        case .directory(let entries): fingerprints = Array(entries.values.filter(\.isRegularFile))
+        }
+        return fingerprints.map {
+            Date(timeIntervalSince1970: Double($0.modifiedAt.seconds) + Double($0.modifiedAt.nanoseconds) / 1_000_000_000)
+        }.max()
+    }
+
+    public var fileCount: Int {
+        switch kind {
+        case .file: 1
+        case .directory(let entries): entries.values.filter(\.isRegularFile).count
+        }
+    }
+
     public var isDirectory: Bool {
         if case .directory = kind { true } else { false }
     }
@@ -124,6 +143,7 @@ public enum CleanupPlanner {
 
         // Largest first, so many tiny Safe items cannot use up the plan before the conversations.
         for artifact in artifacts.sorted(by: { $0.sizeBytes > $1.sizeBytes }) {
+            if Task.isCancelled { break }
             guard includeUnverified || artifact.effectiveSafety != .unknown else { continue }
             guard let root = rootsByID[artifact.rootID], let provider = providers[artifact.agent],
                 let context = contexts[artifact.rootID], let fingerprint = artifact.fingerprint,
@@ -174,7 +194,8 @@ public enum CleanupPlanner {
                         }
                     })
                 else { throw Unplannable() }
-                groups[key] = CleanupGroup(units: units, modifiedAt: artifact.modifiedAt, session: artifact.session)
+                groups[key] = CleanupGroup(
+                    units: units, modifiedAt: units.compactMap(\.latestFileModifiedAt).max(), session: artifact.session)
                 budget = trial
             } catch {
                 unplannable += 1

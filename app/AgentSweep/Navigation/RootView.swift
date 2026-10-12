@@ -6,27 +6,23 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var model = model
-
         NavigationSplitView {
             SidebarView(selection: $model.selectedRoute)
         } detail: {
-            switch model.selectedRoute {
-            case .agent(let agent):
-                AgentDetailView(agent: agent)
-            case .overview, nil:
-                OverviewView()
+            Group {
+                switch model.selectedRoute {
+                case .agent(let agent): AgentDetailView(agent: agent).id(agent)
+                case .recentlyMoved: RecentlyMovedView()
+                case .overview, nil: OverviewView()
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Palette.paper)
         }
-        .inspector(isPresented: $model.isInspectorPresented) {
-            ArtifactInspectorView(artifact: model.selectedArtifact)
-                .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
-        }
-        .toolbar {
-            MainToolbar()
-        }
-        .sheet(
-            isPresented: Binding(get: { model.cleanup != nil }, set: { if !$0 { model.closeCleanup() } })
-        ) {
+        .foregroundStyle(Palette.ink)
+        .tint(Palette.check)
+        .preferredColorScheme(.light)
+        .sheet(isPresented: Binding(get: { model.cleanup != nil }, set: { if !$0 { model.closeCleanup() } })) {
             CleanupReviewView()
         }
         .alert(
@@ -38,39 +34,43 @@ struct RootView: View {
         } message: { notice in
             Text(notice.message)
         }
-        .dialogIcon(model.folderNotice.map { Image(systemName: $0.isError ? "xmark.octagon.fill" : "checkmark.circle.fill") })
     }
 }
 
-struct SidebarView: View {
+private struct SidebarView: View {
+    @Environment(AppModel.self) private var model
     @Binding var selection: AppRoute?
 
     var body: some View {
-        List(selection: $selection) {
-            Label("Overview", systemImage: "gauge.with.dots.needle.33percent")
-                .tag(AppRoute.overview)
-            Section("Agents") {
-                ForEach(AgentID.allCases) { agent in
-                    Label(agent.displayName, systemImage: "terminal")
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: 2).fill(Palette.lime).frame(width: 10, height: 18)
+                    .accessibilityHidden(true)
+                Text("Agent Sweep").font(.headline)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 20)
+            List(selection: $selection) {
+                Label("Overview", systemImage: "gauge.with.dots.needle.33percent").tag(AppRoute.overview)
+                Section("Agents") {
+                    ForEach(AgentID.allCases) { agent in
+                        HStack {
+                            Text(agent.displayName)
+                            Spacer()
+                            if model.lastCompletion[agent] != nil {
+                                Text(model.results.total(agent: agent).bytes.formatted(.byteCount(style: .file)))
+                                    .font(.caption).foregroundStyle(Palette.muted)
+                            }
+                        }
                         .tag(AppRoute.agent(agent))
+                    }
                 }
+                Label("Recently moved · \(model.restoreBatches.count)", systemImage: "arrow.uturn.backward")
+                    .tag(AppRoute.recentlyMoved)
             }
+            .scrollContentBackground(.hidden)
         }
-        .navigationSplitViewColumnWidth(min: 180, ideal: 200)
-    }
-}
-
-struct MainToolbar: ToolbarContent {
-    @Environment(AppModel.self) private var model
-
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
-            if model.isScanning {
-                Button("Cancel Scan", systemImage: "stop.circle") { model.cancelScan() }
-            } else {
-                Button("Scan", systemImage: "arrow.clockwise") { model.startScan() }
-                    .disabled(model.grantedRoots.isEmpty)
-            }
-        }
+        .background(Palette.sidebar)
+        .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
     }
 }
