@@ -171,6 +171,11 @@ MAX_METADATA_QUEUE
 MAX_CONTENT_INSPECTION_BYTES
 MAX_CONTENT_RECORD_BYTES
 MAX_PREVIEW_BYTES
+MAX_TRANSCRIPT_PAGE_BYTES
+MAX_TRANSCRIPT_RECORD_BYTES
+MAX_TRANSCRIPT_PAGE_MESSAGES
+MAX_TRANSCRIPT_MESSAGE_CHARS
+MAX_TRANSCRIPT_LOADED_MESSAGES
 MAX_AUTHORIZED_ROOTS
 MAX_PLAN_ITEMS
 MAX_DIRECTORY_ITEMS
@@ -635,8 +640,21 @@ Trash移動成功量も同じ論理サイズ定義とする。
 # 12. Content Inspection / Session Preview
 
 通常の一覧は、session ID・project・日時・容量・用途・削除影響などのmetadataを表示する。
-本文プレビューは、ユーザーが開いたsessionについてだけ冒頭をbounded readする。
-全文閲覧・全文検索・ページ送りはMVPでは実装しない。
+本文は、ユーザーが開いたsessionについてだけ、ページ単位のbounded readで読む（2026-10-12改訂。旧方針の「全文閲覧・ページ送りはMVPで実装しない」を置き換える）。
+全文検索はMVPでは実装しない。
+
+会話の閲覧（Transcript）:
+
+- 会話一覧の吹き出しを押すと、その会話の本文を開く。左にAgent、右にユーザーの吹き出しで表示する。選択は一覧の丸印と閲覧画面の Select で行い、吹き出しのタップでは選択しない。
+- 先頭から1ページずつ読む。1ページは読み取り1MiB・1record 256KiB・20メッセージまで。続きは Load More、Load to End（1回の操作で最大200ページ）で読む。
+- 次のページの位置はbyte offsetと、そのfileのdevice・inodeで持つ。fileが置き換わった・offsetより短くなった場合は読み進めず「変更あり」とし、先頭から読み直させる。追記は続きとして読む。
+- 1recordの上限を超えるrecordは本文を保持せずに読み飛ばし、件数を表示する。読み飛ばし中にページ上限に達しても、次のページは読み飛ばしの続きから始め、ページごとに必ず前進する。
+- 末尾の改行のないrecordは、解析できた場合だけ表示する。解析できなければ書き込み途中の可能性として表示し、破損とは扱わない。
+- 表示するのは対応済みschemaのユーザー・Agentの発言と、Agentが呼んだtoolの名前だけ。toolの入力と結果、thinking、sidechain（サブエージェント）、meta、Agentが差し込んだ文脈（`system-reminder`・Codex の AGENTS.md と文脈ブロック等）は表示しない。Codex は `response_item` だけを使い、同じ発言の `event_msg` を二重に表示しない。
+- 1メッセージは4,000文字まで保持し、超えた分は省略を明示する。吹き出しでは長いメッセージを8行に折りたたみ、Show more で展開する。toolの名前は1メッセージ12件まで。
+- メモリに保持するメッセージは閲覧中の1会話につき最大300件。超えた古いページは解放し、「先頭から読み直す」操作を出す。総数はファイル全体を読まないと分からないため、進捗は読み取ったbyteの割合で示す。
+- 読み取りはmain actorの外で行い、security-scoped accessはページの読み取りの間だけ開始する。閲覧画面を閉じた時・別projectへ移った時・再スキャンで対象が消えた時に読み取りを取り消し、本文を解放する。
+- 本文はcache・永続化・ログ・診断・復元記録に残さない。Cleanupの可否や分類には影響させない。symlink・通常file以外は読まない。
 
 例外として、一覧でsessionを見分けるために、Scan時に各会話本体の先頭からprojectの場所（`cwd`）と最初のユーザー発言の冒頭を抽出する（2026-10-12合意）。
 読み取りは先頭1MiB・1record 64KiBまで、題名は1行120文字までとし、必要な値が揃った時点で読み取りを止める。
@@ -1118,6 +1136,7 @@ Trash 移動を解放容量と呼ばない。
 
 Conversations / Safe to remove / Not verified / Kept。
 会話はプロジェクト一覧＋日付区切りの吹き出し。内訳は種別ごとの bounded な合計。
+吹き出しを押すと本文を開き、ページ単位で読む（§12）。
 本文のある会話は使用中でも Conversations に表示し、使用中・静止期間内は選択不可。
 本文のない関連ファイルはファイルツリーに残す。
 
@@ -1341,7 +1360,7 @@ Storage usage
 Artifact classification
 Safe / Review / Protected / Unknown / In Use
 Filters
-File Detail Popover / bounded session preview
+File Detail Popover / bounded, paged transcript view（§12）
 Reveal in Finder
 Activity status display (In Use / Unknown)
 Cleanup Review (rule-verified categories only)
@@ -1373,7 +1392,7 @@ background daemon
 menu bar app
 automatic deletion
 app-managed undo
-full transcript viewer / search / paging
+transcript search
 external / network / cloud-managed storage
 remote cleanup-rule delivery
 permanent deletion
@@ -1407,7 +1426,7 @@ Version 0.1は以下を満たした場合のみ完成とする。
 - macOS 26以降のApp Store Sandbox構成で動作する
 - 許可rootの手動追加とアクセス未許可の初回フローがある
 - sessionと関連fileを表示し、会話単位でCleanup・復元できる（§48）
-- 本文は操作時だけboundedな冒頭プレビュー
+- 本文は操作時だけ、ページ単位でboundedに読む（§12）
 - 上限到達 / 取消 / 読取不能の未完了状態と調査範囲を表示する
 - 途中失敗 / 取消で移動済み・失敗・skip・未実行を区別する
 - Cleanup対象categoryについて、Finderからの復元後のAgent挙動を対応versionごとに検証する

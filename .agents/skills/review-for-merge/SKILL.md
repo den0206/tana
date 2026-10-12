@@ -20,7 +20,7 @@ description: agent-sweep の変更をマージ前にレビューし、design.md�
 - **静止・変更確認**: 終了の証明は要求しない。静止期間（会話・Unknownは24時間、Safeは7日）とproviderのlock照会で判定し、照会不能はIn Use。mtimeや名前だけをSafeの根拠にしない。identity / type / size / mtime / ctime / rule / rootを各unit直前に検証し、TOCTOU完全排除や終了確認済みと誤記しない。
 - **Trash・回復**: TrashServiceだけが標準Trash APIを使用。途中失敗と取消は後続を停止し、実行中操作の結果を確定。移動済み・失敗・skip・未実行を区別。再試行は再scan / Review。復元は記録した移動先から単位ごとに行い、上書きしない。DB更新なしでのAgent一覧・再開・復元の互換性根拠があるか。
 - **resource・privacy**: pull型batch、bounded Task / queue / Artifact Store / Plan / JSONL record / preview / CLI出力。本文・credentialを診断や永続cacheへ残さない。永続化するpathは復元記録（直近20回・30日）だけ。会話の題名とprojectはメモリ内のみ。履歴は集計のみ直近100回。取消・対象変更・終了でresourceを解放する。
-- **表示**: 未完了と調査範囲、論理サイズと移動成功量を正しく表示。未完了を総使用量、Trash移動を解放容量としない。本文は操作時だけboundedな冒頭preview。アクセシビリティを保つ。
+- **表示**: 未完了と調査範囲、論理サイズと移動成功量を正しく表示。未完了を総使用量、Trash移動を解放容量としない。本文は開いた会話だけページ単位のbounded read（design §12）で、閉じたら解放する。アクセシビリティを保つ。
 - **実現性gate**: 設計§45の証拠と上限値が未確定なら、その部分を検証未完了と報告。安全要件を弱めて実装済み・リリース可能と扱わない。
 
 ## 検証と報告

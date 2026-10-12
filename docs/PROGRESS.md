@@ -22,6 +22,7 @@ macOS CIで Core 全テストと署名なしSwiftUI Debug buildを検証する�
 | 集計 | 全件を集計。一覧は Agent × 区分ごとに上位500件。会話単位の集計（会話全体の区分で数える） | `Services/ScanResultStore.swift` |
 | Cleanup | Safe 項目、会話単位（本体 + 専用関連フォルダ）、ユーザーが確認した未確認 file。Plan 時と移動直前に同じ検証。単位内の1件でも落ちれば単位ごと移動しない | `Services/CleanupService.swift`, `Services/CleanupBatchSession.swift` |
 | 復元 | 移動先を記録（path のみ・直近20回・30日）し、単位ごとに元へ戻す。上書きしない | `Services/RestoreStore.swift`, `Features/Cleanup/RecentlyMovedView.swift` |
+| 会話の閲覧 | 吹き出しから本文を開き、上限つきのページ単位で読む（Load More / Load to End）。左に Agent、右にユーザー。表示とメモリ内のみ | `Services/TranscriptReader.swift`, `Features/Agents/TranscriptView.swift` |
 | 画面 | Paper Lime の Overview（日数スライダー・フォルダ設定）、Agent（4タブ・会話吹き出し・ファイルツリー）、複数Agentの共通Review、Recently moved、詳細ポップオーバー | `Features/`, `Theme/` |
 
 ## Cleanup の対象
@@ -47,6 +48,7 @@ macOS CIで Core 全テストと署名なしSwiftUI Debug buildを検証する�
 | Claude: 放置した session への再入力、Trash から戻した会話の再開（§48 検証3・4） | 未確認 | |
 | Sandbox: bookmark 失効時の再選択、配布用署名の build | 未確認 | |
 | 画面: Overview、Agent 画面の4タブ、確認シートの確認段階、空の Recently moved | 確認済み（署名なし Debug build、実データ） | |
+| 画面: 会話の閲覧（ページ送り・折りたたみ・変更検知の表示） | 未操作。Core のページ送りはテストのみ | |
 | 画面: 確認シートの実行・Stop・部分失敗、復元、未確認 file のリスク確認、スキャン中・途中終了の表示 | 未操作 | |
 
 ## 実データでの見込み（2026-10-12、読み取り専用の Plan）
@@ -57,10 +59,9 @@ macOS CIで Core 全テストと署名なしSwiftUI Debug buildを検証する�
 
 ## 未実装（v0.1 の残り）
 
-1. セッションの冒頭プレビュー（`MAX_PREVIEW_BYTES` 256KB、操作したときだけ）
-2. Cleanup History（集計のみ、直近100回、手動で消去）
-3. 署名済み Sandbox build での resource 上限の再測定（`ResourceLimits` は暫定値）
-4. Codex のサブエージェント会話を親の会話の下にまとめる表示
+1. Cleanup History（集計のみ、直近100回、手動で消去）
+2. 署名済み Sandbox build での resource 上限の再測定（`ResourceLimits` は暫定値）
+3. Codex のサブエージェント会話を親の会話の下にまとめる表示
 
 ## メモ
 
