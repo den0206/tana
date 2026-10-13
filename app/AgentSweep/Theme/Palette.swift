@@ -102,6 +102,7 @@ struct AgentBadge: View {
 }
 
 struct SweepButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
     var prominent = false
     var height: CGFloat = 38
@@ -121,6 +122,8 @@ struct SweepButtonStyle: ButtonStyle {
             .background(prominent ? (isEnabled ? Palette.ink : Palette.grey) : Palette.card, in: .rect(cornerRadius: radius))
             .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(Palette.line, lineWidth: prominent ? 0 : 1) }
             .opacity(configuration.isPressed ? 0.75 : 1)
+            .scaleEffect(configuration.isPressed && isEnabled && !reduceMotion ? 0.98 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
             .contentShape(.rect(cornerRadius: radius))
     }
 }
@@ -157,6 +160,7 @@ struct WarningBanner: View {
 
 /// One source of truth for tree and conversation checks, with mixed state for folders.
 struct SelectionBox: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppModel.self) private var model
     let ids: Set<CleanupGroup.ID>
     var label = "Select to move to the Trash"
@@ -182,6 +186,7 @@ struct SelectionBox: View {
                     }
                 }
                 .frame(width: side, height: side)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: ticked)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

@@ -165,6 +165,7 @@ private struct ProjectConversations: View {
 }
 
 private struct SessionBubbleRow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppModel.self) private var model
     let session: SessionSummary
     let bubbleWidth: CGFloat
@@ -205,6 +206,7 @@ private struct SessionBubbleRow: View {
                     if locked { shape.strokeBorder(Palette.greyBorder, lineWidth: 1.5) }
                     else if !on { shape.strokeBorder(Palette.ring) }
                 }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: on)
                 .contentShape(shape)
                 // The bubble opens the transcript; the circle beside it selects the conversation.
                 .onTapGesture(perform: onOpen)
@@ -213,7 +215,9 @@ private struct SessionBubbleRow: View {
                 .accessibilityHint("Opens the conversation")
                 .accessibilityAction { onOpen() }
                 .help("Open conversation")
-                Button { showsFiles.toggle() } label: {
+                Button {
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { showsFiles.toggle() }
+                } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "arrowtriangle.right.fill").font(.system(size: 7))
                             .rotationEffect(.degrees(showsFiles ? 90 : 0))
@@ -230,6 +234,7 @@ private struct SessionBubbleRow: View {
                         }
                     }
                     .opacity(locked ? 0.55 : 1)
+                    .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -4)))
                 }
             }
             .frame(maxWidth: bubbleWidth, alignment: .trailing)

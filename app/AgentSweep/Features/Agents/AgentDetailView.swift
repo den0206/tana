@@ -31,9 +31,11 @@ enum AgentTab: String, CaseIterable, Identifiable {
 }
 
 struct AgentDetailView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppModel.self) private var model
     let agent: AgentID
     @State private var tab: AgentTab = .conversations
+    @Namespace private var tabHighlight
 
     var body: some View {
         let picked = picked
@@ -93,10 +95,16 @@ struct AgentDetailView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                switch tab {
-                case .conversations: ConversationsPane(agent: agent)
-                case .safe, .unknown, .kept: AgentContentList(agent: agent, tab: tab).id(tab)
+                Group {
+                    switch tab {
+                    case .conversations: ConversationsPane(agent: agent)
+                    case .safe, .unknown, .kept: AgentContentList(agent: agent, tab: tab)
+                    }
                 }
+                .id(tab)
+                .transition(reduceMotion ? .identity : .asymmetric(
+                    insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: tab)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -119,9 +127,15 @@ struct AgentDetailView: View {
             }
             .lineLimit(1).fixedSize()
             .padding(.horizontal, 14).frame(height: 40)
-            .background(selected ? Palette.card : .clear, in: .rect(cornerRadius: 9))
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 9).fill(Palette.card)
+                        .matchedGeometryEffect(id: "agentTab", in: tabHighlight)
+                }
+            }
             .shadow(color: selected ? Palette.ink.opacity(0.1) : .clear, radius: 1, y: 1)
             .contentShape(.rect)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: selected)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

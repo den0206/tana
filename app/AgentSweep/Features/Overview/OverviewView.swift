@@ -123,17 +123,14 @@ private struct FirstRunIntro: View {
 }
 
 private struct KeepDaysSection: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppModel.self) private var model
     @Binding var keepDays: Int
+    @State private var knobInset: CGFloat = 0
     let estimate: SweepEstimate
-
-    private var agoLabel: String {
-        keepDays <= 1 ? "24 hours" : keepDays >= 14 && keepDays % 7 == 0 ? "\(keepDays / 7) weeks" : "\(keepDays) days"
-    }
 
     var body: some View {
         let scanned = !model.lastCompletion.isEmpty && !model.isScanning
-        let maximum = max(2, estimate.maximumKeepDays)
         VStack(alignment: .leading, spacing: 18) {
             if keepDays <= 1 {
                 Headline(lead: "Sweep", chip: "every", rest: "conversation older than 24 hours.")
@@ -141,16 +138,33 @@ private struct KeepDaysSection: View {
                 Headline(lead: "Keep the last", chip: "\(keepDays) days", rest: "of conversations. Sweep the rest.")
             }
             VStack(alignment: .leading, spacing: 8) {
-                ConversationHistogram(weeks: estimate.weeks, keepDays: keepDays, dimmed: !scanned)
-                // Oldest on the left, today on the right, so the thumb sits under the bar it splits.
-                Slider(
-                    value: Binding(get: { Double(maximum + 1 - keepDays) }, set: { keepDays = maximum + 1 - Int($0) }),
-                    in: 1...Double(maximum), step: 1
-                )
-                .tint(Palette.ink)
-                .disabled(!estimate.canAdjustDays || !scanned)
-                .accessibilityLabel("Days of conversations to keep")
-                .accessibilityValue(keepDays <= 1 ? "Keep the last 24 hours" : "\(keepDays) days")
+                HStack(spacing: 20) {
+                    Label {
+                        Text("Candidates for Trash")
+                    } icon: {
+                        RoundedRectangle(cornerRadius: 2).fill(Palette.orange).frame(width: 8, height: 8)
+                            .accessibilityHidden(true)
+                    }
+                    Label {
+                        Text("Conversations to keep")
+                    } icon: {
+                        RoundedRectangle(cornerRadius: 2).fill(Palette.green).frame(width: 8, height: 8)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .font(.system(size: 12)).foregroundStyle(Palette.muted)
+                .padding(.bottom, 4)
+                ConversationHistogram(
+                    weeks: estimate.weeks, position: estimate.timelinePosition(keepDays: keepDays), dimmed: !scanned)
+                    .padding(.horizontal, knobInset)
+                GeometryReader { geometry in
+                    // The last 24 hours stay green, outside the slider's selectable range.
+                    let end = estimate.canAdjustDays ? estimate.timelinePosition(keepDays: 1) : 1
+                    TimelineSlider(keepDays: $keepDays, knobInset: $knobInset, estimate: estimate)
+                        .frame(width: max(0, geometry.size.width - 2 * knobInset) * end + 2 * knobInset)
+                        .disabled(!estimate.canAdjustDays || !scanned)
+                }
+                .frame(height: 24)
                 HStack {
                     if let oldest = estimate.oldest {
                         Text("Oldest · \(oldest.formatted(.dateTime.month(.abbreviated).day())) (\(estimate.maximumKeepDays) days ago)")
@@ -162,7 +176,7 @@ private struct KeepDaysSection: View {
                     if scanned, !estimate.canAdjustDays {
                         Text("No conversations older than 24 hours. Safe files can still be moved.")
                     } else {
-                        Text("Conversations last changed more than \(Text(agoLabel).bold().foregroundStyle(Palette.ink)) ago (orange) move to the Trash in one go, along with the safe-to-remove files. You can put them back for 30 days. The amount is an estimate: the review checks every item again, and Not verified files are never included.")
+                        Text("Conversations shown in orange and safe-to-remove files move to the Trash together.\nYou can put them back for 30 days, until the Trash is emptied.\nThe amount is an estimate: every item is checked again before moving, and Not verified files are excluded.")
                     }
                 }
                 .foregroundStyle(Palette.body).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
@@ -183,6 +197,7 @@ private struct KeepDaysSection: View {
                             .padding(.horizontal, 16).frame(height: 38)
                             .background(on ? Palette.ink : Palette.card, in: .capsule)
                             .overlay { Capsule().strokeBorder(Palette.line, lineWidth: on ? 0 : 1) }
+                            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: on)
                             .contentShape(.capsule)
                             .disabled(!estimate.canAdjustDays || days > estimate.maximumKeepDays || !scanned)
                             .accessibilityAddTraits(on ? .isSelected : [])
@@ -208,26 +223,40 @@ private struct KeepDaysSection: View {
 }
 
 private struct ConversationHistogram: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let weeks: [SessionAgeBucket]
-    let keepDays: Int
+    let position: Double
     let dimmed: Bool
     @State private var hovered: Int?
 
     var body: some View {
         let maximum = max(Int64(1), weeks.map { $0.total.bytes }.max() ?? 1)
-        HStack(alignment: .bottom, spacing: 4) {
-            ForEach(weeks) { week in
-                let moves = week.week * 7 >= keepDays
-                // The whole column reacts to the pointer, so a 2pt bar is as easy to hit as a tall one.
-                UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
-                    .fill(dimmed ? Color(hex: 0xe6e3da) : moves ? Palette.orange : Palette.grey)
-                    .brightness(hovered == week.week ? -0.12 : 0)
-                    .frame(height: max(2, 116 * Double(week.total.bytes) / Double(maximum)))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .contentShape(.rect)
-                    .onHover { inside in
-                        if inside { hovered = week.week } else if hovered == week.week { hovered = nil }
-                    }
+        GeometryReader { chart in
+            HStack(alignment: .bottom, spacing: 0) {
+                ForEach(Array(weeks.enumerated()), id: \.element.id) { index, week in
+                    let shape = UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
+                    let columnStart = Double(index) / Double(weeks.count) * chart.size.width + 2
+                    // Split the weekly bar at the same coordinate as the slider's knob.
+                    shape.fill(dimmed ? Color(hex: 0xe6e3da) : Palette.green)
+                        .overlay(alignment: .leading) {
+                            if !dimmed {
+                                GeometryReader { column in
+                                    Rectangle().fill(Palette.orange)
+                                        .frame(width: min(column.size.width, max(0, chart.size.width * position - columnStart)))
+                                }
+                            }
+                        }
+                        .clipShape(shape)
+                        .brightness(hovered == week.week ? -0.12 : 0)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: dimmed)
+                        .frame(height: max(2, 116 * Double(week.total.bytes) / Double(maximum)))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .padding(.horizontal, 2)
+                        .contentShape(.rect)
+                        .onHover { inside in
+                            if inside { hovered = week.week } else if hovered == week.week { hovered = nil }
+                        }
+                }
             }
         }
         .frame(height: 120)

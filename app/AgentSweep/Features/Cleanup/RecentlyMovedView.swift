@@ -122,6 +122,7 @@ struct RecentlyMovedView: View {
 }
 
 private struct RestoreGroupRow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppModel.self) private var model
     let items: [TrashedItem]
     let isBack: Bool
@@ -162,6 +163,8 @@ private struct RestoreGroupRow: View {
                 }
             }
             .frame(width: 104)
+            .transition(reduceMotion ? .identity : .opacity)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isBack)
         }
         .padding(.horizontal, 18).padding(.vertical, 11)
         .hairline(Color(hex: 0xf6f5f1))

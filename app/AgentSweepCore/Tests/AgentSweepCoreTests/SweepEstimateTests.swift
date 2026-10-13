@@ -78,6 +78,33 @@ import Testing
         #expect(store.retainedItems.count == 1)
     }
 
+    @Test func timelineMatchesWeeklyBoundariesAndRoundTripsEveryDay() {
+        for age in [1.0, 2, 6.5, 7, 7.1, 14, 30, 120, 175, 182, 2_000] {
+            var store = ScanResultStore()
+            store.add([artifact(rootID: UUID(), path: "projects/project/\(sessionID).jsonl", ageDays: age)])
+            let estimate = SweepEstimate(store: store, keepDays: 1, now: now)
+            #expect(estimate.weeks.count == min(26, (estimate.maximumKeepDays - 1) / 7 + 1))
+            #expect(estimate.weeks.reduce(0) { $0 + $1.total.count } == 1)
+            #expect(estimate.timelinePosition(keepDays: 1) < 1)
+            #expect(estimate.keepDays(atTimelinePosition: estimate.timelinePosition(keepDays: 1)) == 1)
+            #expect(abs(estimate.timelinePosition(keepDays: estimate.maximumKeepDays)) < 0.000001)
+            var previous = 1.0
+            for days in 1...estimate.maximumKeepDays {
+                let position = estimate.timelinePosition(keepDays: days)
+                #expect(position >= 0 && position <= previous)
+                #expect(estimate.keepDays(atTimelinePosition: position) == days)
+                previous = position
+            }
+            for week in 1..<estimate.weeks.count {
+                let expected = 1 - Double(week) / Double(estimate.weeks.count)
+                #expect(abs(estimate.timelinePosition(keepDays: week * 7) - expected) < 0.000001)
+            }
+            #expect(estimate.keepDays(atTimelinePosition: -1) == estimate.maximumKeepDays)
+            #expect(estimate.keepDays(atTimelinePosition: 2) == 1)
+            #expect(estimate.keepDays(atTimelinePosition: .nan) == estimate.maximumKeepDays)
+        }
+    }
+
     @Test func orphanFilesRemainInSafeTreeAndNeverBecomeConversations() {
         var store = ScanResultStore()
         let file = artifact(rootID: UUID(), path: "file-history/\(sessionID)/checkpoint", ageDays: 10, safety: .safe)

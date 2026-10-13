@@ -2,6 +2,7 @@ import AgentSweepCore
 import SwiftUI
 
 struct RootView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -11,11 +12,15 @@ struct RootView: View {
         } detail: {
             Group {
                 switch model.selectedRoute {
-                case .agent(let agent): AgentDetailView(agent: agent).id(agent)
+                case .agent(let agent): AgentDetailView(agent: agent)
                 case .recentlyMoved: RecentlyMovedView()
                 case .overview, nil: OverviewView()
                 }
             }
+            .id(model.selectedRoute ?? .overview)
+            .transition(reduceMotion ? .identity : .asymmetric(
+                insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: model.selectedRoute)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Palette.paper)
             // The title bar is hidden, so content starts at the window's top edge.
@@ -64,8 +69,10 @@ private struct FolderNoticeSheet: View {
 }
 
 private struct SidebarView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppModel.self) private var model
     @Binding var selection: AppRoute?
+    @Namespace private var selectionHighlight
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -103,7 +110,14 @@ private struct SidebarView: View {
                 .foregroundStyle(selected ? Palette.ink : color)
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(selected ? Palette.navSelected : .clear, in: .rect(cornerRadius: 8))
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 8).fill(Palette.navSelected)
+                            .matchedGeometryEffect(
+                                id: route == .recentlyMoved ? "recentlyMoved" : "sidebarSelection", in: selectionHighlight)
+                    }
+                }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: selected)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
