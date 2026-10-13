@@ -211,7 +211,7 @@ private struct SessionBubbleRow: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint("Opens the conversation")
-                .accessibilityAction(perform: onOpen)
+                .accessibilityAction { onOpen() }
                 .help("Open conversation")
                 Button { showsFiles.toggle() } label: {
                     HStack(spacing: 5) {
