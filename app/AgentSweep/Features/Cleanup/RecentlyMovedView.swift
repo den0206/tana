@@ -27,7 +27,7 @@ struct RecentlyMovedView: View {
                 Text("Put items back to where they were, while they are still in the Trash.")
                     .foregroundStyle(Palette.muted).lineLimit(1)
             }
-            WarningBanner(text: "Quit the agent first. Nothing is overwritten when putting back, but whether the agent lists or resumes a restored conversation is not guaranteed.")
+            WarningBanner(text: String(localized: "Quit the agent first. Nothing is overwritten when putting back, but whether the agent lists or resumes a restored conversation is not guaranteed."))
             if let failure {
                 Text(failure).font(.system(size: 13)).foregroundStyle(Palette.danger).textSelection(.enabled)
             }
@@ -102,7 +102,7 @@ struct RecentlyMovedView: View {
                 Text(batch.agent.displayName).font(.system(size: 12, weight: .semibold))
                     .padding(.horizontal, 8).padding(.vertical, 2)
                     .background(Color(hex: batch.agent == .codex ? 0xe2f2b8 : 0xfbe3c2), in: .rect(cornerRadius: 8))
-                Text("\(groups.count) item\(groups.count == 1 ? "" : "s") · \(groups.flatMap(\.items).reduce(Int64(0)) { $0 + $1.sizeBytes }.fileSize)")
+                Text("\(groups.count) items · \(groups.flatMap(\.items).reduce(Int64(0)) { $0 + $1.sizeBytes }.fileSize)")
                     .font(.system(size: 13)).foregroundStyle(Palette.muted)
                 Spacer()
                 Text("Expires \(batch.date.addingTimeInterval(RestoreStore.maxAge).formatted(.dateTime.month(.abbreviated).day()))")
@@ -142,7 +142,7 @@ private struct RestoreGroupRow: View {
         HStack(spacing: 12) {
             KindTile(kind: kind)
             VStack(alignment: .leading, spacing: 2) {
-                Text(items.first?.relativePath ?? "Moved item").lineLimit(1).truncationMode(.middle)
+                Text(items.first?.relativePath ?? String(localized: "Moved item")).lineLimit(1).truncationMode(.middle)
                     .foregroundStyle(gone ? Palette.faint : Palette.ink)
                     .help(items.map(\.relativePath).joined(separator: "\n"))
                 Text(detail).font(.system(size: 12))
@@ -176,11 +176,11 @@ private struct RestoreGroupRow: View {
     }
 
     private var detail: String {
-        let related = items.count > 1 ? "with \(items.count - 1) related folder\(items.count == 2 ? "" : "s")" : "1 item"
+        let related = items.count > 1 ? String(localized: "with \(items.count - 1) related folders") : String(localized: "1 item")
         if isBack { return related }
         switch availability {
-        case .partiallyAvailable: return "\(related) · some parts are no longer in the Trash; Put Back checks before retrying"
-        case .unavailable: return "\(related) · Trash status could not be verified; if Put Back fails, use Finder"
+        case .partiallyAvailable: return String(localized: "\(related) · some parts are no longer in the Trash; Put Back checks before retrying")
+        case .unavailable: return String(localized: "\(related) · Trash status could not be verified; if Put Back fails, use Finder")
         case .available, .missing: return related
         }
     }

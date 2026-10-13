@@ -101,12 +101,12 @@ enum PathRules {
         if context.conversationIDs?.contains(id) == false {
             return .init(
                 category: .sessionRelated, safety: .safe, ruleID: "\(agent).orphan-related.v1", groupKey: id,
-                reason: "Left over from a conversation whose transcript no longer exists.")
+                reason: String(localized: "Left over from a conversation whose transcript no longer exists.", bundle: .module))
         }
         return .init(category: .sessionRelated, safety: .review, ruleID: ruleID, groupKey: id, reason: reason)
     }
 
     static let symlink = ArtifactClassification(
         category: .symbolicLink, safety: .protected, ruleID: "common.symlink.v2",
-        reason: "Symbolic links are never followed, and never cleaned on their own.")
+        reason: String(localized: "Symbolic links are never followed, and never cleaned on their own.", bundle: .module))
 }

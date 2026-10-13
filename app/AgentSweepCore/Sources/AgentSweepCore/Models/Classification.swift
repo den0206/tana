@@ -19,21 +19,21 @@ public enum ArtifactCategory: String, Sendable, CaseIterable {
 
     public var displayName: String {
         switch self {
-        case .session: "Session"
-        case .sessionRelated: "Session-related"
-        case .history: "History"
-        case .memory: "Memory"
-        case .configuration: "Configuration"
-        case .credential: "Credential"
-        case .extensions: "Plugins / Skills"
-        case .database: "Database"
-        case .agentPackage: "Agent package"
-        case .runtimeState: "Runtime state"
-        case .cache: "Cache"
-        case .temporary: "Temporary"
-        case .log: "Log"
-        case .symbolicLink: "Symbolic link"
-        case .other: "Other"
+        case .session: String(localized: "Session", bundle: .module)
+        case .sessionRelated: String(localized: "Session-related", bundle: .module)
+        case .history: String(localized: "History", bundle: .module)
+        case .memory: String(localized: "Memory", bundle: .module)
+        case .configuration: String(localized: "Configuration", bundle: .module)
+        case .credential: String(localized: "Credential", bundle: .module)
+        case .extensions: String(localized: "Plugins / Skills", bundle: .module)
+        case .database: String(localized: "Database", bundle: .module)
+        case .agentPackage: String(localized: "Agent package", bundle: .module)
+        case .runtimeState: String(localized: "Runtime state", bundle: .module)
+        case .cache: String(localized: "Cache", bundle: .module)
+        case .temporary: String(localized: "Temporary", bundle: .module)
+        case .log: String(localized: "Log", bundle: .module)
+        case .symbolicLink: String(localized: "Symbolic link", bundle: .module)
+        case .other: String(localized: "Other", bundle: .module)
         }
     }
 }
@@ -47,11 +47,11 @@ public enum SafetyLevel: String, Sendable, CaseIterable {
 
     public var displayName: String {
         switch self {
-        case .safe: "Safe"
-        case .review: "Review Required"
-        case .protected: "Protected"
-        case .unknown: "Unknown"
-        case .inUse: "In Use"
+        case .safe: String(localized: "Safe", bundle: .module)
+        case .review: String(localized: "Review Required", bundle: .module)
+        case .protected: String(localized: "Protected", bundle: .module)
+        case .unknown: String(localized: "Unknown", bundle: .module)
+        case .inUse: String(localized: "In Use", bundle: .module)
         }
     }
 }
@@ -100,6 +100,6 @@ public struct ArtifactClassification: Sendable, Hashable {
     }
 
     public static func unknown(_ ruleID: String, category: ArtifactCategory = .other) -> Self {
-        .init(category: category, safety: .unknown, ruleID: ruleID, reason: "No supported rule describes this item.")
+        .init(category: category, safety: .unknown, ruleID: ruleID, reason: String(localized: "No supported rule describes this item.", bundle: .module))
     }
 }

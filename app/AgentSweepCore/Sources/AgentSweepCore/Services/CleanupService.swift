@@ -81,12 +81,12 @@ public enum CleanupSkipReason: Sendable, Equatable {
 
     public var message: String {
         switch self {
-        case .rootChanged: "The agent folder was moved or replaced."
-        case .pathChanged: "A folder on the way to this item changed or became a link."
-        case .itemChanged: "The item changed after the scan."
-        case .ruleChanged: "The item no longer matches a removable rule."
-        case .inUse: "The agent may be using this item."
-        case .notConfirmed: "Unverified items move only after you confirm the risk."
+        case .rootChanged: String(localized: "The agent folder was moved or replaced.", bundle: .module)
+        case .pathChanged: String(localized: "A folder on the way to this item changed or became a link.", bundle: .module)
+        case .itemChanged: String(localized: "The item changed after the scan.", bundle: .module)
+        case .ruleChanged: String(localized: "The item no longer matches a removable rule.", bundle: .module)
+        case .inUse: String(localized: "The agent may be using this item.", bundle: .module)
+        case .notConfirmed: String(localized: "Unverified items move only after you confirm the risk.", bundle: .module)
         }
     }
 }

@@ -13,7 +13,7 @@ struct ConversationsPane: View {
         /// Newest first.
         let sessions: [SessionSummary]
         var bytes: Int64 { sessions.reduce(0) { $0 + $1.bytes } }
-        var name: String { id.isEmpty ? "Unknown project" : URL(fileURLWithPath: id).lastPathComponent }
+        var name: String { id.isEmpty ? String(localized: "Unknown project") : URL(fileURLWithPath: id).lastPathComponent }
     }
 
     var body: some View {
@@ -95,8 +95,8 @@ struct ConversationsPane: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOpen ? .isSelected : [])
-        .accessibilityValue(picked > 0 ? "\(picked) selected" : "\(ids.count) of \(project.sessions.count) conversations can be moved")
-        .help(project.id.isEmpty ? "Conversations with no recorded project folder" : RealHome.abbreviate(URL(fileURLWithPath: project.id)))
+        .accessibilityValue(picked > 0 ? String(localized: "\(picked) selected") : String(localized: "\(ids.count) of \(project.sessions.count) conversations can be moved"))
+        .help(project.id.isEmpty ? String(localized: "Conversations with no recorded project folder") : RealHome.abbreviate(URL(fileURLWithPath: project.id)))
     }
 }
 
@@ -131,7 +131,7 @@ private struct ProjectConversations: View {
                         .lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(folder)
                 }
                 Spacer()
-                Button(allOn ? "Clear all" : "Select all") {
+                Button(allOn ? String(localized: "Clear all") : String(localized: "Select all")) {
                     if allOn { model.cleanupSelection.subtract(ids) } else { model.cleanupSelection.formUnion(ids) }
                 }
                 .buttonStyle(SweepButtonStyle(height: 34, padding: 14, radius: 8, weight: .regular))
@@ -144,7 +144,7 @@ private struct ProjectConversations: View {
                         ForEach(Array(sessions.enumerated()), id: \.element.id) { index, session in
                             let day = session.modifiedAt.map { Calendar.current.startOfDay(for: $0) }
                             if index == 0 || day != sessions[index - 1].modifiedAt.map({ Calendar.current.startOfDay(for: $0) }) {
-                                Text(day?.shortDay ?? "Unknown date").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                                Text(day?.shortDay ?? String(localized: "Unknown date")).font(.system(size: 12)).foregroundStyle(Palette.muted)
                                     .padding(.horizontal, 12).padding(.vertical, 3).background(Palette.chip, in: .capsule)
                             }
                             SessionBubbleRow(
@@ -189,9 +189,9 @@ private struct SessionBubbleRow: View {
                 Circle().fill(Palette.rowActive).overlay { Circle().strokeBorder(Palette.grey, lineWidth: 2) }
                     .overlay { Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Palette.faint) }
                     .frame(width: 24, height: 24)
-                    .accessibilityLabel(session.inUse ? "In use — cannot be moved" : "Cannot be moved yet")
+                    .accessibilityLabel(session.inUse ? String(localized: "In use — cannot be moved") : String(localized: "Cannot be moved yet"))
             } else {
-                SelectionBox(ids: ids, label: "Select conversation: \(info?.displayTitle ?? session.sessionID)", round: true)
+                SelectionBox(ids: ids, label: String(localized: "Select conversation: \(info?.displayTitle ?? session.sessionID)"), round: true)
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 6) {
@@ -221,7 +221,7 @@ private struct SessionBubbleRow: View {
                     HStack(spacing: 5) {
                         Image(systemName: "arrowtriangle.right.fill").font(.system(size: 7))
                             .rotationEffect(.degrees(showsFiles ? 90 : 0))
-                        Text(showsFiles ? "Hide files" : session.fileCount == 1 ? "1 file moves with it" : "\(session.fileCount.formatted()) files move with it")
+                        Text(showsFiles ? String(localized: "Hide files") : session.fileCount == 1 ? String(localized: "1 file moves with it") : String(localized: "\(session.fileCount.formatted()) files move with it"))
                     }
                     .font(.system(size: 12)).foregroundStyle(Palette.muted)
                     .padding(.horizontal, 8).frame(height: 24).contentShape(.rect)
@@ -243,7 +243,7 @@ private struct SessionBubbleRow: View {
 
     private func bubbleText(_ info: SessionInfo?, locked: Bool, on: Bool) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(info?.displayTitle ?? "Title unavailable").lineSpacing(4)
+            Text(info?.displayTitle ?? String(localized: "Title unavailable")).lineSpacing(4)
                 .foregroundStyle(locked ? Palette.muted : Palette.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if let notice = info?.titleNotice {
@@ -264,10 +264,10 @@ private struct SessionBubbleRow: View {
     }
 
     private func meta(_ info: SessionInfo?) -> String {
-        var parts = [session.modifiedAt?.clock ?? "Unknown time", String(session.sessionID.prefix(8))]
-        if info?.isSubagent == true || (session.parts[.subagents]?.count ?? 0) > 0 { parts.append("Subagent") }
-        if session.inUse { parts.append("in use") }
-        else if ids.isEmpty { parts.append("needs a known date and 24 quiet hours") }
+        var parts = [session.modifiedAt?.clock ?? String(localized: "Unknown time"), String(session.sessionID.prefix(8))]
+        if info?.isSubagent == true || (session.parts[.subagents]?.count ?? 0) > 0 { parts.append(String(localized: "Subagent")) }
+        if session.inUse { parts.append(String(localized: "in use")) }
+        else if ids.isEmpty { parts.append(String(localized: "needs a known date and 24 quiet hours")) }
         return parts.joined(separator: " · ")
     }
 }
@@ -295,7 +295,7 @@ private struct SessionPartTile: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(kind.displayName).font(.system(size: 12, weight: .semibold))
-                Text((total.count > 1 ? "\(total.count.formatted()) files · " : "") + total.bytes.fileSize)
+                Text(total.count > 1 ? String(localized: "\(total.count) files · \(total.bytes.fileSize)") : total.bytes.fileSize)
                     .font(.system(size: 11)).foregroundStyle(Palette.muted)
             }
         }

@@ -138,14 +138,14 @@ final class AppModel {
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
         panel.showsHiddenFiles = true
-        panel.prompt = "Grant Access"
+        panel.prompt = String(localized: "Grant Access")
         if let candidate {
             panel.message =
-                "Select the “\(candidate.lastPathComponent)” folder in your home folder, then click Grant Access. Only this folder will be scanned."
+                String(localized: "Select the “\(candidate.lastPathComponent)” folder in your home folder, then click Grant Access. Only this folder will be scanned.")
             // Open at the parent so the folder itself is visible and selectable.
             panel.directoryURL = candidate.deletingLastPathComponent()
         } else {
-            panel.message = "Select the \(agent.displayName) data folder. Only this folder will be scanned."
+            panel.message = String(localized: "Select the \(agent.displayName) data folder. Only this folder will be scanned.")
         }
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
@@ -153,12 +153,12 @@ final class AppModel {
             try bookmarks.add(
                 url: url, agent: agent, existing: roots.filter { $0.id != rootID }.compactMap(\.url), replacing: rootID)
         } catch {
-            folderNotice = FolderNotice(isError: true, title: "Folder Not Added", message: error.message)
+            folderNotice = FolderNotice(isError: true, title: String(localized: "Folder Not Added"), message: error.message)
             return
         }
         folderNotice = FolderNotice(
-            isError: false, title: "\(agent.displayName) Folder Added",
-            message: "Access to \(RealHome.abbreviate(url)) was granted. Run a scan to see its storage.")
+            isError: false, title: String(localized: "\(agent.displayName) Folder Added"),
+            message: String(localized: "Access to \(RealHome.abbreviate(url)) was granted. Run a scan to see its storage."))
         invalidateResults()
         reloadRoots()
     }
@@ -168,7 +168,7 @@ final class AppModel {
         do {
             try bookmarks.remove(id: id)
         } catch {
-            folderNotice = FolderNotice(isError: true, title: "Folder Not Removed", message: error.message)
+            folderNotice = FolderNotice(isError: true, title: String(localized: "Folder Not Removed"), message: error.message)
         }
         invalidateResults()
         reloadRoots()
@@ -396,11 +396,11 @@ final class AppModel {
     /// Puts one moved group back. Returns a message when nothing, or not everything, was restored.
     func restore(groupID: String, in batchID: UUID) -> String? {
         guard !isScanning, cleanup == nil, let index = restoreBatches.firstIndex(where: { $0.id == batchID })
-        else { return "Wait for the current scan or cleanup to finish." }
+        else { return String(localized: "Wait for the current scan or cleanup to finish.") }
         let batch = restoreBatches[index]
         let items = batch.items.filter { $0.groupID == groupID }
         guard let root = grantedRoots.first(where: { $0.id == items.first?.rootID }) else {
-            return "The folder these items came from is no longer granted. Put them back from the Trash in Finder."
+            return String(localized: "The folder these items came from is no longer granted. Put them back from the Trash in Finder.")
         }
         let access = ScopedAccess(urls: [root.url])
         defer { access.stop() }

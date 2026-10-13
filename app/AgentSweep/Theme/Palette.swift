@@ -163,7 +163,7 @@ struct SelectionBox: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppModel.self) private var model
     let ids: Set<CleanupGroup.ID>
-    var label = "Select to move to the Trash"
+    var label = String(localized: "Select to move to the Trash")
     /// Conversations use a 24pt circle, file trees an 18pt square.
     var round = false
     var accent = Palette.check
@@ -192,7 +192,7 @@ struct SelectionBox: View {
         .buttonStyle(.plain)
         .disabled(ids.isEmpty || model.isScanning || model.cleanup != nil)
         .accessibilityLabel(label)
-        .accessibilityValue(ticked == 0 ? "Not selected" : ticked == ids.count ? "Selected" : "Partly selected")
+        .accessibilityValue(ticked == 0 ? String(localized: "Not selected") : ticked == ids.count ? String(localized: "Selected") : String(localized: "Partly selected"))
         .help(label)
     }
 }
@@ -201,7 +201,7 @@ extension Date {
     var dayStamp: String { formatted(Date.FormatStyle().year().month(.twoDigits).day(.twoDigits)) }
     /// "Oct 3", or "Today".
     var shortDay: String {
-        Calendar.current.isDateInToday(self) ? "Today" : formatted(.dateTime.month(.abbreviated).day())
+        Calendar.current.isDateInToday(self) ? String(localized: "Today") : formatted(.dateTime.month(.abbreviated).day())
     }
     var clock: String { formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) }
 }

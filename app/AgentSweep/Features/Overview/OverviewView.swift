@@ -40,9 +40,9 @@ struct OverviewView: View {
     }
 
     private func partialNote(_ completion: ScanCompletion) -> String {
-        var note = completion == .cancelled ? "The scan was cancelled, so results cover only what was read." : "Results cover only the folders that could be read."
+        var note = completion == .cancelled ? String(localized: "The scan was cancelled, so results cover only what was read.") : String(localized: "Results cover only the folders that could be read.")
         if case .incomplete(let reasons) = completion { note += " " + reasons.map(\.message).joined(separator: " ") }
-        return note + " Totals are partial, and anything depending on unread items is not offered for cleanup."
+        return note + String(localized: " Totals are partial, and anything depending on unread items is not offered for cleanup.")
     }
 }
 
@@ -74,16 +74,16 @@ private struct ScanStatusRow: View {
     private var status: (text: String, detail: String, dot: Color, ink: Color) {
         guard let date = model.lastScanAt, !model.lastCompletion.isEmpty else {
             return (
-                "Ready to scan", model.grantedRoots.isEmpty ? "Select at least one agent folder first" : "Scan to see what your agents are keeping",
+                String(localized: "Ready to scan"), model.grantedRoots.isEmpty ? String(localized: "Select at least one agent folder first") : String(localized: "Scan to see what your agents are keeping"),
                 Palette.grey, Palette.ink
             )
         }
-        let when = Calendar.current.isDateInToday(date) ? "Today \(date.clock)" : "\(date.shortDay) \(date.clock)"
-        let amount = "\(model.results.total().bytes.fileSize) in \(model.results.aggregatedCount.formatted()) files"
+        let when = Calendar.current.isDateInToday(date) ? String(localized: "Today \(date.clock)") : "\(date.shortDay) \(date.clock)"
+        let amount = String(localized: "\(model.results.total().bytes.fileSize) in \(model.results.aggregatedCount.formatted()) files")
         switch completion {
-        case .complete: return ("Scan complete", "\(when) · \(amount)", Palette.green, Palette.okInk)
-        case .cancelled: return ("Scan cancelled", "\(when) · partial results: \(amount)", Palette.orange, Palette.warnInk)
-        case .incomplete: return ("Scan incomplete", "\(when) · partial results: \(amount)", Palette.orange, Palette.warnInk)
+        case .complete: return (String(localized: "Scan complete"), "\(when) · \(amount)", Palette.green, Palette.okInk)
+        case .cancelled: return (String(localized: "Scan cancelled"), String(localized: "\(when) · partial results: \(amount)"), Palette.orange, Palette.warnInk)
+        case .incomplete: return (String(localized: "Scan incomplete"), String(localized: "\(when) · partial results: \(amount)"), Palette.orange, Palette.warnInk)
         }
     }
 }
@@ -112,7 +112,7 @@ private struct Headline: View {
 private struct FirstRunIntro: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Headline(lead: "Choose your agents’ folders", rest: "to see what they are keeping.")
+            Headline(lead: String(localized: "Choose your agents’ folders"), rest: String(localized: "to see what they are keeping."))
             Text("Agent Sweep only reads the folders you pick, never sends anything off this Mac, and only ever moves files to the Trash. Select each folder below — they are hidden, so the picker opens right inside your home folder.")
                 .font(.system(size: 16)).foregroundStyle(Palette.body).lineSpacing(5)
                 .fixedSize(horizontal: false, vertical: true)
@@ -133,9 +133,9 @@ private struct KeepDaysSection: View {
         let scanned = !model.lastCompletion.isEmpty && !model.isScanning
         VStack(alignment: .leading, spacing: 18) {
             if keepDays <= 1 {
-                Headline(lead: "Sweep", chip: "every", rest: "conversation older than 24 hours.")
+                Headline(lead: String(localized: "Sweep"), chip: String(localized: "every"), rest: String(localized: "conversation older than 24 hours."))
             } else {
-                Headline(lead: "Keep the last", chip: "\(keepDays) days", rest: "of conversations. Sweep the rest.")
+                Headline(lead: String(localized: "Keep the last"), chip: String(localized: "\(keepDays) days"), rest: String(localized: "of conversations. Sweep the rest."))
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 20) {
@@ -190,7 +190,7 @@ private struct KeepDaysSection: View {
                 HStack(spacing: 6) {
                     ForEach([7, 30, 90, 1], id: \.self) { days in
                         let on = keepDays == days
-                        Button(days == 1 ? "All" : "\(days) days") { keepDays = days }
+                        Button(days == 1 ? String(localized: "All") : String(localized: "\(days) days")) { keepDays = days }
                             .buttonStyle(.plain)
                             .fontWeight(.semibold)
                             .foregroundStyle(on ? Palette.paper : Palette.ink)
@@ -201,17 +201,17 @@ private struct KeepDaysSection: View {
                             .contentShape(.capsule)
                             .disabled(!estimate.canAdjustDays || days > estimate.maximumKeepDays || !scanned)
                             .accessibilityAddTraits(on ? .isSelected : [])
-                            .help(days == 1 ? "All conversations older than 24 hours" : "Keep the last \(days) days")
+                            .help(days == 1 ? String(localized: "All conversations older than 24 hours") : String(localized: "Keep the last \(days) days"))
                     }
                 }
                 .accessibilityElement(children: .contain).accessibilityLabel("Presets")
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(scanned ? "\(estimate.bytes.fileSize) estimated" : "—")
+                    Text(scanned ? String(localized: "\(estimate.bytes.fileSize) estimated") : "—")
                         .font(.system(size: 24, weight: .heavy)).tracking(-0.5).monospacedDigit()
                     Text(scanned
-                        ? "\(estimate.conversations.count.formatted()) conversations + \(estimate.safeFiles.bytes.fileSize) safe to remove"
-                        : "Appears when the scan finishes")
+                        ? String(localized: "\(estimate.conversations.count.formatted()) conversations + \(estimate.safeFiles.bytes.fileSize) safe to remove")
+                        : String(localized: "Appears when the scan finishes"))
                         .foregroundStyle(Palette.muted)
                 }
                 Button("Move to Trash…", systemImage: "trash") { model.reviewSweep(keepDays: keepDays) }
@@ -266,7 +266,7 @@ private struct ConversationHistogram: View {
                     let week = weeks[index]
                     VStack(spacing: 1) {
                         Text(period(week)).fontWeight(.semibold)
-                        Text("\(week.total.bytes.fileSize) · \(week.total.count.formatted()) conversation\(week.total.count == 1 ? "" : "s")")
+                        Text("\(week.total.count) conversations · \(week.total.bytes.fileSize)")
                             .foregroundStyle(Palette.muted)
                     }
                     .font(.system(size: 12)).monospacedDigit().fixedSize()
@@ -283,7 +283,7 @@ private struct ConversationHistogram: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Conversation size by week, oldest to newest")
-        .accessibilityValue(weeks.map { "\($0.week) weeks ago: \($0.total.count) conversations" }.joined(separator: ", "))
+        .accessibilityValue(weeks.map { String(localized: "\($0.week) weeks ago: \($0.total.count) conversations") }.joined(separator: ", "))
     }
 
     /// "Sep 28 – Oct 5". The last of 26 bars also holds everything older.
@@ -291,8 +291,8 @@ private struct ConversationHistogram: View {
         let end = Date().addingTimeInterval(-Double(week.week) * 7 * 86_400)
         let start = end.addingTimeInterval(-7 * 86_400)
         let day = Date.FormatStyle.dateTime.month(.abbreviated).day()
-        if week.week == 25 { return "Before \(end.formatted(day))" }
-        return "\(start.formatted(day)) – \(week.week == 0 ? "Today" : end.formatted(day))"
+        if week.week == 25 { return String(localized: "Before \(end.formatted(day))") }
+        return "\(start.formatted(day)) – \(week.week == 0 ? String(localized: "Today") : end.formatted(day))"
     }
 }
 
@@ -343,7 +343,7 @@ struct FolderAccessSection: View {
         .paperCard(ring: firstRun ? Palette.lime : Palette.ring, lineWidth: firstRun ? 2 : 1)
         .disabled(model.cleanup != nil)
         .confirmationDialog(
-            "Change \(changing?.url.map(RealHome.abbreviate) ?? "this folder")?",
+            "Change \(changing?.url.map(RealHome.abbreviate) ?? String(localized: "this folder"))?",
             isPresented: Binding(get: { changing != nil }, set: { if !$0 { changing = nil } }), presenting: changing
         ) { root in
             Button("Select Another Folder…") { model.addFolder(for: root.agent, replacing: root.id) }
@@ -369,40 +369,40 @@ struct FolderAccessSection: View {
                 let path = AgentFolders.suggested(for: agent)
                 rows.append(Row(
                     id: agent.rawValue, agent: agent.displayName, path: path ?? "—",
-                    status: found ? "Found — access not granted" : "Access not granted",
+                    status: found ? String(localized: "Found — access not granted") : String(localized: "Access not granted"),
                     statusColor: Palette.warnInk, dot: found ? Palette.orange : Palette.grey,
-                    action: path.map { "Select \($0)…" } ?? "Select Folder…", prominent: true
+                    action: path.map { String(localized: "Select \($0)…") } ?? String(localized: "Select Folder…"), prominent: true
                 ) { model.addFolder(for: agent) })
             }
             for (index, root) in roots.enumerated() {
-                let path = root.url.map(RealHome.abbreviate) ?? AgentFolders.suggested(for: agent) ?? "Unavailable folder"
+                let path = root.url.map(RealHome.abbreviate) ?? AgentFolders.suggested(for: agent) ?? String(localized: "Unavailable folder")
                 let size = index == 0 && model.lastCompletion[agent] != nil ? model.results.total(agent: agent).bytes.fileSize : ""
                 switch root.status {
                 case .needsReselect(let message):
                     rows.append(Row(
                         id: root.id.uuidString, agent: agent.displayName, path: path, status: message,
-                        statusColor: Palette.danger, dot: Palette.dangerDot, action: "Select Again…", prominent: true
+                        statusColor: Palette.danger, dot: Palette.dangerDot, action: String(localized: "Select Again…"), prominent: true
                     ) { model.addFolder(for: agent, replacing: root.id) })
                 case .granted(let detected):
-                    var status = ("Access granted", Palette.okInk, Palette.green)
+                    var status = (String(localized: "Access granted"), Palette.okInk, Palette.green)
                     if !detected {
-                        status = ("Not an agent data folder — not scanned", Palette.warnInk, Palette.orange)
+                        status = (String(localized: "Not an agent data folder — not scanned"), Palette.warnInk, Palette.orange)
                     } else if case .scanning(let agents, _) = model.scanState, agents.contains(agent) {
-                        status = ("Scanning…", Palette.body, Palette.green)
+                        status = (String(localized: "Scanning…"), Palette.body, Palette.green)
                     } else if let completion = model.lastCompletion[agent], completion != .complete {
-                        status = ("Scanned · partial results", Palette.warnInk, Palette.orange)
+                        status = (String(localized: "Scanned · partial results"), Palette.warnInk, Palette.orange)
                     }
                     rows.append(Row(
                         id: root.id.uuidString, agent: agent.displayName, path: path, status: status.0,
-                        statusColor: status.1, dot: status.2, size: size, action: "Change…"
+                        statusColor: status.1, dot: status.2, size: size, action: String(localized: "Change…")
                     ) { changing = root })
                 }
             }
         }
         rows.append(Row(
-            id: "other", agent: "Other folder", path: "—",
-            status: model.grantedRoots.isEmpty ? "Not found? Add any agent folder by hand" : "Add another agent folder, e.g. a second CODEX_HOME",
-            statusColor: Palette.muted, dot: Palette.grey, action: "Add Folder…"
+            id: "other", agent: String(localized: "Other folder"), path: "—",
+            status: model.grantedRoots.isEmpty ? String(localized: "Not found? Add any agent folder by hand") : String(localized: "Add another agent folder, e.g. a second CODEX_HOME"),
+            statusColor: Palette.muted, dot: Palette.grey, action: String(localized: "Add Folder…")
         ) { addsFolder = true })
         return rows
     }
@@ -411,9 +411,9 @@ struct FolderAccessSection: View {
 extension ScanStopReason {
     var message: String {
         switch self {
-        case .itemLimit(let limit): "Stopped after \(limit.formatted()) items."
-        case .unreadableEntries(let count): "\(count.formatted()) items could not be read."
-        case .enumerationFailed: "A folder could not be scanned. Reselect it if access has expired."
+        case .itemLimit(let limit): String(localized: "Stopped after \(limit.formatted()) items.")
+        case .unreadableEntries(let count): String(localized: "\(count.formatted()) items could not be read.")
+        case .enumerationFailed: String(localized: "A folder could not be scanned. Reselect it if access has expired.")
         }
     }
 }

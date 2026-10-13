@@ -11,10 +11,10 @@ struct FileDetailPopover: View {
 
     private var badge: (title: String, fill: Color, ink: Color) {
         switch safety {
-        case .safe: ("Safe to remove", ItemKind.safe.tint, Palette.limeInk)
-        case .unknown: ("Not verified", ItemKind.unverified.tint, Palette.purpleInk)
-        case .inUse: ("Kept · In use", Palette.chip, Palette.body)
-        case .protected, .review: ("Kept", Palette.chip, Palette.body)
+        case .safe: (String(localized: "Safe to remove"), ItemKind.safe.tint, Palette.limeInk)
+        case .unknown: (String(localized: "Not verified"), ItemKind.unverified.tint, Palette.purpleInk)
+        case .inUse: (String(localized: "Kept · In use"), Palette.chip, Palette.body)
+        case .protected, .review: (String(localized: "Kept"), Palette.chip, Palette.body)
         }
     }
 
@@ -33,11 +33,11 @@ struct FileDetailPopover: View {
             Text(badge.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(badge.ink)
                 .padding(.horizontal, 9).padding(.vertical, 3).background(badge.fill, in: .rect(cornerRadius: 9))
             Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 6) {
-                field("Path") { Text(RealHome.abbreviate(artifact.url)).font(.system(size: 12, design: .monospaced)) }
-                field("Modified") { Text(artifact.modifiedAt?.formatted(date: .abbreviated, time: .shortened) ?? "—") }
-                field("Size") { Text(artifact.sizeBytes.fileSize) }
-                field("Rule") { Text(artifact.classification.ruleID).font(.system(size: 12, design: .monospaced)) }
-                field("Moves as") { Text(moveUnit) }
+                field(String(localized: "Path")) { Text(RealHome.abbreviate(artifact.url)).font(.system(size: 12, design: .monospaced)) }
+                field(String(localized: "Modified")) { Text(artifact.modifiedAt?.formatted(date: .abbreviated, time: .shortened) ?? "—") }
+                field(String(localized: "Size")) { Text(artifact.sizeBytes.fileSize) }
+                field(String(localized: "Rule")) { Text(artifact.classification.ruleID).font(.system(size: 12, design: .monospaced)) }
+                field(String(localized: "Moves as")) { Text(moveUnit) }
             }
             .font(.system(size: 13))
             Text("\(artifact.classification.reason) \(activityText)")
@@ -64,19 +64,19 @@ struct FileDetailPopover: View {
     }
 
     private var moveUnit: String {
-        guard safety == .safe || safety == .unknown else { return "Never moved" }
+        guard safety == .safe || safety == .unknown else { return String(localized: "Never moved") }
         let components = artifact.relativePath.split(separator: "/").map(String.init)
         let directory = AgentProviders.all[artifact.agent]?.cleanupDirectory(for: artifact.classification, components: components)
-        return directory.map { $0.joined(separator: "/") + "/ (whole folder)" } ?? "This file only"
+        return directory.map { $0.joined(separator: "/") + String(localized: "/ (whole folder)") } ?? String(localized: "This file only")
     }
 
     private var activityText: String {
         switch artifact.activity {
-        case .active: "Changed recently, or the agent holds a lock on it. It cannot be moved yet."
+        case .active: String(localized: "Changed recently, or the agent holds a lock on it. It cannot be moved yet.")
         case .notApplicable:
             artifact.classification.quietPeriod == nil
-                ? "No activity check applies to this item."
-                : "Unchanged for the required quiet period, and no lock is held. This does not prove the agent has quit."
+                ? String(localized: "No activity check applies to this item.")
+                : String(localized: "Unchanged for the required quiet period, and no lock is held. This does not prove the agent has quit.")
         }
     }
 }

@@ -6,10 +6,10 @@ enum AgentTab: String, CaseIterable, Identifiable {
     var id: Self { self }
     var title: String {
         switch self {
-        case .conversations: "Conversations"
-        case .safe: "Safe to remove"
-        case .unknown: "Not verified"
-        case .kept: "Kept"
+        case .conversations: String(localized: "Conversations")
+        case .safe: String(localized: "Safe to remove")
+        case .unknown: String(localized: "Not verified")
+        case .kept: String(localized: "Kept")
         }
     }
     var safeties: Set<SafetyLevel> {
@@ -58,14 +58,14 @@ struct AgentDetailView: View {
                 Text(bytes.fileSize).font(.system(size: 16, weight: .bold)).monospacedDigit()
                 Text(summary(picked)).foregroundStyle(Palette.muted).lineLimit(1)
                 Spacer()
-                Button(model.isScanning(agent) ? "Cancel Scan" : "Rescan", systemImage: model.isScanning(agent) ? "stop.circle" : "arrow.clockwise") {
+                Button(model.isScanning(agent) ? String(localized: "Cancel Scan") : String(localized: "Rescan"), systemImage: model.isScanning(agent) ? "stop.circle" : "arrow.clockwise") {
                     if model.isScanning(agent) { model.cancelScan() } else { model.startScan(agents: [agent]) }
                 }
                 .buttonStyle(SweepButtonStyle(padding: 14))
                 .disabled(!model.isScanning(agent) && !model.canScan(agent))
-                .accessibilityLabel(model.isScanning(agent) ? "Cancel Scan" : "Rescan \(agent.displayName)")
+                .accessibilityLabel(model.isScanning(agent) ? String(localized: "Cancel Scan") : String(localized: "Rescan \(agent.displayName)"))
                 let selected = model.cleanupSelection(for: agent).count
-                Button(selected > 0 ? "Move \(selected) Selected to Trash…" : "Move to Trash…", systemImage: "trash") {
+                Button(selected > 0 ? String(localized: "Move \(selected) Selected to Trash…") : String(localized: "Move to Trash…"), systemImage: "trash") {
                     model.reviewCleanup(for: agent)
                 }
                 .buttonStyle(SweepButtonStyle(prominent: true))
@@ -82,7 +82,7 @@ struct AgentDetailView: View {
                 }
                 .padding(.horizontal, 44).padding(.bottom, 14)
             } else if let completion = model.lastCompletion[agent], completion != .complete {
-                WarningBanner(text: "Partial results — unscanned or unreadable files are excluded.")
+                WarningBanner(text: String(localized: "Partial results — unscanned or unreadable files are excluded."))
                     .padding(.horizontal, 40).padding(.bottom, 14)
             }
             if model.lastCompletion[agent] == nil && !model.isScanning(agent) {
@@ -139,8 +139,10 @@ struct AgentDetailView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityValue("\(total.count.formatted()) items, \(total.bytes.fileSize)\(picked > 0 ? ", \(picked) selected" : "")")
-        .help("\(total.count.formatted()) \(candidate == .conversations ? "conversations" : "files") · \(total.bytes.fileSize)")
+        .accessibilityValue("\(total.count.formatted()) items, \(total.bytes.fileSize)\(picked > 0 ? String(localized: ", \(picked) selected") : "")")
+        .help(candidate == .conversations
+            ? String(localized: "\(total.count) conversations · \(total.bytes.fileSize)")
+            : String(localized: "\(total.count) files · \(total.bytes.fileSize)"))
     }
 
     /// What is ticked for this agent, per tab: conversations, then listed Safe and Not verified files.
@@ -164,12 +166,17 @@ struct AgentDetailView: View {
     }
 
     private func summary(_ picked: [AgentTab: ScanTotal]) -> String {
-        func part(_ tab: AgentTab, _ noun: String) -> String? {
+        func part(_ tab: AgentTab) -> String? {
             guard let count = picked[tab]?.count, count > 0 else { return nil }
-            return "\(count.formatted()) \(noun)\(count == 1 ? "" : "s")"
+            switch tab {
+            case .conversations: return String(localized: "\(count) conversations")
+            case .safe: return String(localized: "\(count) safe files")
+            case .unknown: return String(localized: "\(count) unverified files")
+            case .kept: return nil
+            }
         }
-        let parts = [part(.conversations, "conversation"), part(.safe, "safe file"), part(.unknown, "unverified file")].compactMap { $0 }
-        return parts.isEmpty ? "Nothing selected" : parts.joined(separator: " + ")
+        let parts = [part(.conversations), part(.safe), part(.unknown)].compactMap { $0 }
+        return parts.isEmpty ? String(localized: "Nothing selected") : parts.joined(separator: " + ")
     }
 
     private func total(for tab: AgentTab) -> ScanTotal {

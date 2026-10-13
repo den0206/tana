@@ -51,7 +51,7 @@ private struct FolderNoticeSheet: View {
                 .foregroundStyle(notice.isError ? Palette.danger : Palette.okInk)
                 .frame(width: 48, height: 48)
                 .background(notice.isError ? Color(hex: 0xfdecea) : Palette.okFill, in: .circle)
-                .accessibilityLabel(notice.isError ? "Failed" : "Done")
+                .accessibilityLabel(notice.isError ? String(localized: "Failed") : String(localized: "Done"))
                 .padding(.bottom, 4)
             Text(notice.title).font(.system(size: 17, weight: .bold)).multilineTextAlignment(.center)
             Text(notice.message).font(.system(size: 13)).foregroundStyle(Palette.body).lineSpacing(3)
@@ -83,13 +83,13 @@ private struct SidebarView: View {
             }
             .padding(.horizontal, 10)
             .padding(.bottom, 22)
-            link("Overview", .overview)
+            link(String(localized: "Overview"), .overview)
             ForEach(AgentID.allCases) { agent in
                 // Before any folder is granted the agent pages have nothing to show.
                 link(agent.displayName, .agent(agent), color: model.grantedRoots.isEmpty ? Palette.disabled : Palette.ink)
             }
             Spacer(minLength: 0)
-            link("Recently moved", .recentlyMoved, color: Palette.muted)
+            link(String(localized: "Recently moved"), .recentlyMoved, color: Palette.muted)
         }
         .padding(.horizontal, 14)
         // Clears the window buttons.

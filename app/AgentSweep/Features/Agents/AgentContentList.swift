@@ -51,8 +51,8 @@ struct AgentContentList: View {
                         ForEach(rows) { row in treeRow(row) }
                         if total.count != retained.count || rows.isEmpty {
                             Text(total.count > retained.count
-                                ? "\((total.count - retained.count).formatted()) smaller files are not listed one by one. Totals include them."
-                                : "Nothing here.")
+                                ? String(localized: "\((total.count - retained.count).formatted()) smaller files are not listed one by one. Totals include them.")
+                                : String(localized: "Nothing here."))
                                 .font(.system(size: 12)).foregroundStyle(Palette.faint)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 24).frame(height: 38)
@@ -78,12 +78,12 @@ struct AgentContentList: View {
         switch tab {
         case .safe:
             agent == .codex
-                ? "Codex recreates these or no longer needs them. Old releases are picked by version; everything else has been unchanged for 7+ days. Nothing is selected for you — tick what you want to move."
-                : "\(agent.displayName) recreates these or no longer needs them, and they have been unchanged for 7+ days. Nothing is selected for you — tick what you want to move."
+                ? String(localized: "Codex recreates these or no longer needs them. Old releases are picked by version; everything else has been unchanged for 7+ days. Nothing is selected for you — tick what you want to move.")
+                : String(localized: "\(agent.displayName) recreates these or no longer needs them, and they have been unchanged for 7+ days. Nothing is selected for you — tick what you want to move.")
         case .unknown:
-            "No rule describes these files, so nothing here is selected for you. Tick a file only if you know what it is — you will be asked to confirm before it moves."
+            String(localized: "No rule describes these files, so nothing here is selected for you. Tick a file only if you know what it is — you will be asked to confirm before it moves.")
         default:
-            "These always stay. Agent Sweep never moves settings, credentials, databases, shared history or anything in use."
+            String(localized: "These always stay. Agent Sweep never moves settings, credentials, databases, shared history or anything in use.")
         }
     }
 
@@ -91,7 +91,7 @@ struct AgentContentList: View {
         func leaf(_ artifact: Artifact, dropping prefix: String) -> Node {
             Node(
                 id: artifact.id, name: String(artifact.relativePath.dropFirst(prefix.count)),
-                note: tab == .kept ? (model.displaySafety(for: artifact) == .inUse ? "in use" : artifact.classification.category.displayName.lowercased()) : "",
+                note: tab == .kept ? (model.displaySafety(for: artifact) == .inUse ? String(localized: "in use") : artifact.classification.category.displayName.lowercased()) : "",
                 files: [artifact], artifact: artifact)
         }
         // Files that move as one unit (a release, an orphaned conversation's folder) fold into one row.
@@ -137,7 +137,7 @@ struct AgentContentList: View {
                     Image(systemName: "arrowtriangle.right.fill").font(.system(size: 8)).foregroundStyle(Palette.muted)
                         .rotationEffect(.degrees(open ? 90 : 0)).frame(width: 20, height: 20).contentShape(.rect)
                 }
-                .buttonStyle(.plain).accessibilityLabel(open ? "Collapse" : "Expand")
+                .buttonStyle(.plain).accessibilityLabel(open ? String(localized: "Collapse") : String(localized: "Expand"))
             } else {
                 Color.clear.frame(width: 20, height: 20)
             }
@@ -146,7 +146,7 @@ struct AgentContentList: View {
                     .accessibilityLabel("Cannot be moved")
             } else {
                 SelectionBox(
-                    ids: ids, label: isFolder ? "Select listed items in \(node.name)" : "Select \(node.name)",
+                    ids: ids, label: isFolder ? String(localized: "Select listed items in \(node.name)") : String(localized: "Select \(node.name)"),
                     accent: tab == .unknown ? Palette.purpleCheck : Palette.check)
             }
             Image(systemName: isFolder ? "folder.fill" : "doc")
@@ -160,8 +160,8 @@ struct AgentContentList: View {
                         .lineLimit(1).truncationMode(.middle)
                 }
                 .buttonStyle(.plain)
-                .help(isFolder ? node.name : "Show details: \(node.name)")
-                Text(isFolder ? "\(node.files.count.formatted()) files" : node.note)
+                .help(isFolder ? node.name : String(localized: "Show details: \(node.name)"))
+                Text(isFolder ? String(localized: "\(node.files.count.formatted()) files") : node.note)
                     .font(.system(size: 12)).foregroundStyle(Palette.faint).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

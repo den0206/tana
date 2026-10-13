@@ -17,23 +17,23 @@ enum BookmarkError: Error {
     var message: String {
         switch self {
         case .notAgentFolder(let expected, let looksLike): Self.notAgentFolderMessage(expected, looksLike)
-        case .stale: "The folder moved or changed. Select it again."
-        case .unresolvable: "The folder can no longer be found. Select it again."
-        case .accessDenied: "Access was denied. Select the folder again."
-        case .invalid(.overlapsExistingRoot): "This folder is the same as, inside, or contains a folder already added."
-        case .invalid(.tooManyRoots): "Too many folders are registered."
-        case .invalid(.symbolicLink): "Select the real folder, not a symbolic link."
-        case .invalid(.notLocalInternalVolume): "Only folders on the internal disk are supported."
-        case .invalid(.cloudManaged): "Cloud-synced folders are not supported."
-        case .invalid(.notADirectory): "Select a folder."
-        case .invalid(.unreadable): "The folder could not be read."
+        case .stale: String(localized: "The folder moved or changed. Select it again.")
+        case .unresolvable: String(localized: "The folder can no longer be found. Select it again.")
+        case .accessDenied: String(localized: "Access was denied. Select the folder again.")
+        case .invalid(.overlapsExistingRoot): String(localized: "This folder is the same as, inside, or contains a folder already added.")
+        case .invalid(.tooManyRoots): String(localized: "Too many folders are registered.")
+        case .invalid(.symbolicLink): String(localized: "Select the real folder, not a symbolic link.")
+        case .invalid(.notLocalInternalVolume): String(localized: "Only folders on the internal disk are supported.")
+        case .invalid(.cloudManaged): String(localized: "Cloud-synced folders are not supported.")
+        case .invalid(.notADirectory): String(localized: "Select a folder.")
+        case .invalid(.unreadable): String(localized: "The folder could not be read.")
         }
     }
 
     private static func notAgentFolderMessage(_ expected: AgentID, _ looksLike: AgentID?) -> String {
-        let hint = looksLike.map { " It looks like the \($0.displayName) folder." } ?? ""
-        let folder = AgentFolders.suggested(for: expected).map { " Select \($0) instead." } ?? ""
-        return "This is not a \(expected.displayName) data folder.\(hint)\(folder)"
+        let hint = looksLike.map { String(localized: " It looks like the \($0.displayName) folder.") } ?? ""
+        let folder = AgentFolders.suggested(for: expected).map { String(localized: " Select \($0) instead.") } ?? ""
+        return String(localized: "This is not a \(expected.displayName) data folder.\(hint)\(folder)")
     }
 }
 

@@ -1,0 +1,946 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ is no longer in the Trash.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@はゴミ箱にありません。"
+          }
+        }
+      }
+    },
+    "A folder on the way to %@ is missing or is a link.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@までの途中のフォルダが存在しないか、リンクになっています。"
+          }
+        }
+      }
+    },
+    "A folder on the way to this item changed or became a link.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この項目までの途中のフォルダが変更されたか、リンクになりました。"
+          }
+        }
+      }
+    },
+    "Agent package": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントのパッケージ"
+          }
+        }
+      }
+    },
+    "An older daemon release. Codex runs the release referenced by `current`, keeps old ones after each update, and can download it again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "古いデーモンのリリースです。Codexはcurrentが参照するリリースを実行し、更新後も旧版を保持します。必要になれば再ダウンロードできます。"
+          }
+        }
+      }
+    },
+    "Attachments referenced by past Remote Control sessions.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去のRemote Controlの会話が参照する添付ファイルです。"
+          }
+        }
+      }
+    },
+    "Cache": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャッシュ"
+          }
+        }
+      }
+    },
+    "Cached copies, such as the changelog and model catalog, that Claude Code fetches again when missing.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更履歴やモデル一覧などのキャッシュです。なくなった場合はClaude Codeが再取得します。"
+          }
+        }
+      }
+    },
+    "Catalogs and tool lists fetched from the server. Codex fetches them again when they are missing or a few hours old.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバーから取得したカタログやツール一覧です。なくなった場合や数時間経過した場合はCodexが再取得します。"
+          }
+        }
+      }
+    },
+    "Codex database, including its WAL and shared-memory files.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codexのデータベースです。WALと共有メモリのファイルも含みます。"
+          }
+        }
+      }
+    },
+    "Codex package management files.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codexのパッケージ管理ファイルです。"
+          }
+        }
+      }
+    },
+    "Configuration": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定"
+          }
+        }
+      }
+    },
+    "Configuration or its backup.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定ファイルまたはそのバックアップです。"
+          }
+        }
+      }
+    },
+    "Configuration, its backup, or installation metadata.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定ファイル、バックアップ、またはインストール情報です。"
+          }
+        }
+      }
+    },
+    "Connection state that may contain secrets. Contents are never opened.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "秘密情報を含む可能性がある接続状態です。内容は開きません。"
+          }
+        }
+      }
+    },
+    "Conversation": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話"
+          }
+        }
+      }
+    },
+    "Conversation could not be read": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話を読み取れませんでした"
+          }
+        }
+      }
+    },
+    "Conversation transcript. Removing it loses the conversation and the ability to resume it.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話の本文です。削除すると会話が失われ、再開できなくなります。"
+          }
+        }
+      }
+    },
+    "Conversation without user text": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ユーザーの発言がない会話"
+          }
+        }
+      }
+    },
+    "Credential": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "認証情報"
+          }
+        }
+      }
+    },
+    "Credentials. Contents are never opened.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "認証情報です。内容は開きません。"
+          }
+        }
+      }
+    },
+    "Database": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データベース"
+          }
+        }
+      }
+    },
+    "Debug logs written while debug logging was on. Nothing reads them back.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバッグログの記録が有効な間に作成されたログです。後から読み込まれることはありません。"
+          }
+        }
+      }
+    },
+    "Earlier copies of Claude Code configuration. Protected here until cleanup is verified.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Codeの設定の過去のコピーです。整理の安全性が確認できるまでは保護します。"
+          }
+        }
+      }
+    },
+    "Edit checkpoints for one session. Removing them loses rewind for that session.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話ごとの編集チェックポイントです。削除すると、その会話の巻き戻しができなくなります。"
+          }
+        }
+      }
+    },
+    "Empty Git staging repository left by one Git command. It holds no data, and Codex removes it itself when the command ends normally.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gitコマンドが残した空の一時リポジトリです。データは含まず、正常終了時はCodex自身が削除します。"
+          }
+        }
+      }
+    },
+    "File history": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイル履歴"
+          }
+        }
+      }
+    },
+    "Generated images": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成画像"
+          }
+        }
+      }
+    },
+    "History": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴"
+          }
+        }
+      }
+    },
+    "History or index shared by all threads.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての会話で共有する履歴またはインデックスです。"
+          }
+        }
+      }
+    },
+    "Images generated in one thread. They cannot be regenerated.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話内で生成された画像です。再生成できません。"
+          }
+        }
+      }
+    },
+    "In Use": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用中"
+          }
+        }
+      }
+    },
+    "Installed or user-authored extensions.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストール済み、またはユーザーが作成した拡張機能です。"
+          }
+        }
+      }
+    },
+    "Installed plugins, skills, or rules.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストール済みのプラグイン、スキル、ルールです。"
+          }
+        }
+      }
+    },
+    "Large pasted text used by recalled prompts. Removing it loses that text.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去のプロンプトが使う、貼り付けられた長いテキストです。削除すると、そのテキストが失われます。"
+          }
+        }
+      }
+    },
+    "Left by an older Claude Code version. Current versions no longer write or read it.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "古いClaude Codeが残したデータです。現在のバージョンは読み書きしません。"
+          }
+        }
+      }
+    },
+    "Left over from a conversation whose transcript no longer exists.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話本体がすでに存在しない会話の関連ファイルです。"
+          }
+        }
+      }
+    },
+    "Locks and control files used by running Codex processes.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行中のCodexプロセスが使うロックや制御ファイルです。"
+          }
+        }
+      }
+    },
+    "Log": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログ"
+          }
+        }
+      }
+    },
+    "Memories shared across threads.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複数の会話で共有するメモリです。"
+          }
+        }
+      }
+    },
+    "Memory": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモリ"
+          }
+        }
+      }
+    },
+    "No supported rule describes this item.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この項目に対応する判定ルールがありません。"
+          }
+        }
+      }
+    },
+    "Only part of the transcript could be inspected. Title information may be incomplete.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話ファイルの一部だけを調査しました。タイトル情報が不完全な可能性があります。"
+          }
+        }
+      }
+    },
+    "Other": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他"
+          }
+        }
+      }
+    },
+    "Other dedicated files": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他の専用ファイル"
+          }
+        }
+      }
+    },
+    "Per-process helper links and locks used by running Codex processes.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行中のCodexプロセスが使う、プロセスごとの補助リンクやロックです。"
+          }
+        }
+      }
+    },
+    "Plans written in plan mode. Claude Code does not need them, but you may still want to read them, so they are not offered for cleanup.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "計画モードで作成された計画です。Claude Codeには不要ですが、読み返す可能性があるため整理対象にはしません。"
+          }
+        }
+      }
+    },
+    "Plugin and marketplace sources that Codex keeps in sync for installed plugins.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストール済みプラグインのためにCodexが同期する、プラグインやマーケットプレイスのソースです。"
+          }
+        }
+      }
+    },
+    "Plugins / Skills": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プラグイン / スキル"
+          }
+        }
+      }
+    },
+    "Project memory shared across sessions.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複数の会話で共有するプロジェクトのメモリです。"
+          }
+        }
+      }
+    },
+    "Prompt history shared by all sessions.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての会話で共有するプロンプト履歴です。"
+          }
+        }
+      }
+    },
+    "Protected": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保護対象"
+          }
+        }
+      }
+    },
+    "Review Required": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要確認"
+          }
+        }
+      }
+    },
+    "Rollout": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話の記録"
+          }
+        }
+      }
+    },
+    "Runtime state": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行時の状態"
+          }
+        }
+      }
+    },
+    "Safe": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全"
+          }
+        }
+      }
+    },
+    "Session": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話"
+          }
+        }
+      }
+    },
+    "Session env": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話の環境"
+          }
+        }
+      }
+    },
+    "Session environment in an unrecognized layout. Cleanup eligibility is not verified.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未対応の構成で保存された会話の環境です。整理できるかは未検証です。"
+          }
+        }
+      }
+    },
+    "Session-related": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話の関連データ"
+          }
+        }
+      }
+    },
+    "Shell environment captured for one session.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話ごとに記録されたシェル環境です。"
+          }
+        }
+      }
+    },
+    "Shell setup captured when a session started. Claude Code removes it on a clean exit, so an old one is left over from a crash.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話の開始時に記録されたシェル設定です。正常終了時はClaude Codeが削除するため、古いものは異常終了時に残ったものです。"
+          }
+        }
+      }
+    },
+    "Some transcript records could not be parsed. Title information may be incomplete.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話の一部のレコードを解析できませんでした。タイトル情報が不完全な可能性があります。"
+          }
+        }
+      }
+    },
+    "Something already exists at %@. Nothing was overwritten.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@にはすでに項目があります。上書きはしていません。"
+          }
+        }
+      }
+    },
+    "State used by running or resumable sessions.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行中または再開できる会話が使う状態情報です。"
+          }
+        }
+      }
+    },
+    "Subagent memory shared across sessions.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複数の会話で共有するサブエージェントのメモリです。"
+          }
+        }
+      }
+    },
+    "Subagent transcripts or tool output belonging to one session.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1つの会話に属するサブエージェントの本文やツール出力です。"
+          }
+        }
+      }
+    },
+    "Subagents": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サブエージェント"
+          }
+        }
+      }
+    },
+    "Symbolic link": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シンボリックリンク"
+          }
+        }
+      }
+    },
+    "Symbolic links are never followed, and never cleaned on their own.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シンボリックリンクの参照先はたどらず、リンク単体を整理することもありません。"
+          }
+        }
+      }
+    },
+    "Task lists that resumed sessions may need.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再開した会話が必要とする可能性があるタスクリストです。"
+          }
+        }
+      }
+    },
+    "Temporary": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時データ"
+          }
+        }
+      }
+    },
+    "The agent folder was moved or replaced.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントのフォルダが移動または置き換えられました。"
+          }
+        }
+      }
+    },
+    "The agent may be using this item.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントがこの項目を使用している可能性があります。"
+          }
+        }
+      }
+    },
+    "The first user text was found.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最初のユーザーの発言を取得しました。"
+          }
+        }
+      }
+    },
+    "The installed releases could not be listed, so none is treated as old.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストール済みリリースの一覧を取得できないため、旧版とは判定しません。"
+          }
+        }
+      }
+    },
+    "The item changed after the scan.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャン後に項目が変更されました。"
+          }
+        }
+      }
+    },
+    "The item no longer matches a removable rule.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動できる判定ルールに一致しなくなりました。"
+          }
+        }
+      }
+    },
+    "The move back failed: %@ You can still put the items back from the Trash in Finder.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元に失敗しました：%@ Finderを使ってゴミ箱から元に戻せます。"
+          }
+        }
+      }
+    },
+    "The record does not describe a location inside the agent folder.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録された場所はエージェントのフォルダ内ではありません。"
+          }
+        }
+      }
+    },
+    "The release referenced by `current`, or the current reference cannot be determined.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "currentが参照するリリース、またはcurrentの参照先を判定できないリリースです。"
+          }
+        }
+      }
+    },
+    "The release right before `current`, which a daemon may still be running after an update, or one whose version is not older than `current`.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新後もデーモンが実行している可能性があるcurrentの直前のリリース、またはcurrentより古くないリリースです。"
+          }
+        }
+      }
+    },
+    "The transcript contains an unrecognized format. This does not mean it has no messages.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話ファイルに未対応の形式が含まれています。メッセージがないという意味ではありません。"
+          }
+        }
+      }
+    },
+    "The transcript could not be read. Check folder access and scan again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話ファイルを読み取れませんでした。アクセス許可を確認して再スキャンしてください。"
+          }
+        }
+      }
+    },
+    "The transcript was fully read, but no supported user text was found.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話ファイルを最後まで読みましたが、対応する形式のユーザーの発言が見つかりませんでした。"
+          }
+        }
+      }
+    },
+    "Thread rollout. Moving it does not update Codex's thread database the way thread/delete does.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話の記録です。移動しても、thread/deleteのようにCodexの会話データベースを更新することはありません。"
+          }
+        }
+      }
+    },
+    "Title could not be fully verified": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タイトルを十分に確認できませんでした"
+          }
+        }
+      }
+    },
+    "Title unavailable within reading limits": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み取り上限内でタイトルを取得できませんでした"
+          }
+        }
+      }
+    },
+    "Tool results": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ツールの結果"
+          }
+        }
+      }
+    },
+    "Unknown": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未検証"
+          }
+        }
+      }
+    },
+    "Unrecognized conversation format": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未対応の会話形式"
+          }
+        }
+      }
+    },
+    "Unverified items move only after you confirm the risk.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未検証の項目は、リスクを確認した場合だけ移動します。"
+          }
+        }
+      }
+    },
+    "Usage events waiting to be sent. Not described in the Claude Code directory reference, so cleanup is not verified.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信待ちの利用状況データです。Claude Codeのディレクトリ資料に記載がなく、整理の安全性は未検証です。"
+          }
+        }
+      }
+    },
+    "[Image]": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[画像]"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

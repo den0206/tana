@@ -73,11 +73,11 @@ public enum RestoreFailure: Error, Sendable, Equatable {
 
     public var message: String {
         switch self {
-        case .invalidPath: "The record does not describe a location inside the agent folder."
-        case .occupied(let path): "Something already exists at \(path). Nothing was overwritten."
-        case .missingFromTrash(let path): "\(path) is no longer in the Trash."
-        case .pathChanged(let path): "A folder on the way to \(path) is missing or is a link."
-        case .moveFailed(let reason): "The move back failed: \(reason) You can still put the items back from the Trash in Finder."
+        case .invalidPath: String(localized: "The record does not describe a location inside the agent folder.", bundle: .module)
+        case .occupied(let path): String(localized: "Something already exists at \(path). Nothing was overwritten.", bundle: .module)
+        case .missingFromTrash(let path): String(localized: "\(path) is no longer in the Trash.", bundle: .module)
+        case .pathChanged(let path): String(localized: "A folder on the way to \(path) is missing or is a link.", bundle: .module)
+        case .moveFailed(let reason): String(localized: "The move back failed: \(reason) You can still put the items back from the Trash in Finder.", bundle: .module)
         }
     }
 }

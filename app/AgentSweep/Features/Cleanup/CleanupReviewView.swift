@@ -40,9 +40,9 @@ struct CleanupReviewView: View {
     private func title(_ state: CleanupState) -> String {
         switch state.phase {
         case .preparing, .reviewing:
-            state.agents.count == 1 ? "Move \(state.agents[0].displayName) Items to Trash" : "Move Items to Trash"
-        case .running: "Moving to Trash…"
-        case .finished: "Cleanup Finished"
+            state.agents.count == 1 ? String(localized: "Move \(state.agents[0].displayName) Items to Trash") : String(localized: "Move Items to Trash")
+        case .running: String(localized: "Moving to Trash…")
+        case .finished: String(localized: "Cleanup Finished")
         }
     }
 }
@@ -67,8 +67,8 @@ private struct CleanupContent: View {
                 let movedBytes = selected.flatMap(\.units).filter { state.outcomes[$0.id] == .moved }.reduce(Int64(0)) { $0 + $1.sizeBytes }
                 VStack(alignment: .leading, spacing: 8) {
                     Text(state.stopRequested
-                        ? "Stopping after the current move…"
-                        : "Moving \(min(done + 1, selected.count)) of \(selected.count) · \(movedBytes.fileSize) moved so far")
+                        ? String(localized: "Stopping after the current move…")
+                        : String(localized: "Moving \(min(done + 1, selected.count)) of \(selected.count) · \(movedBytes.fileSize) moved so far"))
                         .font(.system(size: 15, weight: .semibold)).monospacedDigit()
                     Capsule().fill(Palette.chip).frame(height: 8)
                         .overlay(alignment: .leading) {
@@ -78,8 +78,8 @@ private struct CleanupContent: View {
                             }
                         }
                         .accessibilityElement().accessibilityLabel("Progress").accessibilityValue("\(done) of \(selected.count)")
-                    Text("Each item is checked again right before it moves. Stop finishes the current item and leaves the rest in place."
-                        + (state.agents.count > 1 ? " A failed move or Stop also stops the remaining agents." : ""))
+                    Text(String(localized: "Each item is checked again right before it moves. Stop finishes the current item and leaves the rest in place.")
+                        + (state.agents.count > 1 ? String(localized: " A failed move or Stop also stops the remaining agents.") : ""))
                         .font(.system(size: 12)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
                 }
             case .finished where moved.count == selected.count:
@@ -101,11 +101,11 @@ private struct CleanupContent: View {
                 .padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Palette.warnFill, in: .rect(cornerRadius: 10))
             case .preparing, .reviewing:
-                Text("\(bytes(selected)) in \(selected.count) \(selected.count == 1 ? "item" : "items") will move to the Trash.")
+                Text("\(selected.count) items · \(bytes(selected)) will move to the Trash.")
                     .font(.system(size: 16, weight: .semibold)).monospacedDigit()
                 WarningBanner(text: state.agents.count == 1
-                    ? "Quit \(names) first — its CLI, IDE extensions and app. Each item is checked again right before it moves, and skipped if anything changed."
-                    : "Quit \(names) first — their CLIs, IDE extensions and apps. Each item is checked again right before it moves, and skipped if anything changed.")
+                    ? String(localized: "Quit \(names) first — its CLI, IDE extensions and app. Each item is checked again right before it moves, and skipped if anything changed.")
+                    : String(localized: "Quit \(names) first — their CLIs, IDE extensions and apps. Each item is checked again right before it moves, and skipped if anything changed."))
                 Group {
                     if selected.contains(where: { $0.isConversation && $0.units[0].agent == .claudeCode }) {
                         Text("Each conversation moves together with the files that belong only to it. A moved conversation can no longer be resumed. It has been unchanged for 24 hours, but quitting the agent cannot be verified.")
@@ -121,7 +121,7 @@ private struct CleanupContent: View {
                         get: { model.cleanup?.unverifiedConfirmed ?? false },
                         set: { model.cleanup?.unverifiedConfirmed = $0 })
                     ) {
-                        Text("\(Text("\(unverified) \(unverified == 1 ? "file is" : "files are") not verified.").fontWeight(.semibold).foregroundStyle(Palette.purpleInk)) \(names) may still need them. I understand the risk and will move them anyway — they can be put back from the Trash.")
+                        Text("\(Text("\(unverified) files are not verified.").fontWeight(.semibold).foregroundStyle(Palette.purpleInk)) \(names) may still need them. I understand the risk and will move them anyway — they can be put back from the Trash.")
                             .font(.system(size: 13)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                             .padding(.leading, 4)
                     }
@@ -201,16 +201,16 @@ private struct CleanupContent: View {
     private var caption: String {
         let names = state.agents.map(\.displayName).formatted()
         switch state.phase {
-        case .running: return "You can keep using your Mac. Items already moved stay in the Trash if you stop."
-        case .finished: return "Done rescans \(names). Put items back from Recently moved for 30 days, until the Trash is emptied."
+        case .running: return String(localized: "You can keep using your Mac. Items already moved stay in the Trash if you stop.")
+        case .finished: return String(localized: "Done rescans \(names). Put items back from Recently moved for 30 days, until the Trash is emptied.")
         case .preparing, .reviewing:
             var notes: [String] = []
             let excluded = state.agents.reduce(0) { $0 + (state.plans[$1]?.unplannableCount ?? 0) }
-            if excluded > 0 { notes.append("\(excluded.formatted()) candidates were left out: verification failed or the plan reached its resource limit.") }
+            if excluded > 0 { notes.append(String(localized: "\(excluded.formatted()) candidates were left out: verification failed or the plan reached its resource limit.")) }
             if state.outsidePlanSafeFileCount > 0 {
-                notes.append("\(state.outsidePlanSafeFileCount.formatted()) Safe files are outside this plan (list limits or failed verification); rescan after cleanup to include more.")
+                notes.append(String(localized: "\(state.outsidePlanSafeFileCount.formatted()) Safe files are outside this plan (list limits or failed verification); rescan after cleanup to include more."))
             }
-            notes.append("Moved items can be put back from Recently moved until the Trash is emptied. Disk space is freed when the Trash is emptied.")
+            notes.append(String(localized: "Moved items can be put back from Recently moved until the Trash is emptied. Disk space is freed when the Trash is emptied."))
             return notes.joined(separator: " ")
         }
     }
@@ -285,25 +285,25 @@ private struct CleanupGroupRow: View {
             var parts: [String] = []
             if let path = group.session?.projectPath { parts.append(RealHome.abbreviate(URL(fileURLWithPath: path))) }
             let related = group.units.count - 1
-            if related > 0 { parts.append("\(related) related folder\(related == 1 ? "" : "s")") }
-            if let date = group.modifiedAt { parts.append("last changed \(date.shortDay)") }
+            if related > 0 { parts.append(String(localized: "\(related) related folders")) }
+            if let date = group.modifiedAt { parts.append(String(localized: "last changed \(date.shortDay)")) }
             return parts.joined(separator: " · ")
         }
-        if group.isUnverified { return "Not verified · File" }
+        if group.isUnverified { return String(localized: "Not verified · File") }
         let files = group.units.reduce(0) { $0 + $1.fileCount }
-        return "Safe · \(files.formatted()) file\(files == 1 ? "" : "s")"
+        return String(localized: "Safe · \(files) files")
     }
 
     private var outcome: (label: String, color: Color, detail: String?)? {
         guard state.phase != .reviewing else { return nil }
         switch state.outcome(of: group) {
-        case .moved: return ("✓ Moved", Palette.okInk, nil)
-        case .skipped(let reason): return ("Skipped", Palette.warnInk, "Skipped — \(reason.message) Nothing in this item moved.")
-        case .failed(let message): return ("Failed", Palette.danger, "Failed — \(message)")
-        case .notAttempted: return ("Not attempted", Palette.faint, nil)
+        case .moved: return (String(localized: "✓ Moved"), Palette.okInk, nil)
+        case .skipped(let reason): return (String(localized: "Skipped"), Palette.warnInk, String(localized: "Skipped — \(reason.message) Nothing in this item moved."))
+        case .failed(let message): return (String(localized: "Failed"), Palette.danger, String(localized: "Failed — \(message)"))
+        case .notAttempted: return (String(localized: "Not attempted"), Palette.faint, nil)
         case nil:
-            if state.phase == .finished { return ("Not attempted", Palette.faint, nil) }
-            return isCurrent && !state.stopRequested ? ("Moving…", Palette.ink, nil) : ("Waiting", Palette.faint, nil)
+            if state.phase == .finished { return (String(localized: "Not attempted"), Palette.faint, nil) }
+            return isCurrent && !state.stopRequested ? (String(localized: "Moving…"), Palette.ink, nil) : (String(localized: "Waiting"), Palette.faint, nil)
         }
     }
 }

@@ -177,7 +177,7 @@ struct TranscriptView: View {
             ScrollView {
                 LazyVStack(spacing: 16) {
                     if loader.releasedEarlier {
-                        notice("Earlier messages were released to limit memory.", action: "Back to Start") { loader.restart() }
+                        notice(String(localized: "Earlier messages were released to limit memory."), action: String(localized: "Back to Start")) { loader.restart() }
                     }
                     if let day = session.modifiedAt {
                         Text(day.shortDay).font(.system(size: 12)).foregroundStyle(Palette.muted)
@@ -210,13 +210,13 @@ struct TranscriptView: View {
             .keyboardShortcut(.cancelAction)
             .accessibilityLabel("Back to \(project) conversations")
             VStack(alignment: .leading, spacing: 1) {
-                Text(info?.displayTitle ?? "Conversation").fontWeight(.bold).lineLimit(1)
+                Text(info?.displayTitle ?? String(localized: "Conversation")).fontWeight(.bold).lineLimit(1)
                 Text([session.modifiedAt.map { "\($0.shortDay) \($0.clock)" }, session.bytes.fileSize].compactMap { $0 }.joined(separator: " · "))
                     .font(.system(size: 12)).foregroundStyle(Palette.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if ids.isEmpty {
-                Label(session.inUse ? "In use" : "Not movable yet", systemImage: "lock.fill")
+                Label(session.inUse ? String(localized: "In use") : String(localized: "Not movable yet"), systemImage: "lock.fill")
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.faint)
             } else {
                 // Selecting adds the conversation to the cleanup and returns to the list, where it shows
@@ -229,12 +229,12 @@ struct TranscriptView: View {
                         onClose()
                     }
                 } label: {
-                    Label(on ? "Selected" : "Select", systemImage: on ? "checkmark" : "circle")
+                    Label(on ? String(localized: "Selected") : String(localized: "Select"), systemImage: on ? "checkmark" : "circle")
                 }
                 .buttonStyle(SweepButtonStyle(prominent: on, height: 34, padding: 14, radius: 8))
                 .disabled(model.isScanning || model.cleanup != nil)
                 .accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityHint(on ? "Removes it from Move to Trash" : "Adds it to Move to Trash and returns to the list")
+                .accessibilityHint(on ? String(localized: "Removes it from Move to Trash") : String(localized: "Adds it to Move to Trash and returns to the list"))
             }
         }
         .padding(.leading, 12).padding(.trailing, 20).frame(height: 56)
@@ -260,7 +260,7 @@ struct TranscriptView: View {
             EmptyView()
         case .finished:
             VStack(spacing: 6) {
-                divider(loader.messages.isEmpty && !loader.releasedEarlier ? "No messages to show" : "End of conversation")
+                divider(loader.messages.isEmpty && !loader.releasedEarlier ? String(localized: "No messages to show") : String(localized: "End of conversation"))
                 if loader.endsMidRecord {
                     Text("The last record could not be read yet. It may still be being written.")
                         .font(.system(size: 12)).foregroundStyle(Palette.muted)
@@ -271,13 +271,13 @@ struct TranscriptView: View {
                 }
             }
         case .changed:
-            notice("The transcript changed since it was opened.", action: "Reload") { loader.restart() }
+            notice(String(localized: "The transcript changed since it was opened."), action: String(localized: "Reload")) { loader.restart() }
         case .unreadable:
-            notice("The transcript could not be read. It may have been moved or the folder access expired.", action: "Try Again") {
+            notice(String(localized: "The transcript could not be read. It may have been moved or the folder access expired."), action: String(localized: "Try Again")) {
                 loader.restart()
             }
         case .noAccess:
-            notice("Folder access is needed to read this conversation.", action: "Folder settings") { model.showFolders() }
+            notice(String(localized: "Folder access is needed to read this conversation."), action: String(localized: "Folder settings")) { model.showFolders() }
         }
     }
 
@@ -360,7 +360,7 @@ private struct TranscriptBubble: View {
                 .lineLimit(isLong && !expanded ? Self.collapsedLines : nil)
                 .fixedSize(horizontal: false, vertical: true)
             if isLong {
-                Button(expanded ? "Show less" : "Show more") { expanded.toggle() }
+                Button(expanded ? String(localized: "Show less") : String(localized: "Show more")) { expanded.toggle() }
                     .buttonStyle(.plain).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.link)
             }
             if message.isTruncated {

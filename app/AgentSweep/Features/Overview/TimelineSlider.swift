@@ -15,7 +15,7 @@ struct TimelineSlider: NSViewRepresentable {
         slider.action = #selector(Control.changed)
         slider.isContinuous = true
         slider.trackFillColor = NSColor(Palette.ink)
-        slider.setAccessibilityLabel("Days of conversations to keep")
+        slider.setAccessibilityLabel(String(localized: "Days of conversations to keep"))
         return slider
     }
 
@@ -23,7 +23,7 @@ struct TimelineSlider: NSViewRepresentable {
         slider.isEnabled = isEnabled
         let end = estimate.canAdjustDays ? estimate.timelinePosition(keepDays: 1) : 1
         slider.doubleValue = estimate.timelinePosition(keepDays: keepDays) / end
-        slider.setAccessibilityValue(keepDays <= 1 ? "Keep the last 24 hours" : "Keep the last \(keepDays) days")
+        slider.setAccessibilityValue(keepDays <= 1 ? String(localized: "Keep the last 24 hours") : String(localized: "Keep the last \(keepDays) days"))
         slider.onChange = { keepDays = estimate.keepDays(atTimelinePosition: $0 * end) }
         slider.onStep = { step in keepDays = min(max(1, keepDays + step), estimate.maximumKeepDays) }
         slider.onKnobInset = { inset in

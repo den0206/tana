@@ -86,23 +86,23 @@ public enum SessionTitleStatus: String, Sendable, Hashable, CaseIterable {
 
     public var displayName: String {
         switch self {
-        case .available: "Conversation"
-        case .noUserText: "Conversation without user text"
-        case .readLimitReached: "Title unavailable within reading limits"
-        case .invalidData: "Title could not be fully verified"
-        case .unsupportedFormat: "Unrecognized conversation format"
-        case .unreadable: "Conversation could not be read"
+        case .available: String(localized: "Conversation", bundle: .module)
+        case .noUserText: String(localized: "Conversation without user text", bundle: .module)
+        case .readLimitReached: String(localized: "Title unavailable within reading limits", bundle: .module)
+        case .invalidData: String(localized: "Title could not be fully verified", bundle: .module)
+        case .unsupportedFormat: String(localized: "Unrecognized conversation format", bundle: .module)
+        case .unreadable: String(localized: "Conversation could not be read", bundle: .module)
         }
     }
 
     public var explanation: String {
         switch self {
-        case .available: "The first user text was found."
-        case .noUserText: "The transcript was fully read, but no supported user text was found."
-        case .readLimitReached: "Only part of the transcript could be inspected. Title information may be incomplete."
-        case .invalidData: "Some transcript records could not be parsed. Title information may be incomplete."
-        case .unsupportedFormat: "The transcript contains an unrecognized format. This does not mean it has no messages."
-        case .unreadable: "The transcript could not be read. Check folder access and scan again."
+        case .available: String(localized: "The first user text was found.", bundle: .module)
+        case .noUserText: String(localized: "The transcript was fully read, but no supported user text was found.", bundle: .module)
+        case .readLimitReached: String(localized: "Only part of the transcript could be inspected. Title information may be incomplete.", bundle: .module)
+        case .invalidData: String(localized: "Some transcript records could not be parsed. Title information may be incomplete.", bundle: .module)
+        case .unsupportedFormat: String(localized: "The transcript contains an unrecognized format. This does not mean it has no messages.", bundle: .module)
+        case .unreadable: String(localized: "The transcript could not be read. Check folder access and scan again.", bundle: .module)
         }
     }
 }

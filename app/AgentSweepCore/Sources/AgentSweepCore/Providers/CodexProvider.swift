@@ -10,7 +10,7 @@ public struct CodexProvider: AgentProvider {
     /// (models-manager/src/manager.rs, 5 minute TTL).
     private static let cache = ArtifactClassification(
         category: .cache, safety: .safe, ruleID: "codex.cache.v2",
-        reason: "Catalogs and tool lists fetched from the server. Codex fetches them again when they are missing or a few hours old.")
+        reason: String(localized: "Catalogs and tool lists fetched from the server. Codex fetches them again when they are missing or a few hours old.", bundle: .module))
 
     static let currentReleaseKey = "codex.currentRelease"
     static let oldReleasesKey = "codex.oldReleases"
@@ -106,7 +106,7 @@ public struct CodexProvider: AgentProvider {
                     return .init(
                         category: .session, safety: .review, ruleID: "codex.rollout.v1", groupKey: threadID,
                         reason:
-                            "Thread rollout. Moving it does not update Codex's thread database the way thread/delete does."
+                            String(localized: "Thread rollout. Moving it does not update Codex's thread database the way thread/delete does.", bundle: .module)
                     )
                 }
             }
@@ -117,20 +117,20 @@ public struct CodexProvider: AgentProvider {
             "tui-thread-reference-capabilities", "shell_snapshots":
             return .init(
                 category: .runtimeState, safety: .protected, ruleID: "codex.runtime-state.v1",
-                reason: "Locks and control files used by running Codex processes.")
+                reason: String(localized: "Locks and control files used by running Codex processes.", bundle: .module))
         case "plugins", "skills", "rules":
             return .init(
                 category: .extensions, safety: .protected, ruleID: "codex.extensions.v1",
-                reason: "Installed plugins, skills, or rules.")
+                reason: String(localized: "Installed plugins, skills, or rules.", bundle: .module))
         case "memories":
             return .init(
                 category: .memory, safety: .protected, ruleID: "codex.memories.v1",
-                reason: "Memories shared across threads.")
+                reason: String(localized: "Memories shared across threads.", bundle: .module))
         case "generated_images":
             if c.count >= 3, PathRules.isUUID(c[1]) {
                 return PathRules.related(
                     c[1], agent: "codex", ruleID: "codex.generated-images.v1",
-                    reason: "Images generated in one thread. They cannot be regenerated.", context: context)
+                    reason: String(localized: "Images generated in one thread. They cannot be regenerated.", bundle: .module), context: context)
             }
         case "cache":
             return Self.cache
@@ -140,7 +140,7 @@ public struct CodexProvider: AgentProvider {
             if c.count >= 3, c[1] == "arg0" {
                 return .init(
                     category: .runtimeState, safety: .protected, ruleID: "codex.arg0-helpers.v1",
-                    reason: "Per-process helper links and locks used by running Codex processes.")
+                    reason: String(localized: "Per-process helper links and locks used by running Codex processes.", bundle: .module))
             }
             return .unknown("codex.temporary-unverified.v1", category: .temporary)
         case "log":
@@ -255,7 +255,7 @@ public struct CodexProvider: AgentProvider {
                 case "input_text", "output_text":
                     guard let text = block["text"] as? String, role == .agent || !Self.isInjectedContext(text) else { return nil }
                     return SessionInfo.messageText(from: text)
-                case "input_image": return "[Image]"
+                case "input_image": return String(localized: "[Image]", bundle: .module)
                 default: return nil
                 }
             }
@@ -275,29 +275,29 @@ public struct CodexProvider: AgentProvider {
         guard c.count >= 4, c[1] == "app-server-daemon", c[2] == "releases" else {
             return .init(
                 category: .agentPackage, safety: .protected, ruleID: "codex.package.v1",
-                reason: "Codex package management files.")
+                reason: String(localized: "Codex package management files.", bundle: .module))
         }
         let version = c[3]
         guard let current = context.values[Self.currentReleaseKey], current != version else {
             return .init(
                 category: .agentPackage, safety: .protected, ruleID: "codex.daemon-release-current.v1",
-                groupKey: version, reason: "The release referenced by `current`, or the current reference cannot be determined.")
+                groupKey: version, reason: String(localized: "The release referenced by `current`, or the current reference cannot be determined.", bundle: .module))
         }
         guard let old = context.values[Self.oldReleasesKey]?.split(separator: "\n") else {
             return .init(
                 category: .agentPackage, safety: .protected, ruleID: "codex.daemon-release-current.v1",
-                groupKey: version, reason: "The installed releases could not be listed, so none is treated as old.")
+                groupKey: version, reason: String(localized: "The installed releases could not be listed, so none is treated as old.", bundle: .module))
         }
         if old.contains(Substring(version)) {
             return .init(
                 category: .agentPackage, safety: .safe, ruleID: "codex.daemon-release-old.v3", groupKey: version,
                 reason:
-                    "An older daemon release. Codex runs the release referenced by `current`, keeps old ones after each update, and can download it again.")
+                    String(localized: "An older daemon release. Codex runs the release referenced by `current`, keeps old ones after each update, and can download it again.", bundle: .module))
         }
         return .init(
             category: .agentPackage, safety: .protected, ruleID: "codex.daemon-release-kept.v1", groupKey: version,
             reason:
-                "The release right before `current`, which a daemon may still be running after an update, or one whose version is not older than `current`.")
+                String(localized: "The release right before `current`, which a daemon may still be running after an update, or one whose version is not older than `current`.", bundle: .module))
     }
 
     private func classifyDotTmp(_ c: [String]) -> ArtifactClassification {
@@ -310,7 +310,7 @@ public struct CodexProvider: AgentProvider {
             return .init(
                 category: .temporary, safety: .safe, ruleID: "codex.git-staging.v3", groupKey: c[1],
                 reason:
-                    "Empty Git staging repository left by one Git command. It holds no data, and Codex removes it itself when the command ends normally.")
+                    String(localized: "Empty Git staging repository left by one Git command. It holds no data, and Codex removes it itself when the command ends normally.", bundle: .module))
         }
         // .tmp/{plugins,marketplaces,bundled-marketplaces} are plugin sources that Codex resolves
         // installed and discoverable plugins from (core-plugins/src/marketplace_policy.rs);
@@ -321,7 +321,7 @@ public struct CodexProvider: AgentProvider {
         {
             return .init(
                 category: .extensions, safety: .protected, ruleID: "codex.plugin-sync.v1",
-                reason: "Plugin and marketplace sources that Codex keeps in sync for installed plugins.")
+                reason: String(localized: "Plugin and marketplace sources that Codex keeps in sync for installed plugins.", bundle: .module))
         }
         return .unknown("codex.temporary-unverified.v1", category: .temporary)
     }
@@ -330,17 +330,17 @@ public struct CodexProvider: AgentProvider {
         if name == "auth.json" {
             return .init(
                 category: .credential, safety: .protected, ruleID: "codex.auth.v1",
-                reason: "Credentials. Contents are never opened.")
+                reason: String(localized: "Credentials. Contents are never opened.", bundle: .module))
         }
         if name.contains(".sqlite") {
             return .init(
                 category: .database, safety: .protected, ruleID: "codex.database.v1",
-                reason: "Codex database, including its WAL and shared-memory files.")
+                reason: String(localized: "Codex database, including its WAL and shared-memory files.", bundle: .module))
         }
         if name == "history.jsonl" || name == "session_index.jsonl" {
             return .init(
                 category: .history, safety: .protected, ruleID: "codex.history.v1",
-                reason: "History or index shared by all threads.")
+                reason: String(localized: "History or index shared by all threads.", bundle: .module))
         }
         if name == "models_cache.json" { return Self.cache }
         if name.hasPrefix("config.toml") || name.hasPrefix("hooks.json") || name.hasPrefix(".")
@@ -348,7 +348,7 @@ public struct CodexProvider: AgentProvider {
         {
             return .init(
                 category: .configuration, safety: .protected, ruleID: "codex.configuration.v1",
-                reason: "Configuration, its backup, or installation metadata.")
+                reason: String(localized: "Configuration, its backup, or installation metadata.", bundle: .module))
         }
         return .unknown("codex.unknown.v1")
     }
