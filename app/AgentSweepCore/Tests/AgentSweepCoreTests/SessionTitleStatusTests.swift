@@ -148,7 +148,7 @@ private final class TitleFixture {
     @Test func unicodeSplitAcrossReadChunksSurvives() throws {
         let fixture = try TitleFixture()
         let prefix = "{\"n\":\""
-        // The first byte of a four-byte scalar lands at the last byte of a 64KiB read.
+        // The first byte of a four-byte scalar lands at the last byte of a 256KiB read.
         var bytes = Data(repeating: 0x0A, count: SessionHead.maxRecordBytes - Data(prefix.utf8).count - 1)
         bytes.append(Data((prefix + "🧪\"}\n").utf8))
         let file = try fixture.write(bytes)
