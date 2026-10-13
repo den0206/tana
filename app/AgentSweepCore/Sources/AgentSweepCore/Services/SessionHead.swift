@@ -131,7 +131,7 @@ enum SessionMessageText {
 /// Bounded JSONL reader. A report distinguishes an actual end of file from incomplete inspection.
 enum SessionHead {
     static let maxBytes = 1024 * 1024
-    static let maxRecordBytes = 64 * 1024
+    static let maxRecordBytes = 256 * 1024
 
     struct Report: Equatable {
         enum End: Equatable { case endOfFile, visitorStopped, byteLimit, unreadable }
@@ -153,7 +153,7 @@ enum SessionHead {
         }
     }
 
-    /// Reads at most 1MiB and parses records of at most 64KiB, without following the final symlink.
+    /// Reads at most 1MiB and parses records of at most 256KiB, without following the final symlink.
     /// LF/CRLF and a complete final record without a newline are supported. An incomplete suffix at
     /// the byte limit is never parsed or mistaken for a corrupt record.
     @discardableResult

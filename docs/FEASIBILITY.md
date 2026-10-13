@@ -143,7 +143,7 @@
 | `MAX_SCANNED_ITEMS` | 500,000 | 約6秒。実データ（約27k entries）の約18倍 |
 | `MAX_BATCH_SIZE` | 1,000 | autoreleasepool の単位と一致させる |
 | `MAX_CONTENT_INSPECTION_BYTES` | 1MB / file | 先頭の `session_meta` の抽出には十分 |
-| `MAX_CONTENT_RECORD_BYTES` | 64KB | |
+| `MAX_CONTENT_RECORD_BYTES` | 256KB | 64KBでは最初のユーザー発言（実データで約74KB）を読み飛ばした。64KBでの計測は上の表。256KBは未計測 |
 | `MAX_PREVIEW_BYTES` | 256KB | 表示用。要UI確認 |
 
 ## 5. Sandbox (partial)
