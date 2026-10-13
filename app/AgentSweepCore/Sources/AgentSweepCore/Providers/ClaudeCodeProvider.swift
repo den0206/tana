@@ -168,7 +168,7 @@ public struct ClaudeCodeProvider: AgentProvider {
             if path == nil { path = record["cwd"] as? String }
             let kind = record["type"] as? String
             if ["user", "assistant", "system", "progress", "mode", "summary", "file-history-snapshot",
-                "queue-operation", "last-prompt", "custom-title"].contains(kind ?? "") {
+                "queue-operation", "last-prompt", "custom-title", "permission-mode", "attachment", "cost-state"].contains(kind ?? "") {
                 recognizedFormat = true
             } else {
                 unknownRecord = true
