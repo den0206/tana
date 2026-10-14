@@ -222,7 +222,7 @@ struct HeatMapView: View {
                     RoundedRectangle(cornerRadius: 3).fill(Palette.chip).frame(width: 64, height: 5)
                         .overlay(alignment: .leading) {
                             RoundedRectangle(cornerRadius: 3).fill(heatMapColors[3])
-                                .frame(width: 64 * Double(day.total(agent: agent).bytes) / Double(days.first!.total(agent: agent).bytes), height: 5)
+                                .frame(width: 64 * Double(day.total(agent: agent).bytes) / Double(max(1, days[0].total(agent: agent).bytes)), height: 5)
                         }.accessibilityHidden(true)
                     Text(day.total(agent: agent).bytes.fileSize).fontWeight(.semibold).monospacedDigit()
                 }.font(.system(size: 12)).padding(.vertical, 10).hairline()
