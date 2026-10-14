@@ -256,15 +256,12 @@ final class AppModel {
 
     // MARK: Cleanup
 
-    /// Every dedicated file shares its conversation or orphan bundle's activity state.
     func displaySafety(for artifact: Artifact) -> SafetyLevel {
-        results.session(for: artifact)?.safety ?? artifact.effectiveSafety
+        results.displaySafety(for: artifact)
     }
 
-    /// Group this file moves in, if it can be ticked on its own.
     func cleanupGroupID(for artifact: Artifact) -> CleanupGroup.ID? {
-        guard ![SafetyLevel.inUse, .protected].contains(displaySafety(for: artifact)) else { return nil }
-        return CleanupPlanner.groupID(for: artifact, providers: AgentProviders.all)
+        results.cleanupGroupID(for: artifact, providers: AgentProviders.all)
     }
 
     /// Ticked groups that belong to the agent's folders.
@@ -275,45 +272,34 @@ final class AppModel {
 
     /// Manual agent selection; unverified files only enter through explicit ticks.
     func reviewCleanup(for agent: AgentID) {
-        prepareCleanup(agents: [agent], keepDays: nil)
+        prepareCleanup(agents: [agent], sweepDays: nil)
     }
 
     /// Overview never inherits manual selections, especially unverified ones.
     func reviewSweep(keepDays: Int) {
-        prepareCleanup(agents: AgentID.allCases, keepDays: max(1, keepDays))
+        prepareCleanup(agents: AgentID.allCases, sweepDays: max(1, keepDays))
     }
 
-    private func prepareCleanup(agents: [AgentID], keepDays: Int?) {
+    /// `sweepDays` is the Overview's kept days; nil is the agent page's manual selection.
+    private func prepareCleanup(agents: [AgentID], sweepDays: Int?) {
         guard !isScanning, cleanup == nil else { return }
         let agents = agents.filter { lastCompletion[$0] != nil && canScan($0) }
         guard !agents.isEmpty else { return }
         let roots = grantedRoots.filter { agents.contains($0.agent) }
         let now = Date()
         var candidates: [AgentID: [Artifact]] = [:]
-        var tickedByAgent: [AgentID: Set<CleanupGroup.ID>] = [:]
+        var selections: [AgentID: CleanupSelection] = [:]
         for agent in agents {
-            let ticked = keepDays == nil ? cleanupSelection(for: agent) : []
-            tickedByAgent[agent] = ticked
-            let sessions = results.sessions(agent: agent)
-            // Summaries retain all bounded session transcripts, not just the 500 largest files.
-            let transcripts = sessions.filter { session in
-                guard session.safety == .review, let transcript = session.transcript else { return false }
-                if let days = keepDays { return session.isOlder(thanDays: days, now: now) }
-                return ticked.isEmpty || cleanupGroupID(for: transcript).map(ticked.contains) == true
-            }.compactMap(\.transcript)
-            let files = results.retainedItems.filter { artifact in
-                guard artifact.agent == agent, !artifact.classification.isConversation,
-                    let id = cleanupGroupID(for: artifact) else { return false }
-                return keepDays != nil || ticked.isEmpty ? artifact.effectiveSafety == .safe : ticked.contains(id)
-            }
-            candidates[agent] = files + transcripts
-
+            let selection = CleanupSelection(
+                mode: sweepDays.map { .sweep(keepDays: $0) } ?? .manual(ticked: cleanupSelection(for: agent)), now: now)
+            selections[agent] = selection
+            candidates[agent] = selection.candidates(agent: agent, store: results, providers: AgentProviders.all)
         }
         let scanID = scanGeneration
         cleanup = CleanupState(agents: agents)
         let requestID = cleanup?.id
         let inputs = candidates
-        let selections = tickedByAgent
+        let plannedSelections = selections
         cleanupTask = Task {
             let access = ScopedAccess(urls: roots.map(\.url))
             defer { access.stop() }
@@ -322,11 +308,11 @@ final class AppModel {
                 if Task.isCancelled { return }
                 let artifacts = inputs[agent] ?? []
                 let agentRoots = accessible.filter { $0.agent == agent }
-                let includeUnverified = keepDays == nil && !(selections[agent] ?? []).isEmpty
+                guard let selection = plannedSelections[agent] else { continue }
                 let worker = Task.detached {
                     CleanupPlanner.plan(
                         artifacts: artifacts, roots: agentRoots, providers: AgentProviders.all, scanID: scanID,
-                        includeUnverified: includeUnverified)
+                        includeUnverified: selection.includesUnverified)
                 }
                 let plan = await withTaskCancellationHandler {
                     await worker.value
@@ -335,21 +321,13 @@ final class AppModel {
                 }
                 guard !Task.isCancelled, cleanup?.id == requestID, cleanup?.phase == .preparing else { return }
                 cleanup?.plans[agent] = plan
-                if keepDays != nil || (selections[agent] ?? []).isEmpty {
+                if selection.coversAllSafeItems {
                     let eligible = results.fileTreeTotal(agent: agent, safeties: [.safe]).count
                     let covered = plan.groups.filter { !$0.isConversation && !$0.isUnverified }
                         .flatMap(\.units).reduce(0) { $0 + $1.fileCount }
                     cleanup?.outsidePlanSafeFileCount += max(0, eligible - covered)
                 }
-                for group in plan.groups where group.isConversation {
-                    let selected: Bool
-                    if let days = keepDays {
-                        selected = group.modifiedAt.map { $0 < now.addingTimeInterval(-Double(days) * 86_400) } ?? false
-                    } else {
-                        selected = selections[agent]?.contains(group.id) == true
-                    }
-                    if !selected { cleanup?.deselected.insert(group.id) }
-                }
+                cleanup?.deselected.formUnion(selection.initiallyDeselected(in: plan))
             }
             cleanupTask = nil
             cleanup?.phase = .reviewing
