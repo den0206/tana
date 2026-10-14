@@ -49,6 +49,7 @@ private struct ItemGroupKey: Hashable, Sendable {
 /// Totals are keyed by enum values, so their size is bounded regardless of input size.
 public struct ScanResultStore: Sendable {
     public private(set) var totals: [ScanTotalKey: ScanTotal] = [:]
+    public private(set) var heatMap = HeatMapData()
     private var groups: [ItemGroupKey: [Artifact]] = [:]
     private var sessions: [String: SessionSummary] = [:]
     /// The part of `totals` that belongs to files counted in `sessions`.
@@ -77,6 +78,7 @@ public struct ScanResultStore: Sendable {
         guard !artifacts.isEmpty else { return }
         var touched: Set<ItemGroupKey> = []
         for artifact in artifacts {
+            heatMap.add(artifact)
             let key = ScanTotalKey(
                 agent: artifact.agent, category: artifact.classification.category, safety: artifact.effectiveSafety)
             totals[key, default: ScanTotal()].count += 1
@@ -91,10 +93,11 @@ public struct ScanResultStore: Sendable {
             groups[group, default: []].append(artifact)
             touched.insert(group)
         }
+        let retainedLimit = maxItemsPerGroup
         for group in touched {
             groups[group]?.sort { $0.sizeBytes > $1.sizeBytes }
             if let count = groups[group]?.count, count > maxItemsPerGroup {
-                groups[group]?.removeSubrange(maxItemsPerGroup...)
+                groups[group]?.removeSubrange(retainedLimit...)
             }
         }
     }
@@ -148,12 +151,14 @@ public struct ScanResultStore: Sendable {
 
     /// Drops one agent's results before that agent is scanned again.
     public mutating func removeAll(agents: Set<AgentID>) {
+        heatMap.removeAll(agents: agents)
         totals = totals.filter { !agents.contains($0.key.agent) }
         groups = groups.filter { !agents.contains($0.key.agent) }
         sessions = sessions.filter { !agents.contains($0.value.agent) }
         sessionFileTotals = sessionFileTotals.filter { !agents.contains($0.key.agent) }
         projectPaths = projectPaths.filter { key, _ in !agents.contains { key.hasPrefix($0.rawValue + "/") } }
         omittedSessionCount = 0
+        if totals.isEmpty { heatMap = HeatMapData() }
     }
 
     public func total(

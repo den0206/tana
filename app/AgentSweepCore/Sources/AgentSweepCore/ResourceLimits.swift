@@ -14,6 +14,9 @@ public struct ResourceLimits: Sendable {
     public static let standard = ResourceLimits(
         maxScannedItems: 500_000, maxBatchSize: 1_000, maxResultItemsPerGroup: 500)
 
+    /// Calendar years retained for the modification-day heat map.
+    public static let heatMapYears = 10
+
     public static let maxAuthorizedRoots = 16
     /// Conversations summarized for the Sessions view. Each holds one transcript artifact.
     public static let maxSessions = 10_000

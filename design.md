@@ -1110,7 +1110,7 @@ UI非依存のModel / Provider / Service / Securityと回帰テストは local S
 
 # 29. View Structure
 
-RootView の Detail は OverviewView / AgentDetailView / RecentlyMovedView。
+RootView の Detail は OverviewView / AgentDetailView / HeatMapView / RecentlyMovedView。
 AgentDetailView は ConversationsPane と、他3タブ用の AgentContentList。
 確認・進捗・結果は共通 CleanupReviewView の各フェーズで表示する。
 
@@ -1121,6 +1121,20 @@ AgentDetailView は ConversationsPane と、他3タブ用の AgentContentList。
 日数スライダー、週次集計、推定移動量、Agent 別集計、フォルダ許可設定を表示。
 初回・スキャン中・部分結果を区別する。会話なし・24時間以内のみなら日数操作を無効化し、Safe の移動は可能。
 会話の古さは本文と専用関連ファイルの最新更新日時。日数に合う会話と Safe を提案し、Not verified は含めない。
+
+---
+
+## 30.1 HeatMap
+
+サイドメニューから開く日別容量の画面。サイドメニューは概要、エージェント（Claude Code / Codex）、分析（HeatMap）に分け、エージェントと分析には見出しを表示する。各Agentのメニュー項目は既存のAgentアイコンを表示する。
+Paper Lime配色・概要カード・年別ヒートマップ・日別内訳・容量の多い日の構成を使う。
+
+- 現在残っている調査済みファイルの論理サイズを、各ファイルの最終更新日で集計する。過去の総使用量や日ごとの増加量ではない。
+- 表示一覧の保持上限とは独立して、スキャンで読めた全Artifactを加算する。会話の関連ファイルも、それぞれの最終更新日で数える。
+- 今年を含む直近10暦年、Agent別・日別の容量と件数のみメモリ内に保持する。1年最大366日×10年×Agent数の上限で、path・本文・履歴は保存しない。
+- 年とAgentの切り替え、日付選択、日別内訳、容量の多い上位4日の選択を提供する。年の選択肢は表示中のAgentに調査済みファイルがある年のみとし、選択年が対象外になった場合は最新の計測年を表示する。計測データがなければ年の選択は表示しない。色の境界は0 / 50 MB未満 / 150 MB未満 / 300 MB未満 / 300 MB以上。
+- 日付は集計のタイムゾーンで扱う。日時不明・直近10年より前・未来の日付は別途件数と容量を明示する。
+- アクセス未許可・未スキャン・スキャン中・取消・読取不能などの部分結果を区別する。再スキャンは対象Agentの集計を置き換え、フォルダ設定変更時は既存結果とともに破棄する。
 
 ---
 

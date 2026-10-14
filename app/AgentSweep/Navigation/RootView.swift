@@ -13,6 +13,7 @@ struct RootView: View {
             Group {
                 switch model.selectedRoute {
                 case .agent(let agent): AgentDetailView(agent: agent)
+                case .heatMap: HeatMapView()
                 case .recentlyMoved: RecentlyMovedView()
                 case .overview, nil: OverviewView()
                 }
@@ -86,11 +87,20 @@ private struct SidebarView: View {
             }
             .padding(.horizontal, 10)
             .padding(.bottom, 22)
-            link(String(localized: "Overview"), .overview)
+            link(String(localized: "Overview"), .overview, symbol: "square.grid.2x2")
+            Text("Agents")
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.muted)
+                .padding(.horizontal, 10).padding(.top, 18).padding(.bottom, 4)
+                .accessibilityAddTraits(.isHeader)
             ForEach(AgentID.allCases) { agent in
                 // Before any folder is granted the agent pages have nothing to show.
                 link(agent.displayName, .agent(agent), color: model.grantedRoots.isEmpty ? Palette.disabled : Palette.ink)
             }
+            Text("Insights")
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.muted)
+                .padding(.horizontal, 10).padding(.top, 18).padding(.bottom, 4)
+                .accessibilityAddTraits(.isHeader)
+            link("HeatMap", .heatMap, symbol: "chart.bar.xaxis")
             Spacer(minLength: 0)
             link(String(localized: "Recently moved"), .recentlyMoved, color: Palette.muted)
         }
@@ -105,10 +115,17 @@ private struct SidebarView: View {
         .navigationSplitViewColumnWidth(220)
     }
 
-    private func link(_ title: String, _ route: AppRoute, color: Color = Palette.ink) -> some View {
+    private func link(_ title: String, _ route: AppRoute, color: Color = Palette.ink, symbol: String? = nil) -> some View {
         let selected = (selection ?? .overview) == route
         return Button { selection = route } label: {
-            Text(title)
+            HStack(spacing: 10) {
+                if case .agent(let agent) = route {
+                    AgentBadge(agent: agent).accessibilityHidden(true)
+                } else if let symbol {
+                    Image(systemName: symbol).frame(width: 22).accessibilityHidden(true)
+                }
+                Text(title)
+            }
                 .fontWeight(selected ? .semibold : .regular)
                 .foregroundStyle(selected ? Palette.ink : color)
                 .padding(10)

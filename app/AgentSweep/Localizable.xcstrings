@@ -231,6 +231,26 @@
         }
       }
     },
+    "%@ · %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@"
+          }
+        }
+      }
+    },
+    "%@ · Remaining data updated on this day": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · この日に更新された、現在残っている容量"
+          }
+        }
+      }
+    },
     "%@ · Trash status could not be verified; if Put Back fails, use Finder": {
       "localizations": {
         "ja": {
@@ -257,6 +277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · 一部はゴミ箱にありません。復元時に再確認します"
+          }
+        }
+      }
+    },
+    "%@ — %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — %@"
           }
         }
       }
@@ -613,6 +643,16 @@
         }
       }
     },
+    "300 MB+": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "300 MB以上"
+          }
+        }
+      }
+    },
     "A folder could not be scanned. Reselect it if access has expired.": {
       "localizations": {
         "ja": {
@@ -743,7 +783,27 @@
         }
       }
     },
+    "Agents": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェント"
+          }
+        }
+      }
+    },
     "All": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて"
+          }
+        }
+      }
+    },
+    "All agents": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -1003,6 +1063,26 @@
         }
       }
     },
+    "Color scale: 0, under 50 MB, under 150 MB, under 300 MB, 300 MB or more": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "色の目盛り：0、50 MB未満、150 MB未満、300 MB未満、300 MB以上"
+          }
+        }
+      }
+    },
+    "Compared within the selected year and agent": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示中のエージェント・年で比較"
+          }
+        }
+      }
+    },
     "Conversation": {
       "localizations": {
         "ja": {
@@ -1063,12 +1143,72 @@
         }
       }
     },
+    "Counts days with remaining data": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "容量のある日をカウント"
+          }
+        }
+      }
+    },
+    "Current files are grouped by their last modification day, not historical usage or daily growth.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "集計基準：現在残っているファイルを最終更新日ごとに集計。各日の総使用量や、その日に増えた容量を表すものではありません。"
+          }
+        }
+      }
+    },
+    "Daily accumulation": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日ごとの蓄積"
+          }
+        }
+      }
+    },
+    "Darker squares mean more remaining data was updated that day.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "濃いマスほど、その日に更新されたデータが多く残っています。"
+          }
+        }
+      }
+    },
+    "Data updated in this year": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示年に更新されたデータ"
+          }
+        }
+      }
+    },
     "Days of conversations to keep": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "会話を残す期間"
+          }
+        }
+      }
+    },
+    "Days with data": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データが残っている日"
           }
         }
       }
@@ -1263,6 +1403,26 @@
         }
       }
     },
+    "Grant folder access in Overview to see your HeatMap.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "概要画面でフォルダへのアクセスを許可すると、HeatMapを表示できます。"
+          }
+        }
+      }
+    },
+    "HeatMap": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HeatMap"
+          }
+        }
+      }
+    },
     "Hide files": {
       "localizations": {
         "ja": {
@@ -1299,6 +1459,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@を対象に含める"
+          }
+        }
+      }
+    },
+    "Insights": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分析"
           }
         }
       }
@@ -1373,6 +1543,36 @@
         }
       }
     },
+    "Largest day": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最も容量が多い日"
+          }
+        }
+      }
+    },
+    "Largest days": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "容量の多い日"
+          }
+        }
+      }
+    },
+    "Last scan: %@ %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最終スキャン：%@ %@"
+          }
+        }
+      }
+    },
     "Load More": {
       "localizations": {
         "ja": {
@@ -1399,6 +1599,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "メッセージを読み込み中"
+          }
+        }
+      }
+    },
+    "Logical sizes of scanned files. No historical usage snapshots are saved.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "容量はスキャンしたファイルの論理サイズです。過去の総使用量は記録していません。"
           }
         }
       }
@@ -1593,6 +1803,26 @@
         }
       }
     },
+    "No data": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データなし"
+          }
+        }
+      }
+    },
+    "No data for this year and agent.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この年・エージェントのデータはありません。"
+          }
+        }
+      }
+    },
     "No matching items passed verification. Scan again and retry.": {
       "localizations": {
         "ja": {
@@ -1669,6 +1899,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "まだ移動できません"
+          }
+        }
+      }
+    },
+    "Not plotted: %@ in %lld files (missing dates or outside the displayed range).": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示対象外：%1$@・%2$lld個のファイル（日時不明または表示期間外）。"
           }
         }
       }
@@ -2151,6 +2391,16 @@
         }
       }
     },
+    "Scan your agents in Overview to see your HeatMap.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "概要画面でスキャンすると、HeatMapを表示できます。"
+          }
+        }
+      }
+    },
     "Scanned · partial results": {
       "localizations": {
         "ja": {
@@ -2187,6 +2437,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "スキャン中… %@件"
+          }
+        }
+      }
+    },
+    "Scanning… Partial results": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャン中… 部分集計"
+          }
+        }
+      }
+    },
+    "See when the data still on this Mac was last updated.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "いつのデータが、どれくらい残っているか。"
           }
         }
       }
@@ -2247,6 +2517,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "フォルダを選択…"
+          }
+        }
+      }
+    },
+    "Select a day to see the breakdown. Blank squares are future dates or outside the selected year.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日付をクリックすると内訳を表示します。空白のマスは表示年の範囲外・未来の日付です。"
           }
         }
       }
@@ -2501,6 +2781,16 @@
         }
       }
     },
+    "The HeatMap covers only files read by the scan. Unread files are not included.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HeatMapはスキャンで読み取れたファイルのみの部分集計です。未調査のファイルは含まれていません。"
+          }
+        }
+      }
+    },
     "The folder can no longer be found. Select it again.": {
       "localizations": {
         "ja": {
@@ -2537,6 +2827,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "元のフォルダへのアクセス許可がありません。Finderを使ってゴミ箱から元に戻してください。"
+          }
+        }
+      }
+    },
+    "The last 10 calendar years are shown, using the time zone at the start of the scan.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示対象は今年を含む直近10年です。日付はスキャン開始時のタイムゾーンを使います。"
           }
         }
       }
@@ -2747,6 +3047,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "待機中"
+          }
+        }
+      }
+    },
+    "Year": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示年"
           }
         }
       }
