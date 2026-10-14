@@ -3,3 +3,4 @@
 app/AgentSweepCore/.build/
 app/AgentSweepCore/.swiftpm/
 xcuserdata/
+__pycache__/

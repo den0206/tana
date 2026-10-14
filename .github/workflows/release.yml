@@ -1,0 +1,131 @@
+name: Release
+
+on:
+  push:
+    branches: ['release/Ver_*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+      MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+      SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+      TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
+      KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+      NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+      NOTARY_TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
+      NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+      MAS_CERT_P12: ${{ secrets.MAS_CERT_P12 }}
+      MAS_CERT_PASSWORD: ${{ secrets.MAS_CERT_PASSWORD }}
+      MAS_TEAM_ID: ${{ secrets.MAS_TEAM_ID }}
+      MAS_SIGN_IDENTITY: ${{ secrets.MAS_SIGN_IDENTITY }}
+      MAS_INSTALLER_IDENTITY: ${{ secrets.MAS_INSTALLER_IDENTITY }}
+      MAS_PROVISIONING_PROFILE: ${{ secrets.MAS_PROVISIONING_PROFILE }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check release inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#release/Ver_}"
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
+          for name in MACOS_CERT_P12 MACOS_CERT_PASSWORD SIGN_IDENTITY KEYCHAIN_PASSWORD NOTARY_APPLE_ID NOTARY_TEAM_ID NOTARY_PASSWORD MAS_CERT_P12 MAS_CERT_PASSWORD MAS_TEAM_ID MAS_SIGN_IDENTITY MAS_INSTALLER_IDENTITY MAS_PROVISIONING_PROFILE ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            [[ -n "${!name}" ]] || { echo "::error::$name is required"; exit 1; }
+          done
+          # A release version is immutable; use a new patch version for fixes.
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" > "$RUNNER_TEMP/tags.json"
+          python3 - "$RUNNER_TEMP/tags.json" "v$VERSION" <<'PYTHON'
+          import json, sys
+          assert not any(t['ref'] == 'refs/tags/' + sys.argv[2] for t in json.load(open(sys.argv[1]))), 'Release tag already exists'
+          PYTHON
+          echo "MARKETING_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          s = Path('CHANGELOG.md').read_text().split('## [Unreleased]\n', 1)[1].split('\n## ', 1)[0].strip()
+          assert any(line.startswith('- ') for line in s.splitlines()), 'Write release notes in CHANGELOG.md'
+          import os
+          Path(os.environ['RUNNER_TEMP'], 'notes.md').write_text(s + '\n')
+          PYTHON
+      - name: Verify
+        run: |
+          python3 scripts/check-localizations.py
+          python3 -m unittest discover -s scripts/tests
+          swift test --package-path app/AgentSweepCore
+      - name: Prepare signing
+        run: |
+          umask 077
+          KEYCHAIN="$RUNNER_TEMP/agent-sweep-signing.keychain-db"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          printf '%s' "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          printf '%s' "$MAS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/mas.p12"
+          for cert in developer-id mas; do
+            PASSWORD="$MACOS_CERT_PASSWORD"
+            [[ "$cert" != mas ]] || PASSWORD="$MAS_CERT_PASSWORD"
+            security import "$RUNNER_TEMP/$cert.p12" -k "$KEYCHAIN" -P "$PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild
+          done
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          printf '%s' "$MAS_PROVISIONING_PROFILE" | base64 --decode > "$RUNNER_TEMP/mas.provisionprofile"
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+      - name: Build Developer ID app
+        run: CONFIG=release bash scripts/build-app.sh
+      - name: Notarize app
+        timeout-minutes: 15
+        run: |
+          APP=.build/release/AgentSweep.app
+          ditto -c -k --keepParent --sequesterRsrc "$APP" "$RUNNER_TEMP/AgentSweep.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/AgentSweep.zip" --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" --password "$NOTARY_PASSWORD" --wait
+          xcrun stapler staple "$APP"
+          xcrun stapler validate "$APP"
+          codesign --verify --strict "$APP"
+          spctl --assess --type execute "$APP"
+      - name: Package and notarize DMG
+        timeout-minutes: 15
+        run: |
+          DMG="$RUNNER_TEMP/AgentSweep-$MARKETING_VERSION.dmg"
+          bash scripts/make-dmg.sh .build/release/AgentSweep.app "$DMG"
+          codesign --timestamp --sign "$SIGN_IDENTITY" "$DMG"
+          xcrun notarytool submit "$DMG" --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" --password "$NOTARY_PASSWORD" --wait
+          xcrun stapler staple "$DMG"
+          xcrun stapler validate "$DMG"
+          codesign --verify "$DMG"
+      - name: Build Mac App Store package
+        run: PROVISIONING_PROFILE="$RUNNER_TEMP/mas.provisionprofile" bash scripts/build-appstore.sh
+      - name: Upload to App Store Connect
+        timeout-minutes: 15
+        run: |
+          shopt -s nullglob
+          PACKAGES=(.build/appstore/export/*.pkg)
+          [[ ${#PACKAGES[@]} == 1 ]] || { echo 'Expected one App Store package'; exit 1; }
+          API_PRIVATE_KEYS_DIR="$RUNNER_TEMP/keys" xcrun altool --upload-package "${PACKAGES[0]}" --api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID"
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$MARKETING_VERSION" "$RUNNER_TEMP/AgentSweep-$MARKETING_VERSION.dmg" --target "$GITHUB_SHA" --title "Agent Sweep $MARKETING_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+      - name: Remove signing files
+        if: always()
+        run: |
+          if [[ -f "$RUNNER_TEMP/agent-sweep-signing.keychain-db" ]]; then
+            security delete-keychain "$RUNNER_TEMP/agent-sweep-signing.keychain-db"
+          fi
+          rm -f "$RUNNER_TEMP/developer-id.p12" "$RUNNER_TEMP/mas.p12" "$RUNNER_TEMP/mas.provisionprofile"
+          rm -rf "$RUNNER_TEMP/keys"

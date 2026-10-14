@@ -1,7 +1,8 @@
 name: macOS checks
 
 on:
-  # PR CI is temporarily paused. Restore `pull_request:` here to resume.
+  pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
 
@@ -18,6 +19,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+      - name: Packaging script tests
+        run: python3 -m unittest discover -s scripts/tests
+      - name: Localizations
+        run: python3 scripts/check-localizations.py
       - name: Core tests
         run: swift test --package-path app/AgentSweepCore
       - name: SwiftUI build
@@ -30,3 +35,13 @@ jobs:
           -derivedDataPath "$RUNNER_TEMP/AgentSweepDerivedData"
           CODE_SIGNING_ALLOWED=NO
           -quiet build
+      - name: Release bundle and packaging
+        if: github.event_name != 'pull_request'
+        run: |
+          CONFIG=release bash scripts/build-app.sh
+          codesign --verify --strict .build/release/AgentSweep.app
+          codesign --display --entitlements - --xml .build/release/AgentSweep.app > "$RUNNER_TEMP/entitlements.plist" 2>/dev/null
+          grep -q '<key>com.apple.security.app-sandbox</key><true/>' "$RUNNER_TEMP/entitlements.plist"
+          ! grep -q '<key>com.apple.security.get-task-allow</key>' "$RUNNER_TEMP/entitlements.plist"
+          bash scripts/make-dmg.sh .build/release/AgentSweep.app "$RUNNER_TEMP/AgentSweep-test.dmg"
+          hdiutil imageinfo "$RUNNER_TEMP/AgentSweep-test.dmg" >/dev/null

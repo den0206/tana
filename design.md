@@ -3,7 +3,7 @@
 
 - Status: v0.1 in progress — Scan / Paper Lime UI, Cleanup under the four-gate safety model (§48: Safe items, conversation units, user-confirmed unverified files) and in-app restore implemented; GUI behavior and a release-signed Sandbox build not yet verified
 - Target: macOS GUI application / macOS 26+
-- Distribution: Mac App Store from v0.1
+- Distribution: signed/notarized DMG on this repository’s GitHub Releases + Mac App Store from v0.1 (see docs/RELEASE.md)
 - Primary Agents: Claude Code / Codex
 - Primary Stack: Swift / SwiftUI / Swift Concurrency
 - Reference App: `den0206/aI-m-Thinking`
