@@ -220,7 +220,8 @@ final class AppModel {
             // Scoped access must outlive the enumeration, so it is released only after `.finished`.
             defer {
                 access.stop()
-                scanTask = nil
+                // A discarded scan must not clear the task of the scan that replaced it.
+                if generation == scanGeneration { scanTask = nil }
             }
             while true {
                 let step = await session.next()
@@ -480,6 +481,8 @@ final class AppModel {
             cleanup = nil
         }
         scanTask?.cancel()
+        // The cancelled task finishes on its own; dropping it now keeps isScanning in step with scanState.
+        scanTask = nil
         scanGeneration += 1
         cleanupSelection = []
         results = ScanResultStore()
