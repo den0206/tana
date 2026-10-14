@@ -5,6 +5,7 @@ struct AgentSweepApp: App {
     @State private var model: AppModel
 
     init() {
+        #if DEBUG
         if CommandLine.arguments.contains("--sandbox-probe") {
             SandboxProbe.run()
             exit(0)
@@ -13,6 +14,7 @@ struct AgentSweepApp: App {
             SandboxProbe.runTrash()
             exit(0)
         }
+        #endif
         _model = State(initialValue: AppModel())
     }
 
