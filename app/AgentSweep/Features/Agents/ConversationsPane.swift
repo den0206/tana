@@ -84,9 +84,10 @@ struct ConversationsPane: View {
                 if !ids.isEmpty {
                     Text((picked > 0 ? picked : ids.count).formatted())
                         .font(.system(size: 11, weight: .bold)).monospacedDigit()
-                        .foregroundStyle(Palette.ink)
-                        .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20)
-                        .background(picked > 0 ? Palette.lime : Color(hex: 0xd6ecf7), in: .capsule)
+                        .foregroundStyle(picked > 0 ? Palette.ink : .white)
+                        .padding(.horizontal, 3).frame(minWidth: 20, minHeight: 20)
+                        // A square as wide as the text, so more digits grow the circle instead of stretching it.
+                        .background { Circle().fill(picked > 0 ? Palette.lime : Palette.dangerDot).aspectRatio(1, contentMode: .fill) }
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 9)
