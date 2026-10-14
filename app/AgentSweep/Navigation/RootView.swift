@@ -77,7 +77,10 @@ private struct SidebarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                RoundedRectangle(cornerRadius: 2).fill(Palette.lime).frame(width: 10, height: 18)
+                Image("AppLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 28, height: 28)
                     .accessibilityHidden(true)
                 Text("Agent Sweep").font(.system(size: 15, weight: .bold))
             }
