@@ -77,9 +77,7 @@ struct AgentContentList: View {
     private var explanation: String {
         switch tab {
         case .safe:
-            agent == .codex
-                ? String(localized: "Codex recreates these or no longer needs them. Old releases are picked by version; everything else has been unchanged for 7+ days. Nothing is selected for you — tick what you want to move.")
-                : String(localized: "\(agent.displayName) recreates these or no longer needs them, and they have been unchanged for 7+ days. Nothing is selected for you — tick what you want to move.")
+            agent.safeExplanation
         case .unknown:
             String(localized: "No rule describes these files, so nothing here is selected for you. Tick a file only if you know what it is — you will be asked to confirm before it moves.")
         default:

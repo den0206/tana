@@ -11,7 +11,7 @@ enum SandboxProbe {
         report("sandboxed", "\(ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil)")
         report("homeIsContainer", "\(containerHome != realHome.path)")
 
-        for name in [".claude", ".codex"] {
+        for name in AgentID.allCases.compactMap({ AgentProviders.all[$0] }).flatMap({ $0.defaultRootCandidates(homeDirectory: realHome) }).map(\.lastPathComponent) {
             let path = realHome.appending(path: name).path
             var st = stat()
             let result = lstat(path, &st) == 0 ? "ok" : "errno=\(errno)"

@@ -107,12 +107,9 @@ private struct CleanupContent: View {
                     ? String(localized: "Quit \(names) first — its CLI, IDE extensions and app. Each item is checked again right before it moves, and skipped if anything changed.")
                     : String(localized: "Quit \(names) first — their CLIs, IDE extensions and apps. Each item is checked again right before it moves, and skipped if anything changed."))
                 Group {
-                    if selected.contains(where: { $0.isConversation && $0.units[0].agent == .claudeCode }) {
-                        Text("Each conversation moves together with the files that belong only to it. A moved conversation can no longer be resumed. It has been unchanged for 24 hours, but quitting the agent cannot be verified.")
-                    }
-                    if selected.contains(where: { $0.isConversation && $0.units[0].agent == .codex }) {
-                        Text("Each Codex thread moves together with its generated images. A moved thread can no longer be resumed. Codex’s database is not updated: the thread list may keep an entry that no longer opens, and a copy of the text stays in thread_history_1.sqlite.")
-                    }
+                    ForEach(AgentID.allCases.filter { agent in
+                        selected.contains { $0.isConversation && $0.units[0].agent == agent }
+                    }) { Text($0.conversationMoveNote) }
                 }
                 .font(.system(size: 13)).foregroundStyle(Palette.body).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                 let unverified = selected.filter(\.isUnverified).count

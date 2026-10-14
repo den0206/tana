@@ -90,11 +90,11 @@ struct KindTile: View {
     }
 }
 
-/// Which agent a row belongs to. Icons by Icons8 (Assets.xcassets).
+/// Which agent a row belongs to.
 struct AgentBadge: View {
     let agent: AgentID
     var body: some View {
-        Image(agent == .codex ? "AgentCodex" : "AgentClaude").resizable().interpolation(.high).scaledToFit()
+        Image(agent.iconName).resizable().interpolation(.high).scaledToFit()
             .frame(width: 18, height: 18).frame(width: 22, height: 22)
             .help(agent.displayName)
             .accessibilityLabel(agent.displayName)

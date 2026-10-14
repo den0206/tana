@@ -111,7 +111,7 @@ private struct ProjectConversations: View {
     /// Claude Code keeps one folder of transcripts per project. Codex files them by date, so the
     /// only per-project location it has is the working directory.
     private var folder: String? {
-        if sessions.first?.agent == .claudeCode, let transcript = sessions.first?.transcript {
+        if sessions.first?.agent.keepsTranscriptsPerProject == true, let transcript = sessions.first?.transcript {
             return RealHome.abbreviate(transcript.url.deletingLastPathComponent())
         }
         // Only a recorded working directory is a path; the fallback ID is a folder name.

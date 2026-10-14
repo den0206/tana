@@ -334,7 +334,7 @@ private struct TranscriptBubble: View {
             }
         } else {
             HStack(alignment: .top, spacing: 10) {
-                Image(agent == .codex ? "AgentCodex" : "AgentClaude").resizable().scaledToFit()
+                Image(agent.iconName).resizable().scaledToFit()
                     .frame(width: 30, height: 30).clipShape(.circle).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(agent.displayName).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)

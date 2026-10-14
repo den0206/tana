@@ -101,7 +101,7 @@ struct RecentlyMovedView: View {
                 Text("\(batch.date.shortDay), \(batch.date.clock)").fontWeight(.bold)
                 Text(batch.agent.displayName).font(.system(size: 12, weight: .semibold))
                     .padding(.horizontal, 8).padding(.vertical, 2)
-                    .background(Color(hex: batch.agent == .codex ? 0xe2f2b8 : 0xfbe3c2), in: .rect(cornerRadius: 8))
+                    .background(batch.agent.tagColor, in: .rect(cornerRadius: 8))
                 Text("\(groups.count) items · \(groups.flatMap(\.items).reduce(Int64(0)) { $0 + $1.sizeBytes }.fileSize)")
                     .font(.system(size: 13)).foregroundStyle(Palette.muted)
                 Spacer()

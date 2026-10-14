@@ -188,7 +188,7 @@ struct HeatMapView: View {
                 HStack(spacing: 0) {
                     ForEach(AgentID.allCases) { value in
                         let bytes = day?.total(agent: value).bytes ?? 0
-                        Rectangle().fill(agentColor(value)).frame(width: total > 0 ? geometry.size.width * Double(bytes) / Double(total) : 0)
+                        Rectangle().fill(value.heatMapColor).frame(width: total > 0 ? geometry.size.width * Double(bytes) / Double(total) : 0)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).background(Palette.chip).clipShape(.capsule)
             }.frame(height: 8).accessibilityHidden(true)
@@ -232,10 +232,6 @@ struct HeatMapView: View {
 }
 
 private let heatMapColors: [Color] = [Color(hex: 0xeeede7), Color(hex: 0xe2efc9), Color(hex: 0xbbdb87), Color(hex: 0x8fbc48), Color(hex: 0x578820)]
-
-private func agentColor(_ agent: AgentID) -> Color {
-    agent == .claudeCode ? Color(hex: 0x8fbc48) : Color(hex: 0xc9dd9e)
-}
 
 private func heatMapDateLabel(_ date: Date, calendar: Calendar) -> String {
     date.formatted(Date.FormatStyle(date: .complete, time: .omitted, calendar: calendar, timeZone: calendar.timeZone))
