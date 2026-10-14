@@ -14,19 +14,19 @@
 | `MACOS_CERT_P12` | Developer ID Application証明書・秘密鍵のp12をbase64化 |
 | `MACOS_CERT_PASSWORD` | 上記p12のパスワード |
 | `MACOS_SIGN_IDENTITY` | Developer ID Applicationの署名名 |
-| `KEYCHAIN_PASSWORD` | CI一時Keychainのパスワード |
 | `NOTARY_APPLE_ID` | 公証用Apple ID |
-| `NOTARY_TEAM_ID` | Apple Developer Team ID |
+| `NOTARY_TEAM_ID` | 公証・Developer ID署名・App Store署名で共通のApple Developer Team ID |
 | `NOTARY_PASSWORD` | Appleのアプリ用パスワード |
 | `MAS_CERT_P12` | Apple DistributionとMac Installer Distributionの証明書・秘密鍵を含むp12のbase64 |
 | `MAS_CERT_PASSWORD` | 上記p12のパスワード |
-| `MAS_TEAM_ID` | App Store署名用Team ID |
 | `MAS_SIGN_IDENTITY` | Apple Distributionの署名名 |
 | `MAS_INSTALLER_IDENTITY` | Mac Installer Distributionの署名名 |
 | `MAS_PROVISIONING_PROFILE` | このBundle ID用Mac App Store Connect profileのbase64 |
 | `ASC_KEY_ID` | App Store Connect API key ID |
 | `ASC_ISSUER_ID` | API issuer ID |
 | `ASC_KEY_P8` | API秘密鍵のp8ファイル本文 |
+
+両方の配布経路で同じApple Developer Teamを使います。CIでは `NOTARY_TEAM_ID` を `TEAM_ID` と `MAS_TEAM_ID` に渡します。一時KeychainのパスワードはCI内でランダム生成するため、登録不要です。
 
 証明書はKeychain Accessから秘密鍵込みで書き出します。署名名は `security find-identity -v -p codesigning` で確認します。証明書・profileの有効期限を確認し、別アプリのprofileを流用しないでください。
 
@@ -67,4 +67,4 @@ codesign --verify --strict .build/release/Tana.app
 
 ローカルの既定buildはad-hoc署名で、公証しません。公開配布にはRelease workflowを使用します。
 
-App Storeパッケージだけを生成する場合は、Secrets表と同名の署名環境変数、`MARKETING_VERSION`、`BUILD_NUMBER`、profileのファイルパスを示す `PROVISIONING_PROFILE` を設定し、`bash scripts/build-appstore.sh` を実行します。出力は `.build/appstore/export/` です。このスクリプト単体ではアップロードしません。
+App Storeパッケージだけを生成する場合は、`MAS_TEAM_ID` に `NOTARY_TEAM_ID` と同じ値を設定し、Secrets表と同名の署名環境変数、`MARKETING_VERSION`、`BUILD_NUMBER`、profileのファイルパスを示す `PROVISIONING_PROFILE` を設定し、`bash scripts/build-appstore.sh` を実行します。出力は `.build/appstore/export/` です。このスクリプト単体ではアップロードしません。
