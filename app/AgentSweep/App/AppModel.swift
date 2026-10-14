@@ -51,9 +51,7 @@ struct CleanupState {
 
     /// Moved only if every unit moved; otherwise the first unit that did not.
     func outcome(of group: CleanupGroup) -> CleanupOutcome? {
-        let results = group.units.compactMap { outcomes[$0.id] }
-        guard !results.isEmpty else { return nil }
-        return results.first { $0 != .moved } ?? (results.count == group.units.count ? .moved : nil)
+        CleanupGroup.outcome(of: group, in: outcomes)
     }
 }
 
@@ -91,6 +89,10 @@ final class AppModel {
 
     private let restoreStore = RestoreStore(
         fileURL: URL.applicationSupportDirectory.appending(path: "AgentSweep/restore.json"))
+    /// Aggregates of past cleanups, newest first (design §38). No paths.
+    private(set) var history: [CleanupHistoryEntry]
+    private let historyStore = CleanupHistoryStore(
+        fileURL: URL.applicationSupportDirectory.appending(path: "History/cleanup-history.json"))
     private let bookmarks = BookmarkStore()
     private var scanTask: Task<Void, Never>?
     private var scanGeneration = 0
@@ -99,6 +101,7 @@ final class AppModel {
 
     init() {
         restoreBatches = restoreStore.load()
+        history = historyStore.load()
         reloadRoots()
     }
 
@@ -364,6 +367,7 @@ final class AppModel {
                 if outcome == .moved { recordTrashed(await session.trashed, batchIDs: &batchIDs) }
                 if cleanup?.stopRequested == true { await session.cancel() }
             }
+            if let outcomes = cleanup?.outcomes { recordHistory(state.selectedGroups, outcomes: outcomes) }
             cleanup?.phase = .finished
         }
     }
@@ -379,6 +383,21 @@ final class AppModel {
             }
         }
         saveRestoreBatches()
+    }
+
+    private func recordHistory(_ groups: [CleanupGroup], outcomes: [CleanupUnit.ID: CleanupOutcome]) {
+        let now = Date()
+        let entries = AgentID.allCases.compactMap {
+            CleanupHistoryEntry(agent: $0, groups: groups, outcomes: outcomes, date: now)
+        }
+        // The history is a summary; a failed save loses only this summary, never a restore record.
+        if let kept = try? historyStore.append(entries) { history = kept } else { history = Array((entries + history).prefix(CleanupHistoryStore.maxEntries)) }
+    }
+
+    func clearHistory() {
+        guard cleanup == nil else { return }
+        history = []
+        historyStore.clear()
     }
 
     // MARK: Restore

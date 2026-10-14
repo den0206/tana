@@ -15,6 +15,7 @@ struct RootView: View {
                 case .agent(let agent): AgentDetailView(agent: agent)
                 case .heatMap: HeatMapView()
                 case .recentlyMoved: RecentlyMovedView()
+                case .history: CleanupHistoryView()
                 case .overview, nil: OverviewView()
                 }
             }
@@ -103,6 +104,7 @@ private struct SidebarView: View {
             link("HeatMap", .heatMap, symbol: "chart.bar.xaxis")
             Spacer(minLength: 0)
             link(String(localized: "Recently moved"), .recentlyMoved, color: Palette.muted)
+            link(String(localized: "Cleanup History"), .history, color: Palette.muted)
         }
         .padding(.horizontal, 14)
         // Clears the window buttons.
@@ -134,7 +136,7 @@ private struct SidebarView: View {
                     if selected {
                         RoundedRectangle(cornerRadius: 8).fill(Palette.navSelected)
                             .matchedGeometryEffect(
-                                id: route == .recentlyMoved ? "recentlyMoved" : "sidebarSelection", in: selectionHighlight)
+                                id: [.recentlyMoved, .history].contains(route) ? "footerSelection" : "sidebarSelection", in: selectionHighlight)
                     }
                 }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: selected)

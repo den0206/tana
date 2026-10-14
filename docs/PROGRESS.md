@@ -22,6 +22,7 @@ macOS CIで Core 全テストと署名なしSwiftUI Debug buildを検証する�
 | 集計 | 全件を集計。一覧は Agent × 区分ごとに上位500件。会話単位の集計（会話全体の区分で数える） | `Services/ScanResultStore.swift` |
 | Cleanup | Safe 項目、会話単位（本体 + 専用関連フォルダ）、ユーザーが確認した未確認 file。Plan 時と移動直前に同じ検証。単位内の1件でも落ちれば単位ごと移動しない | `Services/CleanupService.swift`, `Services/CleanupBatchSession.swift` |
 | 復元 | 移動先を記録（path のみ・直近20回・30日）し、単位ごとに元へ戻す。上書きしない | `Services/RestoreStore.swift`, `Features/Cleanup/RecentlyMovedView.swift` |
+| Cleanup History | Agent ごとの件数・容量・区分別の集計のみ。直近100件・256KiB、schema version 付き、手動で消去 | `Services/CleanupHistory.swift`, `Features/Cleanup/CleanupHistoryView.swift` |
 | 会話の閲覧 | 吹き出しから本文を開き、上限つきのページ単位で読む（Load More / Load to End）。左に Agent、右にユーザー。表示とメモリ内のみ | `Services/TranscriptReader.swift`, `Features/Agents/TranscriptView.swift` |
 | 画面 | Paper Lime の Overview（日数スライダー・フォルダ設定）、Agent（4タブ・会話吹き出し・ファイルツリー）、複数Agentの共通Review、Recently moved、詳細ポップオーバー | `Features/`, `Theme/` |
 
@@ -59,9 +60,8 @@ macOS CIで Core 全テストと署名なしSwiftUI Debug buildを検証する�
 
 ## 未実装（v0.1 の残り）
 
-1. Cleanup History（集計のみ、直近100回、手動で消去）
-2. 署名済み Sandbox build での resource 上限の再測定（`ResourceLimits` は暫定値）
-3. Codex のサブエージェント会話を親の会話の下にまとめる表示
+1. 署名済み Sandbox build での resource 上限の再測定（`ResourceLimits` は暫定値）
+2. Codex のサブエージェント会話を親の会話の下にまとめる表示
 
 ## メモ
 

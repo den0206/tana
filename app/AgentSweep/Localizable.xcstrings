@@ -983,6 +983,36 @@
         }
       }
     },
+    "Cleanup History": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理の履歴"
+          }
+        }
+      }
+    },
+    "Clear History": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴を消去"
+          }
+        }
+      }
+    },
+    "Clear History…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴を消去…"
+          }
+        }
+      }
+    },
     "Clear Records": {
       "localizations": {
         "ja": {
@@ -1009,6 +1039,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "選択をすべて解除"
+          }
+        }
+      }
+    },
+    "Clear cleanup history?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理の履歴を消去しますか？"
           }
         }
       }
@@ -1239,6 +1279,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Codexの各会話は生成画像とまとめて移動します。移動した会話は再開できません。Codexのデータベースは更新しないため、開けない項目が一覧に残る場合があります。また、thread_history_1.sqliteに本文の写しが残ります。"
+          }
+        }
+      }
+    },
+    "Each cleanup is summarized here after it finishes.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理が終わるたびに、その集計がここに表示されます。"
           }
         }
       }
@@ -1523,6 +1573,16 @@
         }
       }
     },
+    "Keeps the last %lld cleanups. Only counts and sizes are stored — no file names or paths.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直近%lld回の整理を記録します。保存するのは件数と容量だけで、ファイル名やパスは保存しません。"
+          }
+        }
+      }
+    },
     "Kept": {
       "localizations": {
         "ja": {
@@ -1673,12 +1733,32 @@
         }
       }
     },
+    "Moved %lld items": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld件を移動"
+          }
+        }
+      }
+    },
     "Moved %lld of %lld items (%@).": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "%2$lld件中%1$lld件（%3$@）を移動しました。"
+          }
+        }
+      }
+    },
+    "Moved %lld of %lld · Skipped %lld · Failed %lld": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld件中%1$lld件を移動 · スキップ %3$lld · 失敗 %4$lld"
           }
         }
       }
@@ -1779,6 +1859,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "この項目には使用状況の確認を適用しません。"
+          }
+        }
+      }
+    },
+    "No cleanups yet": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理の履歴はまだありません"
           }
         }
       }
@@ -1963,6 +2053,16 @@
         }
       }
     },
+    "Nothing moved": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動した項目はありません"
+          }
+        }
+      }
+    },
     "Nothing selected": {
       "localizations": {
         "ja": {
@@ -2019,6 +2119,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "内蔵ディスク上のフォルダだけに対応しています。"
+          }
+        }
+      }
+    },
+    "Only the summaries are removed. Items in the Trash and restore records are not affected.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "消去するのは集計だけです。ゴミ箱内の項目と復元記録はそのまま残ります。"
           }
         }
       }
@@ -3067,6 +3177,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "待機中"
+          }
+        }
+      }
+    },
+    "What each cleanup moved to the Trash.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各回の整理でゴミ箱に移動した内容です。"
           }
         }
       }
