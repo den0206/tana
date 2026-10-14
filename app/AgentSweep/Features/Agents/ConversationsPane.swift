@@ -7,6 +7,8 @@ struct ConversationsPane: View {
     @State private var selectedProject: String?
     /// The conversation whose transcript is open in place of the bubble list.
     @State private var openSessionID: String?
+    /// Matches titles and project locations only; transcripts are not searched (design §12).
+    @State private var query = ""
 
     private struct Project: Identifiable {
         let id: String
@@ -17,7 +19,7 @@ struct ConversationsPane: View {
     }
 
     var body: some View {
-        let sessions = model.results.sessions(agent: agent).filter { $0.transcript != nil }
+        let sessions = model.results.sessions(agent: agent).filter { $0.transcript != nil && $0.matches(query) }
         let projects = Dictionary(grouping: sessions, by: projectID)
             .map { Project(id: $0.key, sessions: $0.value.sorted { ($0.modifiedAt ?? .distantPast) > ($1.modifiedAt ?? .distantPast) }) }
             .sorted { ($0.sessions.first?.modifiedAt ?? .distantPast, $1.id) > ($1.sessions.first?.modifiedAt ?? .distantPast, $0.id) }
@@ -25,6 +27,7 @@ struct ConversationsPane: View {
         HStack(spacing: 0) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
+                    searchField.padding(.bottom, 12)
                     Text("PROJECTS").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
                         .padding(.horizontal, 10).padding(.bottom, 8)
                     // Avatar colours follow the list order, as in the design; grey marks an unknown project.
@@ -50,12 +53,33 @@ struct ConversationsPane: View {
                     project: current.name, path: current.id, sessions: current.sessions, bytes: current.bytes,
                     onOpen: { openSessionID = $0 })
                     .id(current.id)
+            } else if !query.isEmpty {
+                // Fills the pane, so the project column stays at the leading edge.
+                ContentUnavailableView.search(text: query).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ContentUnavailableView("No conversations", systemImage: "bubble.left.and.bubble.right")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .top) { Palette.ring.frame(height: 1) }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted).accessibilityHidden(true)
+            TextField("Search titles and projects", text: $query)
+                .textFieldStyle(.plain)
+                .accessibilityLabel(String(localized: "Search conversations"))
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain).foregroundStyle(Palette.muted)
+                    .accessibilityLabel(String(localized: "Clear search"))
+            }
+        }
+        .font(.system(size: 13))
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(Palette.card, in: .rect(cornerRadius: 8))
     }
 
     private func projectID(_ session: SessionSummary) -> String {

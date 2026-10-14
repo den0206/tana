@@ -37,6 +37,16 @@ public struct SessionSummary: Identifiable, Sendable {
     public var safety: SafetyLevel {
         inUse ? .inUse : transcript?.classification.safety ?? relatedSafety ?? .unknown
     }
+
+    /// Every word of `query` appears in the title or the project's location. Only metadata already
+    /// held in memory is searched; transcripts are never read for this (design §12, §41).
+    public func matches(_ query: String) -> Bool {
+        let words = query.split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return true }
+        let info = transcript?.session
+        let fields = [info?.title, info?.projectPath, info?.projectID].compactMap(\.self)
+        return words.allSatisfy { word in fields.contains { $0.localizedStandardContains(word) } }
+    }
 }
 
 private struct ItemGroupKey: Hashable, Sendable {

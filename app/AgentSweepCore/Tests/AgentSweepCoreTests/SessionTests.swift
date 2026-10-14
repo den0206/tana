@@ -151,3 +151,21 @@ private final class TranscriptTree {
         #expect(store.projectPath(agent: .claudeCode, projectID: "-Users-me-app") == nil)
     }
 }
+
+@Suite struct SessionSearchTests {
+    @Test func conversationSearchMatchesEveryWordInTitleOrProject() {
+        var results = ScanResultStore()
+        results.add([Artifact(
+            agent: .claudeCode, rootID: UUID(), url: URL(fileURLWithPath: "/synthetic/projects/p/\(sessionID).jsonl"),
+            relativePath: "projects/p/\(sessionID).jsonl",
+            classification: .init(category: .session, safety: .review, ruleID: "claude.session.v1", groupKey: sessionID, reason: "Synthetic"),
+            activity: .notApplicable, sizeBytes: 1, modifiedAt: Date(timeIntervalSince1970: 1_800_000_000), fingerprint: nil,
+            session: SessionInfo(projectID: "p", projectPath: "/Users/me/agent-sweep", title: "Fix the HeatMap bar", isSubagent: false))])
+        let session = results.sessions(agent: .claudeCode)[0]
+        #expect(session.matches(""))
+        #expect(session.matches("  "))
+        #expect(session.matches("heatmap"))
+        #expect(session.matches("agent-sweep fix"))
+        #expect(!session.matches("heatmap codex"))
+    }
+}

@@ -1063,6 +1063,16 @@
         }
       }
     },
+    "Clear search": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検索をクリア"
+          }
+        }
+      }
+    },
     "Close details": {
       "localizations": {
         "ja": {
@@ -2557,6 +2567,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "スキャン中… 部分集計"
+          }
+        }
+      }
+    },
+    "Search conversations": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話を検索"
+          }
+        }
+      }
+    },
+    "Search titles and projects": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "題名とプロジェクトで検索"
           }
         }
       }
