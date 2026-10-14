@@ -188,7 +188,8 @@ private struct KeepDaysSection: View {
             }
             HStack(spacing: 12) {
                 HStack(spacing: 6) {
-                    ForEach([7, 30, 90, 1], id: \.self) { days in
+                    // Presets longer than the oldest conversation are hidden; before a scan the age is unknown, so all show, disabled.
+                    ForEach([7, 30, 90, 1].filter { !scanned || $0 <= estimate.maximumKeepDays }, id: \.self) { days in
                         let on = keepDays == days
                         Button(days == 1 ? String(localized: "All") : String(localized: "\(days) days")) { keepDays = days }
                             .buttonStyle(.plain)
@@ -199,7 +200,7 @@ private struct KeepDaysSection: View {
                             .overlay { Capsule().strokeBorder(Palette.line, lineWidth: on ? 0 : 1) }
                             .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: on)
                             .contentShape(.capsule)
-                            .disabled(!estimate.canAdjustDays || days > estimate.maximumKeepDays || !scanned)
+                            .disabled(!estimate.canAdjustDays || !scanned)
                             .accessibilityAddTraits(on ? .isSelected : [])
                             .help(days == 1 ? String(localized: "All conversations older than 24 hours") : String(localized: "Keep the last \(days) days"))
                     }
