@@ -28,6 +28,10 @@ struct RecentlyMovedView: View {
                     .foregroundStyle(Palette.muted).lineLimit(1)
             }
             WarningBanner(text: String(localized: "Quit the agent first. Nothing is overwritten when putting back, but whether the agent lists or resumes a restored conversation is not guaranteed."))
+            if model.restoreSaveFailed {
+                Text("These records could not be saved and will be lost when Agent Sweep quits. Put items back now, or use Finder later.")
+                    .font(.system(size: 13)).foregroundStyle(Palette.danger)
+            }
             if let failure {
                 Text(failure).font(.system(size: 13)).foregroundStyle(Palette.danger).textSelection(.enabled)
             }

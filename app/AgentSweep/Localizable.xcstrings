@@ -2891,6 +2891,16 @@
         }
       }
     },
+    "These records could not be saved and will be lost when Agent Sweep quits. Put items back now, or use Finder later.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記録を保存できませんでした。Agent Sweep を終了すると失われます。今すぐ元に戻すか、後で Finder から戻してください。"
+          }
+        }
+      }
+    },
     "This file only": {
       "localizations": {
         "ja": {
@@ -2917,6 +2927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@のデータフォルダではありません。%2$@%3$@"
+          }
+        }
+      }
+    },
+    "This item is no longer in the restore record.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この項目は復元の記録にもうありません。"
           }
         }
       }

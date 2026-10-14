@@ -8,7 +8,15 @@ public enum CleanupBatchStep: Sendable, Equatable {
 /// One review, sequential agent runs. Failure or Stop prevents every remaining move across agents.
 /// Each underlying plan keeps its own preflight checks, resource budget, and restore record.
 public actor CleanupBatchSession {
-    public private(set) var trashed: [AgentID: [TrashedItem]] = [:]
+    /// Items moved so far, including the agent still running, so the record can be saved as moves happen.
+    public var trashed: [AgentID: [TrashedItem]] {
+        get async {
+            var all = finishedTrashed
+            if let current, let currentAgent { all[currentAgent] = await current.trashed }
+            return all
+        }
+    }
+    private var finishedTrashed: [AgentID: [TrashedItem]] = [:]
     private let plans: [AgentID: CleanupPlan]
     private let groupIDs: Set<CleanupGroup.ID>
     private let roots: [AuthorizedRoot]
@@ -54,7 +62,7 @@ public actor CleanupBatchSession {
                 if case .failed = outcome { stopped = true }
                 return .result(agent: agent, unitID: id, outcome: outcome)
             case .finished:
-                trashed[agent] = await current.trashed
+                finishedTrashed[agent] = await current.trashed
                 self.current = nil
                 currentAgent = nil
             }

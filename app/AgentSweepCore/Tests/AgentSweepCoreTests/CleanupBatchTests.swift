@@ -50,6 +50,14 @@ private final class BatchFixture: @unchecked Sendable {
 }
 
 @Suite struct CleanupBatchTests {
+    @Test func reportsMovesOfTheRunningAgentBeforeItFinishes() async throws {
+        let fixture = try BatchFixture()
+        let session = fixture.session(plans: await fixture.plans())
+        guard case .result(let agent, _, .moved) = await session.next() else { Issue.record("first move failed"); return }
+        // The app saves the restore record after each move, so the running agent's items must be visible.
+        #expect(await session.trashed[agent]?.count == 1)
+    }
+
     @Test func processesAgentsInOrderAndKeepsSeparateRestoreRecords() async throws {
         let fixture = try BatchFixture()
         let session = fixture.session(plans: await fixture.plans())

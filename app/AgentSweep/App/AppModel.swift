@@ -86,6 +86,8 @@ final class AppModel {
     var cleanupSelection: Set<CleanupGroup.ID> = []
     /// Recent moves that can still be put back (design §48 D5). Paths only.
     private(set) var restoreBatches: [RestoreBatch]
+    /// The last save of `restoreBatches` failed. The in-memory records are kept and not reloaded from disk.
+    private(set) var restoreSaveFailed = false
 
     private let restoreStore = RestoreStore(
         fileURL: URL.applicationSupportDirectory.appending(path: "AgentSweep/restore.json"))
@@ -376,19 +378,28 @@ final class AppModel {
                 cleanupSession = nil
             }
             if cleanup?.stopRequested == true { await session.cancel() }
+            // Saved after every move, so a crash or quit mid-run still leaves a record of what moved.
+            var batchIDs: [AgentID: UUID] = [:]
             while case .result(_, let unitID, let outcome) = await session.next() {
                 cleanup?.outcomes[unitID] = outcome
+                if outcome == .moved { recordTrashed(await session.trashed, batchIDs: &batchIDs) }
                 if cleanup?.stopRequested == true { await session.cancel() }
             }
-            let trashed = await session.trashed
-            for agent in state.agents {
-                if let items = trashed[agent], !items.isEmpty {
-                    restoreBatches.insert(RestoreBatch(agent: agent, items: items), at: 0)
-                }
-            }
-            saveRestoreBatches()
             cleanup?.phase = .finished
         }
+    }
+
+    private func recordTrashed(_ trashed: [AgentID: [TrashedItem]], batchIDs: inout [AgentID: UUID]) {
+        for (agent, items) in trashed where !items.isEmpty {
+            if let id = batchIDs[agent], let index = restoreBatches.firstIndex(where: { $0.id == id }) {
+                restoreBatches[index].items = items
+            } else {
+                let batch = RestoreBatch(agent: agent, items: items)
+                batchIDs[agent] = batch.id
+                restoreBatches.insert(batch, at: 0)
+            }
+        }
+        saveRestoreBatches()
     }
 
     // MARK: Restore
@@ -399,6 +410,7 @@ final class AppModel {
         else { return String(localized: "Wait for the current scan or cleanup to finish.") }
         let batch = restoreBatches[index]
         let items = batch.items.filter { $0.groupID == groupID }
+        guard !items.isEmpty else { return String(localized: "This item is no longer in the restore record.") }
         guard let root = grantedRoots.first(where: { $0.id == items.first?.rootID }) else {
             return String(localized: "The folder these items came from is no longer granted. Put them back from the Trash in Finder.")
         }
@@ -414,19 +426,26 @@ final class AppModel {
     }
 
     func refreshRestoreRecords() {
-        guard cleanup == nil else { return }
+        guard cleanup == nil, !restoreSaveFailed else { return }
         restoreBatches = restoreStore.load()
     }
 
     func clearRestoreRecords() {
         guard !isScanning, cleanup == nil else { return }
         restoreBatches = []
+        restoreSaveFailed = false
         restoreStore.clear()
     }
 
     private func saveRestoreBatches() {
-        try? restoreStore.save(restoreBatches)
-        restoreBatches = restoreStore.load()
+        do {
+            try restoreStore.save(restoreBatches)
+            restoreSaveFailed = false
+            restoreBatches = restoreStore.load()
+        } catch {
+            // Reloading would drop the records just made; keep them for this launch.
+            restoreSaveFailed = true
+        }
     }
 
     /// Stops after the current move. Finished moves stay in the Trash (design §20).
