@@ -1,6 +1,6 @@
 <p align="center"><img src="app/Tana/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="128" alt="tana"></p>
 
-<h1>tana <sub>~Agent Cleaner~</sub></h1>
+<h1>tana <small>(Agent Cleaner)</small></h1>
 
 [![macOS checks](https://github.com/den0206/tana/actions/workflows/macos.yml/badge.svg)](https://github.com/den0206/tana/actions/workflows/macos.yml)
 [![Release](https://github.com/den0206/tana/actions/workflows/release.yml/badge.svg)](https://github.com/den0206/tana/actions/workflows/release.yml)
