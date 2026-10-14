@@ -24,24 +24,24 @@ jobs:
       - name: Localizations
         run: python3 scripts/check-localizations.py
       - name: Core tests
-        run: swift test --package-path app/AgentSweepCore
+        run: swift test --package-path app/TanaCore
       - name: SwiftUI build
         run: >-
           xcodebuild
-          -project app/AgentSweep.xcodeproj
-          -scheme AgentSweep
+          -project app/Tana.xcodeproj
+          -scheme Tana
           -configuration Debug
           -destination 'platform=macOS'
-          -derivedDataPath "$RUNNER_TEMP/AgentSweepDerivedData"
+          -derivedDataPath "$RUNNER_TEMP/TanaDerivedData"
           CODE_SIGNING_ALLOWED=NO
           -quiet build
       - name: Release bundle and packaging
         if: github.event_name != 'pull_request'
         run: |
           CONFIG=release bash scripts/build-app.sh
-          codesign --verify --strict .build/release/AgentSweep.app
-          codesign --display --entitlements - --xml .build/release/AgentSweep.app > "$RUNNER_TEMP/entitlements.plist" 2>/dev/null
+          codesign --verify --strict .build/release/Tana.app
+          codesign --display --entitlements - --xml .build/release/Tana.app > "$RUNNER_TEMP/entitlements.plist" 2>/dev/null
           grep -q '<key>com.apple.security.app-sandbox</key><true/>' "$RUNNER_TEMP/entitlements.plist"
           ! grep -q '<key>com.apple.security.get-task-allow</key>' "$RUNNER_TEMP/entitlements.plist"
-          bash scripts/make-dmg.sh .build/release/AgentSweep.app "$RUNNER_TEMP/AgentSweep-test.dmg"
-          hdiutil imageinfo "$RUNNER_TEMP/AgentSweep-test.dmg" >/dev/null
+          bash scripts/make-dmg.sh .build/release/Tana.app "$RUNNER_TEMP/Tana-test.dmg"
+          hdiutil imageinfo "$RUNNER_TEMP/Tana-test.dmg" >/dev/null

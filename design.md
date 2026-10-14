@@ -1,4 +1,4 @@
-# Agent Sweep — AI Agent Cleaner for macOS
+# tana — AI Agent Cleaner for macOS
 ## UI / Architecture Design — Swift-only Edition
 
 - Status: v0.1 in progress — Scan / Paper Lime UI, Cleanup under the four-gate safety model (§48: Safe items, conversation units, user-confirmed unverified files) and in-app restore implemented; GUI behavior and a release-signed Sandbox build not yet verified
@@ -453,7 +453,7 @@ FSEvents continuous monitoring
 
 ```text
 ┌──────────────────────────────────────┐
-│           AgentSweep.app             │
+│           Tana.app             │
 │              Swift                   │
 │                                      │
 │ SwiftUI                              │
@@ -1085,8 +1085,8 @@ Cleanup は共通の1シート、ファイル詳細は一覧に重ねるパネ�
 # 27. UI Directory Structure
 
 ```text
-app/AgentSweep/
-├── App/                   (AgentSweepApp / AppModel)
+app/Tana/
+├── App/                   (TanaApp / AppModel)
 ├── Navigation/            (AppRoute / RootView)
 ├── Features/
 │   ├── Overview/          (OverviewView / FolderAccessSection)
@@ -1102,8 +1102,8 @@ app/AgentSweep/
 
 # 28. Full Repository Layout
 
-App Store向けの署名・entitlement・Info.plist・Privacy Manifestは `app/AgentSweep.xcodeproj` で管理する。
-UI非依存のModel / Provider / Service / Securityと回帰テストは local Swift Package `app/AgentSweepCore` に分離する。
+App Store向けの署名・entitlement・Info.plist・Privacy Manifestは `app/Tana.xcodeproj` で管理する。
+UI非依存のModel / Provider / Service / Securityと回帰テストは local Swift Package `app/TanaCore` に分離する。
 `docs/FEASIBILITY.md` に検証記録、`docs/PROGRESS.md` に未検証項目を記録する。Swift-only。
 
 ---

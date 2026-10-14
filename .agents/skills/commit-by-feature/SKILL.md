@@ -1,9 +1,9 @@
 ---
 name: commit-by-feature
-description: agent-sweep の未コミット変更をレビューし、機能単位に分けてコミットする。コミット依頼時に使い、提案・レビュー・Skill作成だけではコミットしない。
+description: tana の未コミット変更をレビューし、機能単位に分けてコミットする。コミット依頼時に使い、提案・レビュー・Skill作成だけではコミットしない。
 ---
 
-# agent-sweep の機能単位コミット
+# tana の機能単位コミット
 
 [design.md](../../../design.md) を仕様の正とする。本PJのGitリポジトリだけを対象にする。
 

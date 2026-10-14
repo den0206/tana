@@ -1,6 +1,6 @@
 .DS_Store
 .build/
-app/AgentSweepCore/.build/
-app/AgentSweepCore/.swiftpm/
+app/TanaCore/.build/
+app/TanaCore/.swiftpm/
 xcuserdata/
 __pycache__/

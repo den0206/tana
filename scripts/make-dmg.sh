@@ -11,4 +11,4 @@ WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 ditto "$1" "$WORK_DIR/$(basename "$1")"
 ln -s /Applications "$WORK_DIR/Applications"
-hdiutil create -volname "${3:-Agent Sweep}" -srcfolder "$WORK_DIR" -format UDZO "$2"
+hdiutil create -volname "${3:-tana}" -srcfolder "$WORK_DIR" -format UDZO "$2"

@@ -65,11 +65,11 @@ jobs:
         run: |
           python3 scripts/check-localizations.py
           python3 -m unittest discover -s scripts/tests
-          swift test --package-path app/AgentSweepCore
+          swift test --package-path app/TanaCore
       - name: Prepare signing
         run: |
           umask 077
-          KEYCHAIN="$RUNNER_TEMP/agent-sweep-signing.keychain-db"
+          KEYCHAIN="$RUNNER_TEMP/tana-signing.keychain-db"
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
           security set-keychain-settings -lut 21600 "$KEYCHAIN"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
@@ -90,9 +90,9 @@ jobs:
       - name: Notarize app
         timeout-minutes: 15
         run: |
-          APP=.build/release/AgentSweep.app
-          ditto -c -k --keepParent --sequesterRsrc "$APP" "$RUNNER_TEMP/AgentSweep.zip"
-          xcrun notarytool submit "$RUNNER_TEMP/AgentSweep.zip" --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" --password "$NOTARY_PASSWORD" --wait
+          APP=.build/release/Tana.app
+          ditto -c -k --keepParent --sequesterRsrc "$APP" "$RUNNER_TEMP/Tana.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/Tana.zip" --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" --password "$NOTARY_PASSWORD" --wait
           xcrun stapler staple "$APP"
           xcrun stapler validate "$APP"
           codesign --verify --strict "$APP"
@@ -100,8 +100,8 @@ jobs:
       - name: Package and notarize DMG
         timeout-minutes: 15
         run: |
-          DMG="$RUNNER_TEMP/AgentSweep-$MARKETING_VERSION.dmg"
-          bash scripts/make-dmg.sh .build/release/AgentSweep.app "$DMG"
+          DMG="$RUNNER_TEMP/Tana-$MARKETING_VERSION.dmg"
+          bash scripts/make-dmg.sh .build/release/Tana.app "$DMG"
           codesign --timestamp --sign "$SIGN_IDENTITY" "$DMG"
           xcrun notarytool submit "$DMG" --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" --password "$NOTARY_PASSWORD" --wait
           xcrun stapler staple "$DMG"
@@ -120,12 +120,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$MARKETING_VERSION" "$RUNNER_TEMP/AgentSweep-$MARKETING_VERSION.dmg" --target "$GITHUB_SHA" --title "Agent Sweep $MARKETING_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "v$MARKETING_VERSION" "$RUNNER_TEMP/Tana-$MARKETING_VERSION.dmg" --target "$GITHUB_SHA" --title "tana $MARKETING_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
       - name: Remove signing files
         if: always()
         run: |
-          if [[ -f "$RUNNER_TEMP/agent-sweep-signing.keychain-db" ]]; then
-            security delete-keychain "$RUNNER_TEMP/agent-sweep-signing.keychain-db"
+          if [[ -f "$RUNNER_TEMP/tana-signing.keychain-db" ]]; then
+            security delete-keychain "$RUNNER_TEMP/tana-signing.keychain-db"
           fi
           rm -f "$RUNNER_TEMP/developer-id.p12" "$RUNNER_TEMP/mas.p12" "$RUNNER_TEMP/mas.provisionprofile"
           rm -rf "$RUNNER_TEMP/keys"

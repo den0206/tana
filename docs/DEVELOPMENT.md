@@ -5,13 +5,13 @@ macOS 26以降、Xcode 27 / Swift 6.4を使用します。`.swift-version` はSw
 ```bash
 xcodebuild -version
 swift --version
-swift test --package-path app/AgentSweepCore
+swift test --package-path app/TanaCore
 python3 scripts/check-localizations.py
 CONFIG=debug bash scripts/build-app.sh
-open .build/debug/AgentSweep.app
+open .build/debug/Tana.app
 ```
 
-VS Code / CursorではCodeLLDBをインストールし、**Run Agent Sweep Debug.app** を選択してF5でビルド・起動します。**Run Agent Sweep Sandbox Probe** はフォルダ許可などの検証用です。
+VS Code / CursorではCodeLLDBをインストールし、**Run tana Debug.app** を選択してF5でビルド・起動します。**Run tana Sandbox Probe** はフォルダ許可などの検証用です。
 
 Debugは表示名とBundle IDをReleaseから分離します。どちらもApp Sandboxが有効で、ローカルの既定署名はad-hocです。配布用署名の検証には別途証明書が必要です。
 

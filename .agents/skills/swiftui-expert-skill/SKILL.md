@@ -1,11 +1,11 @@
 ---
 name: swiftui-expert-skill
-description: agent-sweep のmacOS 26以降のSwiftUI画面を実装・レビューする。Observation、NavigationSplitView、会話一覧、ファイル詳細ポップオーバー、アクセシビリティ、boundedな結果表示を扱う。
+description: tana のmacOS 26以降のSwiftUI画面を実装・レビューする。Observation、NavigationSplitView、会話一覧、ファイル詳細ポップオーバー、アクセシビリティ、boundedな結果表示を扱う。
 ---
 
 # SwiftUI Expert Skill
 
-## agent-sweep の適用範囲
+## tana の適用範囲
 
 最初に [design.md](../../../design.md) の関連節を読み、一般的なサンプルより合意済み仕様を優先する。このSkillは本PJ限定。
 

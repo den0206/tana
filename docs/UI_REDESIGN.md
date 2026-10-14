@@ -8,7 +8,7 @@
 - タイトルバーは非表示。既定 1280×800、最小 1120×680。
 - フォルダ設定は Overview、ファイル詳細は一覧に重ねるパネル。
 - ⌘, は Overview のフォルダ設定へ移動。
-- ライト配色に固定。配色の正本は `app/AgentSweep/Theme/Palette.swift`。
+- ライト配色に固定。配色の正本は `app/Tana/Theme/Palette.swift`。
 - Paper `#f7f6f2`、Sidebar `#efede6`、Card `#ffffff`、Line `#e2dfd6`、Ink `#17181b`、Muted `#66655f`、Lime `#c8f560`、Selected bubble `#e2f2b8`。
 - システムフォント、本文14pt。角丸はカード14pt、ボタン8〜10pt、吹き出し20pt（右下のみ6pt）。強調色だけで状態を伝えず、文言・アイコン・選択状態を併記。
 - 種別の色は Conversations オレンジ、Safe 緑、Not verified 紫、Kept グレー。注意書きはアンバーの帯。
@@ -104,6 +104,6 @@
 
 - 日本語・英語に対応し、macOSの優先言語とアプリごとの言語設定に従う。変更後はアプリを再起動する。アプリ内の言語切替は追加しない。
 - 画面、メニュー、フォルダ選択、アクセシビリティの案内、スキャン・移動・復元の結果、判定理由と安全上の注意を翻訳する。本仕様の英語ラベルは翻訳元の名称。
-- アプリの文言は `app/AgentSweep/Localizable.xcstrings`、Core の文言は `app/AgentSweepCore/Sources/AgentSweepCore/Resources/Localizable.xcstrings` で管理する。Core は専用リソースバンドルを使う。
+- アプリの文言は `app/Tana/Localizable.xcstrings`、Core の文言は `app/TanaCore/Sources/TanaCore/Resources/Localizable.xcstrings` で管理する。Core は専用リソースバンドルを使う。
 - 会話本文・タイトル、ファイル名、パス、ルールID、エージェント名は翻訳しない。日付・数値・容量は標準の書式を使う。英語の件数表記は単数・複数に対応する。
 - 翻訳と補間引数は `python3 scripts/check-localizations.py` で確認する。全画面の日本語レイアウトとVoiceOverの読み上げは未確認。

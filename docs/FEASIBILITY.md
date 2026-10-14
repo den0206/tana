@@ -148,7 +148,7 @@
 
 ## 5. Sandbox (partial)
 
-`app/AgentSweep` を App Sandbox の entitlement（`app-sandbox` / `files.user-selected.read-write` / `files.bookmarks.app-scope`）付きで ad-hoc 署名の Debug build にし、`AgentSweep --sandbox-probe` で確認した。
+`app/Tana` を App Sandbox の entitlement（`app-sandbox` / `files.user-selected.read-write` / `files.bookmarks.app-scope`）付きで ad-hoc 署名の Debug build にし、`Tana --sandbox-probe` で確認した。
 
 | 項目 | 結果 |
 |---|---|
@@ -191,7 +191,7 @@ Codex CLI / daemon 0.162.1、非Sandbox。daemon が動いていない状態で�
 
 ## 2026-10-12 Sandbox での Trash 移動と復元（§48 検証5）
 
-ad-hoc 署名の Sandbox Debug build で `AgentSweep --sandbox-probe-trash` を2回実行した。対象は、許可済み root の直下に作った合成フォルダ `agent-sweep-probe-<uuid>/probe.txt` だけである。
+ad-hoc 署名の Sandbox Debug build で `Tana --sandbox-probe-trash` を2回実行した。対象は、許可済み root の直下に作った合成フォルダ `tana-probe-<uuid>/probe.txt` だけである。
 
 | 項目 | 結果 |
 |---|---|
