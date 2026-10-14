@@ -1,9 +1,9 @@
-<p align="center"><img src="app/AgentSweep/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="128" alt="Agent Sweep"></p>
+<p align="center"><img src="app/Tana/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="128" alt="tana"></p>
 
-# Agent Sweep
+<h1>tana <sub>~Agent Cleaner~</sub></h1>
 
-[![macOS checks](https://github.com/den0206/agent-sweep/actions/workflows/macos.yml/badge.svg)](https://github.com/den0206/agent-sweep/actions/workflows/macos.yml)
-[![Release](https://github.com/den0206/agent-sweep/actions/workflows/release.yml/badge.svg)](https://github.com/den0206/agent-sweep/actions/workflows/release.yml)
+[![macOS checks](https://github.com/den0206/tana/actions/workflows/macos.yml/badge.svg)](https://github.com/den0206/tana/actions/workflows/macos.yml)
+[![Release](https://github.com/den0206/tana/actions/workflows/release.yml/badge.svg)](https://github.com/den0206/tana/actions/workflows/release.yml)
 
 **English** | [日本語](README_JP.md)
 
@@ -17,7 +17,7 @@ Development: Xcode 27 / Swift 6.4 (`.swift-version`: `6.4.0`).
 
 ## Install
 
-Distribution is being prepared. Once published, download `AgentSweep-X.Y.Z.dmg` from [GitHub Releases](https://github.com/den0206/agent-sweep/releases) and move `AgentSweep.app` to `/Applications`. Mac App Store distribution is also planned.
+Distribution is being prepared. Once published, download `Tana-X.Y.Z.dmg` from [GitHub Releases](https://github.com/den0206/tana/releases) and move `Tana.app` to `/Applications`. Mac App Store distribution is also planned.
 
 ## Features
 
@@ -31,22 +31,24 @@ Distribution is being prepared. Once published, download `AgentSweep-X.Y.Z.dmg` 
 
 The app uses App Sandbox and asks you to select agent folders. Cleanup requires review and validation before moving files to Trash. Agent configuration and database files are protected. Conversation previews stay in memory. Restore records contain file paths; see [design.md](design.md) for retention and resource limits.
 
+The rename to tana changes the Bundle ID. Existing folder permissions and cleanup/restore records are not transferred from the previous app container; select agent folders again in tana. Existing data and items in Trash are left in place. Restore older items with the previous app or Finder.
+
 ## Development
 
 ```bash
-swift test --package-path app/AgentSweepCore
+swift test --package-path app/TanaCore
 python3 scripts/check-localizations.py
 CONFIG=debug bash scripts/build-app.sh
-open .build/debug/AgentSweep.app
+open .build/debug/Tana.app
 ```
 
-VS Code / Cursor: install CodeLLDB, select **Run Agent Sweep Debug.app**, then press **F5**.
+VS Code / Cursor: install CodeLLDB, select **Run tana Debug.app**, then press **F5**.
 
 | | Release | Debug |
 |---|---|---|
-| Display name | Agent Sweep | Agent Sweep Debug |
-| Bundle ID | `dev.agentsweep.AgentSweep` | `dev.agentsweep.AgentSweep.debug` |
-| Bundle | `.build/release/AgentSweep.app` | `.build/debug/AgentSweep.app` |
+| Display name | tana | tana Debug |
+| Bundle ID | `dev.den0206.tana` | `dev.den0206.tana.debug` |
+| Bundle | `.build/release/Tana.app` | `.build/debug/Tana.app` |
 
 [Development Guide](docs/DEVELOPMENT.md)
 
@@ -69,8 +71,8 @@ Push `release/Ver_X.Y.Z` to run tests, sign and notarize a DMG, upload a Mac App
 ## Project layout
 
 ```text
-app/AgentSweep/          SwiftUI macOS app
-app/AgentSweepCore/      Swift package and core tests
+app/Tana/          SwiftUI macOS app
+app/TanaCore/      Swift package and core tests
 app/Config/             Sandbox entitlements
 scripts/                Build, validation, packaging
 .github/workflows/      CI and release

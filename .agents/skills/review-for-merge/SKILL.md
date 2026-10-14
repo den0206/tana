@@ -1,9 +1,9 @@
 ---
 name: review-for-merge
-description: agent-sweep の変更をマージ前にレビューし、design.mdとの整合、Sandbox、session関連ファイル、Trash、resource上限、必要な検証を確認する。レビューだけでは編集・コミットしない。
+description: tana の変更をマージ前にレビューし、design.mdとの整合、Sandbox、session関連ファイル、Trash、resource上限、必要な検証を確認する。レビューだけでは編集・コミットしない。
 ---
 
-# agent-sweep のマージ前レビュー
+# tana のマージ前レビュー
 
 [design.md](../../../design.md) を仕様の正として、変更箇所の呼び出し元・状態遷移・取消・解放・関連テストまで確認する。
 

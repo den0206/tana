@@ -5,8 +5,8 @@ import re
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
-catalogs = [root / "app/AgentSweep/Localizable.xcstrings",
-            root / "app/AgentSweepCore/Sources/AgentSweepCore/Resources/Localizable.xcstrings"]
+catalogs = [root / "app/Tana/Localizable.xcstrings",
+            root / "app/TanaCore/Sources/TanaCore/Resources/Localizable.xcstrings"]
 
 
 def arguments(text):

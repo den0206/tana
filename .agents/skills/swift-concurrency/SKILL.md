@@ -1,10 +1,10 @@
 ---
 name: swift-concurrency
-description: agent-sweep のSwift Concurrency実装・レビューで、Scanのactor分離、Sendable、boundedなbatch処理、キャンセル、resource解放を確認する。
+description: tana のSwift Concurrency実装・レビューで、Scanのactor分離、Sendable、boundedなbatch処理、キャンセル、resource解放を確認する。
 ---
 # Swift Concurrency
 
-## agent-sweep の適用範囲
+## tana の適用範囲
 
 最初に [design.md](../../../design.md) の関連節を読み、一般的なサンプルより合意済み仕様を優先する。このSkillは本PJ限定。
 

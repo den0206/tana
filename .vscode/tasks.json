@@ -2,7 +2,7 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Build Agent Sweep Debug.app",
+      "label": "Build tana Debug.app",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/build-app.sh",
       "options": {
@@ -23,9 +23,9 @@
       }
     },
     {
-      "label": "Test AgentSweepCore",
+      "label": "Test TanaCore",
       "type": "shell",
-      "command": "swift test --package-path ${workspaceFolder}/app/AgentSweepCore",
+      "command": "swift test --package-path ${workspaceFolder}/app/TanaCore",
       "group": "test",
       "problemMatcher": []
     },

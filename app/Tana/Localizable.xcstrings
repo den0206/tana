@@ -1,0 +1,3384 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    " A failed move or Stop also stops the remaining agents.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動に失敗した場合や停止を選んだ場合は、残りのエージェントの処理も停止します。"
+          }
+        }
+      }
+    },
+    " It looks like the %@ folder.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@のフォルダと思われます。"
+          }
+        }
+      }
+    },
+    " Select %@ instead.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代わりに%@を選択してください。"
+          }
+        }
+      }
+    },
+    " Totals are partial, and anything depending on unread items is not offered for cleanup.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合計は調査済みの範囲のみです。未読の項目に依存するデータは整理対象に含めません。"
+          }
+        }
+      }
+    },
+    "%@ %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ %@ may still need them. I understand the risk and will move them anyway — they can be put back from the Trash.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@がまだ使用する可能性があります。リスクを理解したうえで移動します。ゴミ箱から元に戻せます。"
+          }
+        }
+      }
+    },
+    "%@ Folder Added": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@のフォルダを追加しました"
+          }
+        }
+      }
+    },
+    "%@ Safe files are outside this plan (list limits or failed verification); rescan after cleanup to include more.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全に整理できるファイル%@件は、表示上限や検証の失敗によりこの計画に含まれていません。整理後に再スキャンしてください。"
+          }
+        }
+      }
+    },
+    "%@ candidates were left out: verification failed or the plan reached its resource limit.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@件の候補を除外しました。検証に失敗したか、計画のリソース上限に達したためです。"
+          }
+        }
+      }
+    },
+    "%@ conversations + %@ safe to remove": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話%1$@件 + 安全に整理できるファイル%2$@"
+          }
+        }
+      }
+    },
+    "%@ conversations exceed the summary limit and are excluded from this estimate.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話%@件は集計上限を超えたため、この推定値に含まれていません。"
+          }
+        }
+      }
+    },
+    "%@ conversations · %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話%1$@件 · %2$@"
+          }
+        }
+      }
+    },
+    "%@ estimated": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（推定）"
+          }
+        }
+      }
+    },
+    "%@ files": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ファイル"
+          }
+        }
+      }
+    },
+    "%@ files move with it": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ファイルを一緒に移動"
+          }
+        }
+      }
+    },
+    "%@ in %@ files": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ファイル · %1$@"
+          }
+        }
+      }
+    },
+    "%@ items could not be read.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@件を読み取れませんでした。"
+          }
+        }
+      }
+    },
+    "%@ items so far": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@件を調査済み"
+          }
+        }
+      }
+    },
+    "%@ items, %@%@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@件、%2$@%3$@"
+          }
+        }
+      }
+    },
+    "%@ messages · %@ of the file read": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メッセージ%1$@件 · ファイルの%2$@を読み取り済み"
+          }
+        }
+      }
+    },
+    "%@ records were too large or could not be read and are not shown.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@件のレコードは、大きすぎるか読み取れなかったため表示していません。"
+          }
+        }
+      }
+    },
+    "%@ recreates these or no longer needs them, and they have been unchanged for 7+ days. Nothing is selected for you — tick what you want to move.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@が再作成できるか、すでに不要なデータです。7日以上変更されていません。初期状態では未選択です。移動する項目を選んでください。"
+          }
+        }
+      }
+    },
+    "%@ smaller files are not listed one by one. Totals include them.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小さいファイル%@件は個別に表示していません。合計には含まれます。"
+          }
+        }
+      }
+    },
+    "%@ · %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@"
+          }
+        }
+      }
+    },
+    "%@ · Remaining data updated on this day": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · この日に更新された、現在残っている容量"
+          }
+        }
+      }
+    },
+    "%@ · Trash status could not be verified; if Put Back fails, use Finder": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · ゴミ箱の状態を確認できませんでした。復元に失敗した場合はFinderを使ってください"
+          }
+        }
+      }
+    },
+    "%@ · partial results: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · 部分結果：%2$@"
+          }
+        }
+      }
+    },
+    "%@ · some parts are no longer in the Trash; Put Back checks before retrying": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · 一部はゴミ箱にありません。復元時に再確認します"
+          }
+        }
+      }
+    },
+    "%@ — %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — %@"
+          }
+        }
+      }
+    },
+    "%@, %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%lld conversations": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話%lld件"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld conversation"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld conversations"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld conversations · %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話%1$lld件 · %2$@"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld conversation · %@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld conversations · %@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld days": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld日"
+          }
+        }
+      }
+    },
+    "%lld files are not verified.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未検証のファイルが%lld件あります。"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file is not verified."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files are not verified."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld files · %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lldファイル · %2$@"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file · %@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files · %@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld items · %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld件 · %2$@"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item · %@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items · %@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld items · %@ will move to the Trash.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld件（%2$@）をゴミ箱へ移動します。"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item · %@ will move to the Trash."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items · %@ will move to the Trash."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld件中%1$lld件"
+          }
+        }
+      }
+    },
+    "%lld of %lld conversations can be moved": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話%2$lld件のうち%1$lld件を移動できます"
+          }
+        }
+      }
+    },
+    "%lld related folders": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "関連フォルダ%lld個"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld related folder"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld related folders"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld safe files": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全なファイル%lld件"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld safe file"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld safe files"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld selected": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld件選択済み"
+          }
+        }
+      }
+    },
+    "%lld unverified files": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未検証のファイル%lld件"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld unverified file"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld unverified files"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld weeks ago: %lld conversations": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld週間前：会話%2$lld件"
+          }
+        }
+      }
+    },
+    ", %lld selected": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "、%lld件選択済み"
+          }
+        }
+      }
+    },
+    "/ (whole folder)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/（フォルダ全体）"
+          }
+        }
+      }
+    },
+    "1 file moves with it": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1ファイルを一緒に移動"
+          }
+        }
+      }
+    },
+    "1 item": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1件"
+          }
+        }
+      }
+    },
+    "300 MB+": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "300 MB以上"
+          }
+        }
+      }
+    },
+    "A folder could not be scanned. Reselect it if access has expired.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダをスキャンできませんでした。アクセス許可が失効している場合は選択し直してください。"
+          }
+        }
+      }
+    },
+    "Access granted": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセス許可済み"
+          }
+        }
+      }
+    },
+    "Access not granted": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセス未許可"
+          }
+        }
+      }
+    },
+    "Access to %@ was granted. Run a scan to see its storage.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@へのアクセスを許可しました。スキャンすると保存データの容量を確認できます。"
+          }
+        }
+      }
+    },
+    "Access was denied. Select the folder again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセスを拒否されました。フォルダを選択し直してください。"
+          }
+        }
+      }
+    },
+    "Add Folder…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダを追加…"
+          }
+        }
+      }
+    },
+    "Add a folder for which agent?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "どのエージェントのフォルダを追加しますか？"
+          }
+        }
+      }
+    },
+    "Add another agent folder, e.g. a second CODEX_HOME": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のエージェントフォルダを追加できます（別のCODEX_HOMEなど）"
+          }
+        }
+      }
+    },
+    "Adds it to Move to Trash and returns to the list": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動対象に追加して一覧に戻ります"
+          }
+        }
+      }
+    },
+    "tana": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tana"
+          }
+        }
+      }
+    },
+    "tana only reads folders you choose.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したフォルダだけを読み取ります。"
+          }
+        }
+      }
+    },
+    "tana only reads the folders you pick, never sends anything off this Mac, and only ever moves files to the Trash. Select each folder below — they are hidden, so the picker opens right inside your home folder.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tanaは選択したフォルダだけを読み取り、このMacの外へデータを送りません。ファイルはゴミ箱へ移動するだけです。下の各フォルダを選択してください。隠しフォルダのため、選択画面はホームフォルダ内で開きます。"
+          }
+        }
+      }
+    },
+    "Agent folders": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントのフォルダ"
+          }
+        }
+      }
+    },
+    "Agents": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェント"
+          }
+        }
+      }
+    },
+    "All": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて"
+          }
+        }
+      }
+    },
+    "All agents": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて"
+          }
+        }
+      }
+    },
+    "All conversations older than 24 hours": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24時間より前の会話すべて"
+          }
+        }
+      }
+    },
+    "Appears when the scan finishes": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャン完了後に表示します"
+          }
+        }
+      }
+    },
+    "Back to %@ conversations": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の会話一覧に戻る"
+          }
+        }
+      }
+    },
+    "Back to Start": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先頭に戻る"
+          }
+        }
+      }
+    },
+    "Before %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@より前"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャンセル"
+          }
+        }
+      }
+    },
+    "Cancel Scan": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャンを中止"
+          }
+        }
+      }
+    },
+    "Candidates for Trash": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゴミ箱へ移動する候補"
+          }
+        }
+      }
+    },
+    "Cannot be moved": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動できません"
+          }
+        }
+      }
+    },
+    "Cannot be moved yet": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ移動できません"
+          }
+        }
+      }
+    },
+    "Change %@?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を変更しますか？"
+          }
+        }
+      }
+    },
+    "Changed recently, or the agent holds a lock on it. It cannot be moved yet.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近変更されたか、エージェントがロックしています。まだ移動できません。"
+          }
+        }
+      }
+    },
+    "Change…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更…"
+          }
+        }
+      }
+    },
+    "Checking items again…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "対象を再確認中…"
+          }
+        }
+      }
+    },
+    "Choose a folder in Overview, then scan this agent.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "概要画面でフォルダを選択してから、このエージェントをスキャンしてください。"
+          }
+        }
+      }
+    },
+    "Choose your agents’ folders": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントのフォルダを選択"
+          }
+        }
+      }
+    },
+    "Cleanup Finished": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理が終了しました"
+          }
+        }
+      }
+    },
+    "Cleanup History": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理の履歴"
+          }
+        }
+      }
+    },
+    "Clear History": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴を消去"
+          }
+        }
+      }
+    },
+    "Clear History…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴を消去…"
+          }
+        }
+      }
+    },
+    "Clear Records": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録を消去"
+          }
+        }
+      }
+    },
+    "Clear Records…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録を消去…"
+          }
+        }
+      }
+    },
+    "Clear all": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択をすべて解除"
+          }
+        }
+      }
+    },
+    "Clear cleanup history?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理の履歴を消去しますか？"
+          }
+        }
+      }
+    },
+    "Clear restore records?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元記録を消去しますか？"
+          }
+        }
+      }
+    },
+    "Clear search": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検索をクリア"
+          }
+        }
+      }
+    },
+    "Close details": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細を閉じる"
+          }
+        }
+      }
+    },
+    "Cloud-synced folders are not supported.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クラウドと同期するフォルダには対応していません。"
+          }
+        }
+      }
+    },
+    "Codex recreates these or no longer needs them. Old releases are picked by version; everything else has been unchanged for 7+ days. Nothing is selected for you — tick what you want to move.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codexが再作成できるか、すでに不要なデータです。旧リリースはバージョンで判定し、それ以外は7日以上変更されていないものを表示します。初期状態では未選択です。移動する項目を選んでください。"
+          }
+        }
+      }
+    },
+    "Collapse": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折りたたむ"
+          }
+        }
+      }
+    },
+    "Color scale: 0, under 50 MB, under 150 MB, under 300 MB, 300 MB or more": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "色の目盛り：0、50 MB未満、150 MB未満、300 MB未満、300 MB以上"
+          }
+        }
+      }
+    },
+    "Compared within the selected year and agent": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示中のエージェント・年で比較"
+          }
+        }
+      }
+    },
+    "Conversation": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話"
+          }
+        }
+      }
+    },
+    "Conversation size by week, oldest to newest": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "週ごとの会話容量。左が最古、右が最新です"
+          }
+        }
+      }
+    },
+    "Conversations": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話"
+          }
+        }
+      }
+    },
+    "Conversations shown in orange and safe-to-remove files move to the Trash together.\nYou can put them back for 30 days, until the Trash is emptied.\nThe amount is an estimate: every item is checked again before moving, and Not verified files are excluded.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オレンジの会話と、安全に整理できるファイルをまとめてゴミ箱へ移動します。\nゴミ箱を空にするまでは、30日間元に戻せます。\n容量は推定です。移動前に各項目を再確認し、未検証のファイルは含めません。"
+          }
+        }
+      }
+    },
+    "Conversations to keep": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持する会話"
+          }
+        }
+      }
+    },
+    "Conversations with no recorded project folder": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトフォルダの記録がない会話"
+          }
+        }
+      }
+    },
+    "Counts days with remaining data": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "容量のある日をカウント"
+          }
+        }
+      }
+    },
+    "Current files are grouped by their last modification day, not historical usage or daily growth.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "集計基準：現在残っているファイルを最終更新日ごとに集計。各日の総使用量や、その日に増えた容量を表すものではありません。"
+          }
+        }
+      }
+    },
+    "Daily accumulation": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日ごとの蓄積"
+          }
+        }
+      }
+    },
+    "Darker squares mean more remaining data was updated that day.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "濃いマスほど、その日に更新されたデータが多く残っています。"
+          }
+        }
+      }
+    },
+    "Data updated in this year": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示年に更新されたデータ"
+          }
+        }
+      }
+    },
+    "Days of conversations to keep": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話を残す期間"
+          }
+        }
+      }
+    },
+    "Days with data": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データが残っている日"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了"
+          }
+        }
+      }
+    },
+    "Done rescans %@. Put items back from Recently moved for 30 days, until the Trash is emptied.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「完了」を押すと%@を再スキャンします。ゴミ箱を空にするまでは、30日間「最近移動した項目」から復元できます。"
+          }
+        }
+      }
+    },
+    "Each Codex thread moves together with its generated images. A moved thread can no longer be resumed. Codex’s database is not updated: the thread list may keep an entry that no longer opens, and a copy of the text stays in thread_history_1.sqlite.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codexの各会話は生成画像とまとめて移動します。移動した会話は再開できません。Codexのデータベースは更新しないため、開けない項目が一覧に残る場合があります。また、thread_history_1.sqliteに本文の写しが残ります。"
+          }
+        }
+      }
+    },
+    "Each cleanup is summarized here after it finishes.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理が終わるたびに、その集計がここに表示されます。"
+          }
+        }
+      }
+    },
+    "Each conversation moves together with the files that belong only to it. A moved conversation can no longer be resumed. It has been unchanged for 24 hours, but quitting the agent cannot be verified.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各会話は、その会話専用の関連ファイルとまとめて移動します。移動した会話は再開できません。24時間変更されていませんが、エージェントの終了は確認できません。"
+          }
+        }
+      }
+    },
+    "Each item is checked again right before it moves. Stop finishes the current item and leaves the rest in place.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各項目は移動直前に再確認します。「停止」を押すと現在の項目を処理してから停止し、残りは元の場所に残します。"
+          }
+        }
+      }
+    },
+    "Earlier messages were released to limit memory.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモリ使用量を抑えるため、前のメッセージを解放しました。"
+          }
+        }
+      }
+    },
+    "End of conversation": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話の終わり"
+          }
+        }
+      }
+    },
+    "Expand": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展開する"
+          }
+        }
+      }
+    },
+    "Expires %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録の期限：%@"
+          }
+        }
+      }
+    },
+    "Failed": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失敗"
+          }
+        }
+      }
+    },
+    "Failed — %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失敗 — %@"
+          }
+        }
+      }
+    },
+    "File details": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルの詳細"
+          }
+        }
+      }
+    },
+    "Folder Not Added": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダを追加できませんでした"
+          }
+        }
+      }
+    },
+    "Folder Not Removed": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダを登録解除できませんでした"
+          }
+        }
+      }
+    },
+    "Folder Settings…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダ設定…"
+          }
+        }
+      }
+    },
+    "Folder access is needed to read this conversation.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この会話を読むには、フォルダへのアクセス許可が必要です。"
+          }
+        }
+      }
+    },
+    "Folder settings": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダ設定"
+          }
+        }
+      }
+    },
+    "Found — access not granted": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検出済み・アクセス未許可"
+          }
+        }
+      }
+    },
+    "Grant Access": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセスを許可"
+          }
+        }
+      }
+    },
+    "Grant folder access in Overview to see your HeatMap.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "概要画面でフォルダへのアクセスを許可すると、HeatMapを表示できます。"
+          }
+        }
+      }
+    },
+    "HeatMap": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HeatMap"
+          }
+        }
+      }
+    },
+    "Hide files": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルを隠す"
+          }
+        }
+      }
+    },
+    "In use": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用中"
+          }
+        }
+      }
+    },
+    "In use — cannot be moved": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用中のため移動できません"
+          }
+        }
+      }
+    },
+    "Include %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を対象に含める"
+          }
+        }
+      }
+    },
+    "Insights": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分析"
+          }
+        }
+      }
+    },
+    "Items stay in the Trash. tana will no longer be able to put them back; use Finder instead.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "項目はゴミ箱に残ります。tanaからは復元できなくなるため、Finderを使って元に戻してください。"
+          }
+        }
+      }
+    },
+    "Items you move to the Trash appear here for 30 days.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゴミ箱へ移動した項目を30日間表示します。"
+          }
+        }
+      }
+    },
+    "Keep the last": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "残す期間"
+          }
+        }
+      }
+    },
+    "Keep the last %lld days": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直近%lld日間を保持"
+          }
+        }
+      }
+    },
+    "Keep the last 24 hours": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直近24時間を保持"
+          }
+        }
+      }
+    },
+    "Keeps the last %lld cleanups. Only counts and sizes are stored — no file names or paths.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直近%lld回の整理を記録します。保存するのは件数と容量だけで、ファイル名やパスは保存しません。"
+          }
+        }
+      }
+    },
+    "Kept": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持"
+          }
+        }
+      }
+    },
+    "Kept · In use": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持 · 使用中"
+          }
+        }
+      }
+    },
+    "Largest day": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最も容量が多い日"
+          }
+        }
+      }
+    },
+    "Largest days": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "容量の多い日"
+          }
+        }
+      }
+    },
+    "Last scan: %@ %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最終スキャン：%@ %@"
+          }
+        }
+      }
+    },
+    "Load More": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "続きを読む"
+          }
+        }
+      }
+    },
+    "Load to End": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最後まで読み込む"
+          }
+        }
+      }
+    },
+    "Loading more messages": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メッセージを読み込み中"
+          }
+        }
+      }
+    },
+    "Logical sizes of scanned files. No historical usage snapshots are saved.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "容量はスキャンしたファイルの論理サイズです。過去の総使用量は記録していません。"
+          }
+        }
+      }
+    },
+    "Modified": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新日時"
+          }
+        }
+      }
+    },
+    "Move %@ Items to Trash": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の項目をゴミ箱へ移動"
+          }
+        }
+      }
+    },
+    "Move %lld Selected to Trash…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択した%lld件をゴミ箱へ移動…"
+          }
+        }
+      }
+    },
+    "Move Items to Trash": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "項目をゴミ箱へ移動"
+          }
+        }
+      }
+    },
+    "Move to Trash": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゴミ箱へ移動"
+          }
+        }
+      }
+    },
+    "Move to Trash…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゴミ箱へ移動…"
+          }
+        }
+      }
+    },
+    "Moved %lld items": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld件を移動"
+          }
+        }
+      }
+    },
+    "Moved %lld of %lld items (%@).": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld件中%1$lld件（%3$@）を移動しました。"
+          }
+        }
+      }
+    },
+    "Moved %lld of %lld · Skipped %lld · Failed %lld": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld件中%1$lld件を移動 · スキップ %3$lld · 失敗 %4$lld"
+          }
+        }
+      }
+    },
+    "Moved all %lld items (%@) to the Trash.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全%1$lld件（%2$@）をゴミ箱へ移動しました。"
+          }
+        }
+      }
+    },
+    "Moved item": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動した項目"
+          }
+        }
+      }
+    },
+    "Moved items can be put back from Recently moved until the Trash is emptied. Disk space is freed when the Trash is emptied.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゴミ箱を空にするまでは「最近移動した項目」から復元できます。ディスク容量が空くのは、ゴミ箱を空にしたときです。"
+          }
+        }
+      }
+    },
+    "Moves as": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動の単位"
+          }
+        }
+      }
+    },
+    "Moving %lld of %lld · %@ moved so far": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld件中%1$lld件目を移動中 · %3$@移動済み"
+          }
+        }
+      }
+    },
+    "Moving to Trash…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゴミ箱へ移動中…"
+          }
+        }
+      }
+    },
+    "Moving…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動中…"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前"
+          }
+        }
+      }
+    },
+    "Never moved": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動しません"
+          }
+        }
+      }
+    },
+    "No activity check applies to this item.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この項目には使用状況の確認を適用しません。"
+          }
+        }
+      }
+    },
+    "No cleanups yet": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理の履歴はまだありません"
+          }
+        }
+      }
+    },
+    "No conversations": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話がありません"
+          }
+        }
+      }
+    },
+    "No conversations older than 24 hours. Safe files can still be moved.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24時間より前の会話はありません。安全に整理できるファイルは移動できます。"
+          }
+        }
+      }
+    },
+    "No data": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データなし"
+          }
+        }
+      }
+    },
+    "No data for this year and agent.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この年・エージェントのデータはありません。"
+          }
+        }
+      }
+    },
+    "No matching items passed verification. Scan again and retry.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検証を通過した項目がありません。再スキャンしてからやり直してください。"
+          }
+        }
+      }
+    },
+    "No messages to show": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示できるメッセージがありません"
+          }
+        }
+      }
+    },
+    "No rule describes these files, so nothing here is selected for you. Tick a file only if you know what it is — you will be asked to confirm before it moves.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらのファイルには対応する判定ルールがなく、初期状態では未選択です。用途を理解しているファイルだけを選んでください。移動前にリスクの確認を求めます。"
+          }
+        }
+      }
+    },
+    "Not an agent data folder — not scanned": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントのデータフォルダではありません・スキャン対象外"
+          }
+        }
+      }
+    },
+    "Not attempted": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未実行"
+          }
+        }
+      }
+    },
+    "Not found? Add any agent folder by hand": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "見つからない場合は、エージェントのフォルダを手動で追加できます"
+          }
+        }
+      }
+    },
+    "Not in Trash": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゴミ箱にありません"
+          }
+        }
+      }
+    },
+    "Not movable yet": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだ移動できません"
+          }
+        }
+      }
+    },
+    "Not plotted: %@ in %lld files (missing dates or outside the displayed range).": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示対象外：%1$@・%2$lld個のファイル（日時不明または表示期間外）。"
+          }
+        }
+      }
+    },
+    "Not scanned": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未スキャン"
+          }
+        }
+      }
+    },
+    "Not selected": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未選択"
+          }
+        }
+      }
+    },
+    "Not verified": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未検証"
+          }
+        }
+      }
+    },
+    "Not verified · File": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未検証 · ファイル"
+          }
+        }
+      }
+    },
+    "Nothing here.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "項目がありません。"
+          }
+        }
+      }
+    },
+    "Nothing moved": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動した項目はありません"
+          }
+        }
+      }
+    },
+    "Nothing selected": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択していません"
+          }
+        }
+      }
+    },
+    "Nothing to move": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動する項目がありません"
+          }
+        }
+      }
+    },
+    "Nothing to put back": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元する項目がありません"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Oldest · %@ (%lld days ago)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最古 · %1$@（%2$lld日前）"
+          }
+        }
+      }
+    },
+    "Only folders on the internal disk are supported.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内蔵ディスク上のフォルダだけに対応しています。"
+          }
+        }
+      }
+    },
+    "Only the summaries are removed. Items in the Trash and restore records are not affected.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "消去するのは集計だけです。ゴミ箱内の項目と復元記録はそのまま残ります。"
+          }
+        }
+      }
+    },
+    "Open Recently moved": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近移動した項目を開く"
+          }
+        }
+      }
+    },
+    "Open conversation": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話を開く"
+          }
+        }
+      }
+    },
+    "Opens the conversation": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話を開きます"
+          }
+        }
+      }
+    },
+    "Other folder": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のフォルダ"
+          }
+        }
+      }
+    },
+    "Overview": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "概要"
+          }
+        }
+      }
+    },
+    "PROJECTS": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクト"
+          }
+        }
+      }
+    },
+    "Partial results — unscanned or unreadable files are excluded.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分結果です。未調査または読み取れないファイルは除外しています。"
+          }
+        }
+      }
+    },
+    "Partly selected": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一部選択済み"
+          }
+        }
+      }
+    },
+    "Path": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パス"
+          }
+        }
+      }
+    },
+    "Presets": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "期間のプリセット"
+          }
+        }
+      }
+    },
+    "Progress": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進捗"
+          }
+        }
+      }
+    },
+    "Put Back": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元に戻す"
+          }
+        }
+      }
+    },
+    "Put items back to where they were, while they are still in the Trash.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゴミ箱にある項目を、元の場所に戻せます。"
+          }
+        }
+      }
+    },
+    "Quit %@ first — its CLI, IDE extensions and app. Each item is checked again right before it moves, and skipped if anything changed.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "事前に%@のCLI・IDE拡張・アプリを終了してください。各項目は移動直前に再確認し、変更があればスキップします。"
+          }
+        }
+      }
+    },
+    "Quit %@ first — their CLIs, IDE extensions and apps. Each item is checked again right before it moves, and skipped if anything changed.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "事前に%@のCLI・IDE拡張・アプリを終了してください。各項目は移動直前に再確認し、変更があればスキップします。"
+          }
+        }
+      }
+    },
+    "Quit the agent first. Nothing is overwritten when putting back, but whether the agent lists or resumes a restored conversation is not guaranteed.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "事前にエージェントを終了してください。復元時に上書きはしませんが、復元した会話がエージェントの一覧に表示され、再開できるかは保証できません。"
+          }
+        }
+      }
+    },
+    "Ready to scan": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャン準備完了"
+          }
+        }
+      }
+    },
+    "Recently moved": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近移動した項目"
+          }
+        }
+      }
+    },
+    "Records cover the last 20 cleanups and expire after 30 days. Only paths are stored — tana keeps no copies.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直近20回の整理を記録し、30日後に失効します。保存するのはパスだけで、tanaはファイルのコピーを保持しません。"
+          }
+        }
+      }
+    },
+    "Reload": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再読み込み"
+          }
+        }
+      }
+    },
+    "Remove from tana": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録を解除"
+          }
+        }
+      }
+    },
+    "Removes it from Move to Trash": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動対象から外します"
+          }
+        }
+      }
+    },
+    "Removing a folder only stops tana from reading it. Nothing in the folder changes.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録を解除すると、tanaがこのフォルダを読み取らなくなります。フォルダ内のデータは変更しません。"
+          }
+        }
+      }
+    },
+    "Rescan": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再スキャン"
+          }
+        }
+      }
+    },
+    "Rescan %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を再スキャン"
+          }
+        }
+      }
+    },
+    "Results cover only the folders that could be read.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み取れたフォルダの結果だけを表示しています。"
+          }
+        }
+      }
+    },
+    "Reveal in Finder": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finderで表示"
+          }
+        }
+      }
+    },
+    "Rule": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "判定ルール"
+          }
+        }
+      }
+    },
+    "Safe to remove": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全に整理できる"
+          }
+        }
+      }
+    },
+    "Safe · %lld files": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全 · %lldファイル"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Safe · %lld file"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Safe · %lld files"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Scan All Agents": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてスキャン"
+          }
+        }
+      }
+    },
+    "Scan cancelled": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャンを中止しました"
+          }
+        }
+      }
+    },
+    "Scan complete": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャン完了"
+          }
+        }
+      }
+    },
+    "Scan incomplete": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャンが途中で終了しました"
+          }
+        }
+      }
+    },
+    "Scan to see what your agents are keeping": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャンすると保存データを確認できます"
+          }
+        }
+      }
+    },
+    "Scan your agents in Overview to see your HeatMap.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "概要画面でスキャンすると、HeatMapを表示できます。"
+          }
+        }
+      }
+    },
+    "Scanned · partial results": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャン済み・部分結果"
+          }
+        }
+      }
+    },
+    "Scanning %@…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@をスキャン中…"
+          }
+        }
+      }
+    },
+    "Scanning…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャン中…"
+          }
+        }
+      }
+    },
+    "Scanning… %@ items": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャン中… %@件"
+          }
+        }
+      }
+    },
+    "Scanning… Partial results": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャン中… 部分集計"
+          }
+        }
+      }
+    },
+    "Search conversations": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話を検索"
+          }
+        }
+      }
+    },
+    "Search titles and projects": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "題名とプロジェクトで検索"
+          }
+        }
+      }
+    },
+    "See when the data still on this Mac was last updated.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "いつのデータが、どれくらい残っているか。"
+          }
+        }
+      }
+    },
+    "Select": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択"
+          }
+        }
+      }
+    },
+    "Select %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を選択"
+          }
+        }
+      }
+    },
+    "Select %@…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を選択…"
+          }
+        }
+      }
+    },
+    "Select Again…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択し直す…"
+          }
+        }
+      }
+    },
+    "Select Another Folder…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のフォルダを選択…"
+          }
+        }
+      }
+    },
+    "Select Folder…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダを選択…"
+          }
+        }
+      }
+    },
+    "Select a day to see the breakdown. Blank squares are future dates or outside the selected year.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日付をクリックすると内訳を表示します。空白のマスは表示年の範囲外・未来の日付です。"
+          }
+        }
+      }
+    },
+    "Select a folder.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダを選択してください。"
+          }
+        }
+      }
+    },
+    "Select all": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて選択"
+          }
+        }
+      }
+    },
+    "Select at least one agent folder first": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まずエージェントのフォルダを1つ以上選択してください"
+          }
+        }
+      }
+    },
+    "Select conversation: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話を選択：%@"
+          }
+        }
+      }
+    },
+    "Select listed items in %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@内の表示項目を選択"
+          }
+        }
+      }
+    },
+    "Select the %@ data folder. Only this folder will be scanned.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@のデータフォルダを選択してください。このフォルダだけをスキャンします。"
+          }
+        }
+      }
+    },
+    "Select the real folder, not a symbolic link.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シンボリックリンクではなく、実際のフォルダを選択してください。"
+          }
+        }
+      }
+    },
+    "Select the “%@” folder in your home folder, then click Grant Access. Only this folder will be scanned.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ホームフォルダ内の「%@」を選択し、「アクセスを許可」を押してください。このフォルダだけをスキャンします。"
+          }
+        }
+      }
+    },
+    "Select to move to the Trash": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゴミ箱へ移動する項目を選択"
+          }
+        }
+      }
+    },
+    "Selected": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択済み"
+          }
+        }
+      }
+    },
+    "Shortened to %@ characters.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@文字までに省略しています。"
+          }
+        }
+      }
+    },
+    "Show details: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細を表示：%@"
+          }
+        }
+      }
+    },
+    "Show less": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示を減らす"
+          }
+        }
+      }
+    },
+    "Show more": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "続きを表示"
+          }
+        }
+      }
+    },
+    "Show what moves": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動するファイルを表示"
+          }
+        }
+      }
+    },
+    "Size": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "容量"
+          }
+        }
+      }
+    },
+    "Skipped": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキップ"
+          }
+        }
+      }
+    },
+    "Skipped %lld · Failed %lld · Not attempted %lld. Items that did not move are untouched — scan again and retry.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキップ%1$lld件 · 失敗%2$lld件 · 未実行%3$lld件。移動しなかった項目は元のままです。再スキャンしてからやり直してください。"
+          }
+        }
+      }
+    },
+    "Skipped — %@ Nothing in this item moved.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキップ — %@ この項目のファイルは移動していません。"
+          }
+        }
+      }
+    },
+    "Some conversations exceed the summary limit and are not listed.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一部の会話は集計上限を超えたため表示していません。"
+          }
+        }
+      }
+    },
+    "Stop": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止"
+          }
+        }
+      }
+    },
+    "Stopped after %@ items.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@件で停止しました。"
+          }
+        }
+      }
+    },
+    "Stopping after the current move…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の項目の移動後に停止します…"
+          }
+        }
+      }
+    },
+    "Subagent": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サブエージェント"
+          }
+        }
+      }
+    },
+    "Organize": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理する会話"
+          }
+        }
+      }
+    },
+    "The HeatMap covers only files read by the scan. Unread files are not included.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HeatMapはスキャンで読み取れたファイルのみの部分集計です。未調査のファイルは含まれていません。"
+          }
+        }
+      }
+    },
+    "The folder can no longer be found. Select it again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダが見つからなくなりました。選択し直してください。"
+          }
+        }
+      }
+    },
+    "The folder could not be read.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダを読み取れませんでした。"
+          }
+        }
+      }
+    },
+    "The folder moved or changed. Select it again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダが移動または変更されました。選択し直してください。"
+          }
+        }
+      }
+    },
+    "The folder these items came from is no longer granted. Put them back from the Trash in Finder.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元のフォルダへのアクセス許可がありません。Finderを使ってゴミ箱から元に戻してください。"
+          }
+        }
+      }
+    },
+    "The last 10 calendar years are shown, using the time zone at the start of the scan.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示対象は今年を含む直近10年です。日付はスキャン開始時のタイムゾーンを使います。"
+          }
+        }
+      }
+    },
+    "The last record could not be read yet. It may still be being written.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "末尾のレコードはまだ読み取れません。書き込み中の可能性があります。"
+          }
+        }
+      }
+    },
+    "The scan was cancelled, so results cover only what was read.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャンを中止したため、読み取れた範囲の結果だけを表示しています。"
+          }
+        }
+      }
+    },
+    "The transcript changed since it was opened.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開いた後に会話ファイルが変更されました。"
+          }
+        }
+      }
+    },
+    "The transcript could not be read. It may have been moved or the folder access expired.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話ファイルを読み取れませんでした。移動されたか、フォルダのアクセス許可が失効した可能性があります。"
+          }
+        }
+      }
+    },
+    "These always stay. tana never moves settings, credentials, databases, shared history or anything in use.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらは常に保持します。設定・認証情報・データベース・共有履歴・使用中の項目は移動しません。"
+          }
+        }
+      }
+    },
+    "These records could not be saved and will be lost when tana quits. Put items back now, or use Finder later.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この記録を保存できませんでした。tana を終了すると失われます。今すぐ元に戻すか、後で Finder から戻してください。"
+          }
+        }
+      }
+    },
+    "This file only": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルのみ"
+          }
+        }
+      }
+    },
+    "This folder is the same as, inside, or contains a folder already added.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録済みのフォルダと同じか、その内側または外側にあるフォルダです。"
+          }
+        }
+      }
+    },
+    "This is not a %@ data folder.%@%@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のデータフォルダではありません。%2$@%3$@"
+          }
+        }
+      }
+    },
+    "This item is no longer in the restore record.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この項目は復元の記録にもうありません。"
+          }
+        }
+      }
+    },
+    "Title unavailable": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タイトルを取得できません"
+          }
+        }
+      }
+    },
+    "Today": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日"
+          }
+        }
+      }
+    },
+    "Today %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日 %@"
+          }
+        }
+      }
+    },
+    "Too many folders are registered.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録できるフォルダ数の上限に達しています。"
+          }
+        }
+      }
+    },
+    "Tools: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ツール：%@"
+          }
+        }
+      }
+    },
+    "Try Again": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再試行"
+          }
+        }
+      }
+    },
+    "Unavailable folder": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用できないフォルダ"
+          }
+        }
+      }
+    },
+    "Unchanged for the required quiet period, and no lock is held. This does not prove the agent has quit.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "必要な期間は変更されておらず、ロックもありません。ただし、エージェントの終了を証明するものではありません。"
+          }
+        }
+      }
+    },
+    "Unknown date": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日付不明"
+          }
+        }
+      }
+    },
+    "Unknown project": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクト不明"
+          }
+        }
+      }
+    },
+    "Unknown time": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時刻不明"
+          }
+        }
+      }
+    },
+    "Wait for the current scan or cleanup to finish.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在のスキャンまたは整理が終わるまでお待ちください。"
+          }
+        }
+      }
+    },
+    "Waiting": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待機中"
+          }
+        }
+      }
+    },
+    "What each cleanup moved to the Trash.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各回の整理でゴミ箱に移動した内容です。"
+          }
+        }
+      }
+    },
+    "Year": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示年"
+          }
+        }
+      }
+    },
+    "You": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなた"
+          }
+        }
+      }
+    },
+    "You can keep using your Mac. Items already moved stay in the Trash if you stop.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "処理中もMacを使えます。停止しても、移動済みの項目はゴミ箱に残ります。"
+          }
+        }
+      }
+    },
+    "conversation older than 24 hours.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24時間より前の会話が対象です。"
+          }
+        }
+      }
+    },
+    "every": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて"
+          }
+        }
+      }
+    },
+    "in use": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用中"
+          }
+        }
+      }
+    },
+    "last changed %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最終更新：%@"
+          }
+        }
+      }
+    },
+    "needs a known date and 24 quiet hours": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新日時が確認でき、24時間変更されていない必要があります"
+          }
+        }
+      }
+    },
+    "of conversations. Organize the rest.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "それより前の会話を整理します。"
+          }
+        }
+      }
+    },
+    "this folder": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このフォルダ"
+          }
+        }
+      }
+    },
+    "to see what they are keeping.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存されたデータを確認します。"
+          }
+        }
+      }
+    },
+    "with %lld related folders": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "関連フォルダ%lld個を含む"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "with %lld related folder"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "with %lld related folders"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "✓ Moved": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "✓ 移動済み"
+          }
+        }
+      }
+    },
+    "✓ Put back": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "✓ 復元済み"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

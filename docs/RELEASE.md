@@ -7,7 +7,7 @@
 - [App Store Readiness](APP_STORE.md) と [進捗](PROGRESS.md) の未検証項目を確認する。
 - `CHANGELOG.md` の `[Unreleased]` に英語のリリースノートを書く。
 - 下記SecretsをGitHub repository settingsに登録する。
-- App Store Connectに `dev.agentsweep.AgentSweep` のmacOSアプリを作成する。
+- App Store Connectに `dev.den0206.tana` のmacOSアプリを作成する。
 
 | Secret | 内容 |
 |---|---|
@@ -61,8 +61,8 @@ git push origin release/Ver_0.1.0
 ```bash
 SIGN_IDENTITY='Developer ID Application: Your Name (TEAMID)' \
 MARKETING_VERSION=0.1.0 BUILD_NUMBER=1 CONFIG=release bash scripts/build-app.sh
-bash scripts/make-dmg.sh .build/release/AgentSweep.app .build/AgentSweep-0.1.0.dmg
-codesign --verify --strict .build/release/AgentSweep.app
+bash scripts/make-dmg.sh .build/release/Tana.app .build/Tana-0.1.0.dmg
+codesign --verify --strict .build/release/Tana.app
 ```
 
 ローカルの既定buildはad-hoc署名で、公証しません。公開配布にはRelease workflowを使用します。

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds Agent Sweep into .build/<config>/AgentSweep.app.
-#   CONFIG=debug ./scripts/build-app.sh     (default: "Agent Sweep Debug", bundle ID *.debug)
+# Builds tana into .build/<config>/Tana.app.
+#   CONFIG=debug ./scripts/build-app.sh     (default: "tana Debug", bundle ID *.debug)
 #   CONFIG=release ./scripts/build-app.sh
 set -euo pipefail
 
@@ -23,8 +23,8 @@ if [[ -n "${SIGN_IDENTITY:-}" ]]; then
 fi
 
 xcodebuild \
-  -project "$ROOT/app/AgentSweep.xcodeproj" \
-  -scheme AgentSweep \
+  -project "$ROOT/app/Tana.xcodeproj" \
+  -scheme Tana \
   -configuration "$CONFIGURATION" \
   -destination "platform=macOS,arch=$(uname -m)" \
   -derivedDataPath "$ROOT/.build/DerivedData" \
@@ -33,4 +33,4 @@ xcodebuild \
   -quiet \
   build
 
-echo "Built $ROOT/.build/$CONFIG/AgentSweep.app"
+echo "Built $ROOT/.build/$CONFIG/Tana.app"

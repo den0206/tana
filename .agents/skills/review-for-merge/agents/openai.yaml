@@ -1,4 +1,4 @@
 interface:
-  display_name: "Agent Sweep Review"
-  short_description: "agent-sweep の安全性・resource上限・設計との整合をレビューする"
+  display_name: "tana Review"
+  short_description: "tana の安全性・resource上限・設計との整合をレビューする"
   default_prompt: "$review-for-merge で、このPJの変更を設計と検証結果に照らしてレビューしてください。"

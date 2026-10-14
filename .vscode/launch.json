@@ -4,19 +4,19 @@
     {
       "type": "lldb",
       "request": "launch",
-      "name": "Run Agent Sweep Debug.app",
-      "program": "${workspaceFolder}/.build/debug/AgentSweep.app/Contents/MacOS/AgentSweep",
+      "name": "Run tana Debug.app",
+      "program": "${workspaceFolder}/.build/debug/Tana.app/Contents/MacOS/Tana",
       "cwd": "${workspaceFolder}",
-      "preLaunchTask": "Build Agent Sweep Debug.app"
+      "preLaunchTask": "Build tana Debug.app"
     },
     {
       "type": "lldb",
       "request": "launch",
-      "name": "Run Agent Sweep Sandbox Probe",
-      "program": "${workspaceFolder}/.build/debug/AgentSweep.app/Contents/MacOS/AgentSweep",
+      "name": "Run tana Sandbox Probe",
+      "program": "${workspaceFolder}/.build/debug/Tana.app/Contents/MacOS/Tana",
       "args": ["--sandbox-probe"],
       "cwd": "${workspaceFolder}",
-      "preLaunchTask": "Build Agent Sweep Debug.app"
+      "preLaunchTask": "Build tana Debug.app"
     }
   ]
 }
