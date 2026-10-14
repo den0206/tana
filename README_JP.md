@@ -9,6 +9,10 @@
 
 Claude Code / Codex がMacに保存するデータを調査・整理するアプリです。ストレージ使用量や会話を確認し、整理対象をゴミ箱へ移動できます。最近移動した項目はアプリから復元できます。
 
+<p align="center">
+  <img src="media/tana-demo.gif" width="720" alt="tanaの操作デモ">
+</p>
+
 ## 必要環境
 
 macOS 26.0 以降。公式CIで生成する配布物はApple Silicon向けです。

@@ -9,6 +9,10 @@
 
 Inspect and clean up local Claude Code / Codex data on macOS. Review storage usage and conversations, move eligible items to Trash, and restore recently moved items.
 
+<p align="center">
+  <img src="media/tana-demo.gif" width="720" alt="tana demo">
+</p>
+
 ## Requirements
 
 macOS 26.0 or later; official CI builds target Apple Silicon.
