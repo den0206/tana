@@ -7,7 +7,7 @@
 - [App Store Readiness](APP_STORE.md) と [進捗](PROGRESS.md) の未検証項目を確認する。
 - `CHANGELOG.md` の `[Unreleased]` に英語のリリースノートを書く。
 - 下記SecretsをGitHub repository settingsに登録する。
-- App Store Connectに `dev.den0206.tana` のmacOSアプリを作成する。
+- App Store Connectに `com.den0206.tana` のmacOSアプリを作成する。
 
 | Secret | 内容 |
 |---|---|

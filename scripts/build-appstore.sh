@@ -22,7 +22,7 @@ xcodebuild -project "$ROOT/app/Tana.xcodeproj" -scheme Tana \
   -configuration Release -destination "platform=macOS,arch=arm64" \
   -archivePath "$OUT/Tana.xcarchive" -derivedDataPath "$ROOT/.build/AppStoreDerivedData" \
   CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$MAS_SIGN_IDENTITY" \
-  DEVELOPMENT_TEAM="$MAS_TEAM_ID" PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
+  DEVELOPMENT_TEAM="$MAS_TEAM_ID" TANA_PROVISIONING_PROFILE="$PROFILE_UUID" \
   MARKETING_VERSION="$MARKETING_VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   -quiet archive
 export MAS_PROFILE_UUID="$PROFILE_UUID" MAS_EXPORT_OPTIONS="$OUT/ExportOptions.plist"
@@ -33,7 +33,7 @@ with open(os.environ['MAS_EXPORT_OPTIONS'], 'wb') as f:
         signingStyle='manual', teamID=os.environ['MAS_TEAM_ID'],
         signingCertificate=os.environ['MAS_SIGN_IDENTITY'],
         installerSigningCertificate=os.environ['MAS_INSTALLER_IDENTITY'],
-        provisioningProfiles={'dev.den0206.tana': os.environ['MAS_PROFILE_UUID']},
+        provisioningProfiles={'com.den0206.tana': os.environ['MAS_PROFILE_UUID']},
         manageAppVersionAndBuildNumber=False), f)
 PY
 xcodebuild -exportArchive -archivePath "$OUT/Tana.xcarchive" \

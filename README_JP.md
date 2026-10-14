@@ -51,7 +51,7 @@ VS Code / Cursor: install CodeLLDB, select **Run tana Debug.app**, then press **
 | | Release | Debug |
 |---|---|---|
 | Display name | tana | tana Debug |
-| Bundle ID | `dev.den0206.tana` | `dev.den0206.tana.debug` |
+| Bundle ID | `com.den0206.tana` | `com.den0206.tana.debug` |
 | Bundle | `.build/release/Tana.app` | `.build/debug/Tana.app` |
 
 [Development Guide](docs/DEVELOPMENT.md)
