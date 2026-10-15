@@ -32,6 +32,18 @@ struct TanaApp: App {
                 Button("Folder Settings…") { model.showFolders() }
                     .keyboardShortcut(",", modifiers: .command)
             }
+            CommandGroup(replacing: .help) {
+                Link("tana Support", destination: websiteURL("support.html"))
+                Link("Privacy Policy", destination: websiteURL("privacy.html"))
+                Link("Terms of Use", destination: websiteURL("terms.html"))
+            }
         }
+    }
+
+    private func websiteURL(_ page: String) -> URL {
+        let base = URL(string: "https://nademo-site.web.app/tana/")!
+        let language = Bundle.main.preferredLocalizations.first ?? "en"
+        return (language == "ja" ? base : base.appending(path: "en", directoryHint: .isDirectory))
+            .appending(path: page)
     }
 }

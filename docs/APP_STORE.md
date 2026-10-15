@@ -13,6 +13,42 @@
 
 DMGとApp Store版は同じRelease Bundle IDを使います。両方を同時にインストールする運用は想定せず、利用者には一方を選んでもらいます。
 
+## 公開サイト・提出用URL
+
+既存のFirebase Hostingプロジェクト `nademo-site` を共用する。原本は
+[`secondary-simulator/site/tana/`](https://github.com/den0206/secondary-simulator/tree/main/site/tana)
+で管理し、このリポジトリにはコピーを置かない。日本語と英語の内容を揃えて更新する。
+
+2026-10-15: 日英8ページを作成済み。全ページのローカルリンク、390px・1200px幅での
+表示、ヘルプメニューを含むDebugビルドと日本語翻訳を確認済み。
+ユーザーによるFirebaseへの公開後、日英全8ページとCSS・アイコンのHTTPS 200、
+原本との内容一致、言語切替を含む内部リンク10件の応答を確認済み。
+既存nademoの紹介・サポート・プライバシー・規約・QR案内、`app-ads.txt`、
+Universal Links設定もHTTPS 200と原本との一致を確認済み。以下を提出用URLとして使用できる。
+
+| App Store Connectの項目 | 日本語 | English |
+| --- | --- | --- |
+| マーケティングURL | https://nademo-site.web.app/tana/ | https://nademo-site.web.app/tana/en/ |
+| サポートURL | https://nademo-site.web.app/tana/support.html | https://nademo-site.web.app/tana/en/support.html |
+| プライバシーポリシーURL | https://nademo-site.web.app/tana/privacy.html | https://nademo-site.web.app/tana/en/privacy.html |
+| 利用規約（サイト内の案内） | https://nademo-site.web.app/tana/terms.html | https://nademo-site.web.app/tana/en/terms.html |
+
+提供者の表記は「tanaの開発者」、問い合わせ先は `mac.pop@icloud.com`。
+アプリの「ヘルプ」メニューからサポート、プライバシーポリシー、利用規約を開ける。
+リンク先の言語はアプリの言語に合わせる。
+
+App Privacyは、現行のアプリ実装とPrivacy manifestに基づき「データを収集しない」で
+回答する想定。アプリ外へ送信しないローカルのフォルダ許可、整理履歴、復元記録と、
+Web配信や任意の問い合わせメールで扱う情報を区別する。SDKや通信機能を追加した場合は
+ポリシー・manifest・App Privacyの回答を一緒に見直す。提出前に実際のビルドと回答を照合する。
+
+公開時は原本リポジトリで `firebase deploy --only hosting --project nademo-site` を実行する。
+Firebaseへの自動デプロイは設定されていないため、GitHubへのpushだけではFirebaseに反映されない。
+この操作はサイト全体を公開するため、最新の原本を使い、nademoのページ、`app-ads.txt`、
+`/.well-known/apple-app-site-association` が保たれることを確認する。
+公開後に全8ページのHTTPS応答、言語切替、問い合わせ先を確認してから提出用URLとして登録する。
+App Store公開前の紹介ページには、利用できないダウンロードリンクを置かない。
+
 ## tana rename
 
 The release Bundle ID is `com.den0206.tana` (Debug: `com.den0206.tana.debug`). Register the new App ID, create a matching provisioning profile, and update the App Store Connect app record and release credentials before distribution. The previous app container is not migrated automatically.
