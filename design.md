@@ -1017,6 +1017,11 @@ com.apple.security.files.bookmarks.app-scope   (再起動後のbookmark解決に
 
 network系entitlementは要求しない。
 
+初回起動時に保存済みrootがない場合だけ、紹介・フォルダ許可・初回スキャンの3画面を表示する。
+フォルダ許可は後回しにでき、完了・スキップをアプリ設定に保存する。既存rootがある場合も完了扱いにし、後からrootを全解除しても再表示しない。
+認識済みかつアクセス可能なrootが1つ以上ある場合だけ最終画面へ進め、明示的なボタン操作で最初のscanを開始する。
+サイドメニューの「使い方を見る」から先頭画面を再表示できる。保存済みrootと完了状態は維持し、scan中・Cleanup中は再表示を無効にする。
+
 Sandbox下の `FileManager.homeDirectoryForCurrentUser` / `NSHomeDirectory()` はapp container内を返す。
 標準保存先の案内には `getpwuid(getuid())` 等で実際のhome directoryを取得し、`NSOpenPanel.directoryURL` の初期値にだけ使う。
 このpathへの直接アクセスは行わない。

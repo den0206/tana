@@ -6,6 +6,10 @@ struct TanaApp: App {
 
     init() {
         #if DEBUG
+        if CommandLine.arguments.contains("--onboarding-probe") {
+            OnboardingState.runChecks()
+            exit(0)
+        }
         if CommandLine.arguments.contains("--sandbox-probe") {
             SandboxProbe.run()
             exit(0)

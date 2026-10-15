@@ -8,6 +8,7 @@ swift --version
 swift test --package-path app/TanaCore
 python3 scripts/check-localizations.py
 CONFIG=debug bash scripts/build-app.sh
+.build/debug/Tana.app/Contents/MacOS/Tana --onboarding-probe
 open .build/debug/Tana.app
 ```
 

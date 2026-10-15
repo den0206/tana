@@ -6,8 +6,22 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        Group {
+            if model.onboarding.step != nil {
+                OnboardingView()
+            } else {
+                mainView
+            }
+        }
+        .font(.system(size: 14))
+        .foregroundStyle(Palette.ink)
+        .tint(Palette.check)
+        .preferredColorScheme(.light)
+    }
+
+    private var mainView: some View {
         @Bindable var model = model
-        NavigationSplitView {
+        return NavigationSplitView {
             SidebarView(selection: $model.selectedRoute)
         } detail: {
             Group {
@@ -28,10 +42,6 @@ struct RootView: View {
             // The title bar is hidden, so content starts at the window's top edge.
             .ignoresSafeArea(.container, edges: .top)
         }
-        .font(.system(size: 14))
-        .foregroundStyle(Palette.ink)
-        .tint(Palette.check)
-        .preferredColorScheme(.light)
         .sheet(isPresented: Binding(get: { model.cleanup != nil }, set: { if !$0 { model.closeCleanup() } })) {
             CleanupReviewView()
         }
@@ -111,6 +121,15 @@ private struct SidebarView: View {
             Spacer(minLength: 0)
             link(String(localized: "Recently moved"), .recentlyMoved, color: Palette.muted)
             link(String(localized: "Cleanup History"), .history, color: Palette.muted)
+            Button(action: model.showOnboarding) {
+                Label("Show Introduction", systemImage: "questionmark.circle")
+                    .foregroundStyle(Palette.muted)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .disabled(model.isScanning || model.cleanup != nil)
         }
         .padding(.horizontal, 14)
         // Clears the window buttons.

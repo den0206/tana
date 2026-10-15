@@ -3408,6 +3408,266 @@
           }
         }
       }
+    },
+    "A clear view of your agents’ data.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agentのデータを、\nすっきり見渡す。"
+          }
+        }
+      }
+    },
+    "Add a folder in another location…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別の場所にあるフォルダを追加…"
+          }
+        }
+      }
+    },
+    "Add the agents you use.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使っているAgentを\n追加しましょう。"
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "戻る"
+          }
+        }
+      }
+    },
+    "Choose the folders you want to scan and grant access. You can start with just one agent.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "調べたいフォルダを選んで、アクセスを許可してください。片方だけでも始められます。"
+          }
+        }
+      }
+    },
+    "Conversations and files": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話・ファイル"
+          }
+        }
+      }
+    },
+    "Folder access": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダへのアクセス"
+          }
+        }
+      }
+    },
+    "Get started": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "はじめる"
+          }
+        }
+      }
+    },
+    "Next": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次へ"
+          }
+        }
+      }
+    },
+    "Only the items you select move to the Trash.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選んだ項目だけをゴミ箱へ移動。"
+          }
+        }
+      }
+    },
+    "Put moved items back": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動した項目を元に戻す"
+          }
+        }
+      }
+    },
+    "Restore items for 30 days, while they remain in the Trash.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30日以内かつゴミ箱に残っている項目は、アプリから復元できます。"
+          }
+        }
+      }
+    },
+    "Review before you organize": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容を見てから、整理する"
+          }
+        }
+      }
+    },
+    "See storage use for each agent.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agentごとのデータを一覧で確認。"
+          }
+        }
+      }
+    },
+    "See the conversations and files that Claude Code and Codex store on your Mac. Choose what to move to the Trash.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude CodeやCodexがMacに保存した会話やファイルを確認して、不要なデータを整理できます。"
+          }
+        }
+      }
+    },
+    "See what takes up space": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まず、使用量を知る"
+          }
+        }
+      }
+    },
+    "Select a folder for %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@のフォルダを選択"
+          }
+        }
+      }
+    },
+    "Set up later": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あとで設定する"
+          }
+        }
+      }
+    },
+    "Start by finding out how much data your agents store. A scan does not move or delete files.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まずは保存されているデータの量を調べましょう。スキャンだけでは、ファイルを移動・削除しません。"
+          }
+        }
+      }
+    },
+    "Start first scan": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最初のスキャンを開始"
+          }
+        }
+      }
+    },
+    "Step %lld of 3": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ステップ %lld / 3"
+          }
+        }
+      }
+    },
+    "The macOS folder picker shows hidden folders. Tana scans only the folders you select.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOSの選択画面が開きます。隠しフォルダも表示します。選んだフォルダだけを調査します。"
+          }
+        }
+      }
+    },
+    "Welcome to tana": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tanaへようこそ"
+          }
+        }
+      }
+    },
+    "You are ready.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備ができました。"
+          }
+        }
+      }
+    },
+    "Your data stays on this Mac. Tana does not send your conversations or files to a server.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このMacの中で処理します。会話やファイルを外部へ送信しません。"
+          }
+        }
+      }
+    },
+    "Show Introduction": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使い方を見る"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

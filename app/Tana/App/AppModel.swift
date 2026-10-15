@@ -63,6 +63,7 @@ enum ScanState: Equatable {
 
 @Observable
 final class AppModel {
+    var onboarding = OnboardingState(completed: true, hasSavedFolders: false)
     var selectedRoute: AppRoute? = .overview
     var folderFocusRequest = 0
     private(set) var lastScanAt: Date?
@@ -103,9 +104,30 @@ final class AppModel {
         restoreBatches = restoreStore.load()
         history = historyStore.load()
         reloadRoots()
+        // Existing users must not re-enter setup after they remove their last folder.
+        if !roots.isEmpty { UserDefaults.standard.set(true, forKey: "onboardingCompleted") }
+        onboarding = OnboardingState(
+            completed: UserDefaults.standard.bool(forKey: "onboardingCompleted"), hasSavedFolders: !roots.isEmpty)
+    }
+
+    func showOnboarding() {
+        guard !isScanning, cleanup == nil else { return }
+        onboarding.restart()
+    }
+
+    func completeOnboarding(startScan: Bool) {
+        guard onboarding.step != nil else { return }
+        if startScan {
+            guard onboarding.step == .ready, !grantedRoots.isEmpty else { return }
+        }
+        UserDefaults.standard.set(true, forKey: "onboardingCompleted")
+        onboarding.finish()
+        selectedRoute = .overview
+        if startScan { self.startScan() }
     }
 
     func showFolders() {
+        onboarding.showFolders()
         selectedRoute = .overview
         folderFocusRequest += 1
     }
@@ -134,8 +156,9 @@ final class AppModel {
 
     // MARK: Folder access
 
-    func addFolder(for agent: AgentID, replacing rootID: UUID? = nil) {
-        guard cleanup == nil else { return }
+    @discardableResult
+    func addFolder(for agent: AgentID, replacing rootID: UUID? = nil, showsNotice: Bool = true) -> FolderNotice? {
+        guard cleanup == nil else { return nil }
         let candidate = AgentFolders.standard(for: agent)
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -152,20 +175,23 @@ final class AppModel {
         } else {
             panel.message = String(localized: "Select the \(agent.displayName) data folder. Only this folder will be scanned.")
         }
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
 
         do {
             try bookmarks.add(
                 url: url, agent: agent, existing: roots.filter { $0.id != rootID }.compactMap(\.url), replacing: rootID)
         } catch {
-            folderNotice = FolderNotice(isError: true, title: String(localized: "Folder Not Added"), message: error.message)
-            return
+            let notice = FolderNotice(isError: true, title: String(localized: "Folder Not Added"), message: error.message)
+            if showsNotice { folderNotice = notice }
+            return notice
         }
-        folderNotice = FolderNotice(
+        let notice = FolderNotice(
             isError: false, title: String(localized: "\(agent.displayName) Folder Added"),
             message: String(localized: "Access to \(RealHome.abbreviate(url)) was granted. Run a scan to see its storage."))
         invalidateResults()
         reloadRoots()
+        if showsNotice { folderNotice = notice }
+        return notice
     }
 
     func removeRoot(_ id: UUID) {
