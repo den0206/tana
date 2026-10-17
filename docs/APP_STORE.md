@@ -49,6 +49,22 @@ Firebaseへの自動デプロイは設定されていないため、GitHubへの
 公開後に全8ページのHTTPS応答、言語切替、問い合わせ先を確認してから提出用URLとして登録する。
 App Store公開前の紹介ページには、利用できないダウンロードリンクを置かない。
 
+## 掲載情報の反映
+
+掲載文・キーワード・URL・著作権・審査用メモは `appstore/` で管理し、App Store Connect APIで反映する。
+名前・サブタイトル・プロモーション用テキスト・説明は文字数、キーワードは100バイトまでを反映前に確認する。
+
+```sh
+bash scripts/appstore-metadata.sh 0.1.0
+```
+
+`ASC_KEY_ID`・`ASC_ISSUER_ID` は環境変数か `.secret`、`.p8` は `ASC_KEY_P8`（パス）、環境変数か `.secret` の `ASC_KEY_P8_BASE64`、
+`~/.appstoreconnect/private_keys`・`~/Downloads` の `AuthKey_<id>.p8` の順に使う。XkeysのCI用.envは `set -a; source <.env>; set +a` で読み込める。
+審査の連絡先は更新のたびに必須のため、保存済みの値を送り直す。`.secret` の `REVIEW_FIRST_NAME`・`REVIEW_LAST_NAME`・`REVIEW_PHONE`（+81形式）・`REVIEW_EMAIL` があればそれを優先する。
+カテゴリ（ユーティリティ／デベロッパツール）と第三者コンテンツなしの申告も設定する。
+新規アプリの編集中バージョン（初期値1.0）は指定したバージョン番号へ変更する。
+スクリーンショット、App Privacy（データを収集しない）、年齢制限、価格・配信地域、輸出コンプライアンス、審査提出は画面で行う。
+
 ## tana rename
 
 The release Bundle ID is `com.den0206.tana` (Debug: `com.den0206.tana.debug`). Register the new App ID, create a matching provisioning profile, and update the App Store Connect app record and release credentials before distribution. The previous app container is not migrated automatically.

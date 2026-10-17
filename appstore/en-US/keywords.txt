@@ -1,0 +1,1 @@
+AI,agent,storage,disk,space,cleaner,cleanup,cache,conversation,history,trash,developer,terminal,CLI

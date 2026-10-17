@@ -1,0 +1,23 @@
+tana inspects and tidies the data AI agents store on your Mac. Review storage use and conversations, then choose what to move to the Trash.
+
+SEE WHAT TAKES UP SPACE
+• View storage by agent and category, and its daily distribution in a heat map.
+• Preview conversations and related file details before choosing what to clean up.
+• When limits or errors leave a scan incomplete, tana shows the scope of the results.
+
+REVIEW BEFORE MOVING TO THE TRASH
+• Items are checked again right before they move. In-use items and protected settings, credentials, and databases are never moved.
+• Conversations and unverified items start unselected and require review.
+• Deleting a conversation may prevent you from resuming it in the agent.
+
+PUT RECENTLY MOVED ITEMS BACK
+• Restore items from the latest 20 cleanups within 30 days, as long as they remain in the Trash.
+• Existing files are never overwritten. Items cannot be restored after the Trash is emptied.
+
+PROCESSED ON YOUR MAC
+• You choose which folders tana can access.
+• Scanning, conversation previews, and cleanup happen on your Mac. Conversations and files are not sent to the developer or AI services.
+
+Sizes shown are logical file sizes. Moving items to the Trash does not necessarily free the same amount of disk space. Back up important data before cleanup.
+
+Languages: English and Japanese
