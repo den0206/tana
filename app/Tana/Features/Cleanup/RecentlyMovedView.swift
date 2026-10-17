@@ -171,7 +171,7 @@ private struct RestoreGroupRow: View {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isBack)
         }
         .padding(.horizontal, 18).padding(.vertical, 11)
-        .hairline(Color(hex: 0xf6f5f1))
+        .hairline(Palette.rowHair)
         .task(id: refreshID) {
             guard !isBack else { return }
             let items = items

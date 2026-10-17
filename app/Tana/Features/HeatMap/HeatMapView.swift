@@ -143,7 +143,7 @@ struct HeatMapView: View {
                 HStack(spacing: 5) {
                     Text("0")
                     ForEach(0..<5) { level in
-                        RoundedRectangle(cornerRadius: 2).fill(heatMapColors[level]).frame(width: 11, height: 11)
+                        RoundedRectangle(cornerRadius: 2).fill(Palette.heatMap[level]).frame(width: 11, height: 11)
                     }
                     Text("300 MB+")
                 }.accessibilityElement(children: .ignore)
@@ -221,7 +221,7 @@ struct HeatMapView: View {
                     Spacer()
                     RoundedRectangle(cornerRadius: 3).fill(Palette.chip).frame(width: 64, height: 5)
                         .overlay(alignment: .leading) {
-                            RoundedRectangle(cornerRadius: 3).fill(heatMapColors[3])
+                            RoundedRectangle(cornerRadius: 3).fill(Palette.heatMap[3])
                                 .frame(width: 64 * Double(day.total(agent: agent).bytes) / Double(max(1, days[0].total(agent: agent).bytes)), height: 5)
                         }.accessibilityHidden(true)
                     Text(day.total(agent: agent).bytes.fileSize).fontWeight(.semibold).monospacedDigit()
@@ -230,8 +230,6 @@ struct HeatMapView: View {
         }.frame(maxWidth: .infinity, alignment: .leading).padding(24).paperCard()
     }
 }
-
-private let heatMapColors: [Color] = [Color(hex: 0xeeede7), Color(hex: 0xe2efc9), Color(hex: 0xbbdb87), Color(hex: 0x8fbc48), Color(hex: 0x578820)]
 
 private func heatMapDateLabel(_ date: Date, calendar: Calendar) -> String {
     date.formatted(Date.FormatStyle(date: .complete, time: .omitted, calendar: calendar, timeZone: calendar.timeZone))
@@ -288,7 +286,7 @@ private struct HeatMapCalendar: View {
                                 ForEach(week, id: \.self) { date in
                                     if let day = lookup[date] {
                                         Button { select(date) } label: {
-                                            RoundedRectangle(cornerRadius: 3).fill(heatMapColors[day.level(agent: agent)])
+                                            RoundedRectangle(cornerRadius: 3).fill(Palette.heatMap[day.level(agent: agent)])
                                                 .overlay {
                                                     if selected == date {
                                                         RoundedRectangle(cornerRadius: 3).strokeBorder(Palette.ink, lineWidth: 2)

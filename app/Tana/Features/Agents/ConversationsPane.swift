@@ -30,11 +30,9 @@ struct ConversationsPane: View {
                     searchField.padding(.bottom, 12)
                     Text("PROJECTS").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
                         .padding(.horizontal, 10).padding(.bottom, 8)
-                    // Avatar colours follow the list order, as in the design; grey marks an unknown project.
-                    let tints: [UInt32] = [0xe2f2b8, 0xfbe3c2, 0xe2dcf7, 0xd6ecf7]
                     ForEach(Array(projects.enumerated()), id: \.element.id) { index, project in
                         projectButton(
-                            project, tint: Color(hex: project.id.isEmpty ? 0xeeece6 : tints[index % tints.count]),
+                            project, tint: project.id.isEmpty ? Palette.unknownProject : Palette.projectTints[index % Palette.projectTints.count],
                             isOpen: project.id == current?.id)
                     }
                 }
@@ -283,7 +281,7 @@ private struct SessionBubbleRow: View {
                 Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).accessibilityHidden(true)
             }
             .font(.system(size: 11)).lineLimit(1)
-            .foregroundStyle(locked ? Palette.faint : on ? Color(hex: 0x4a6a12) : Palette.faint)
+            .foregroundStyle(locked ? Palette.faint : on ? Palette.selectedMeta : Palette.faint)
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
@@ -301,21 +299,13 @@ private struct SessionPartTile: View {
     let kind: SessionPartKind
     let total: ScanTotal
 
-    private var colors: (bar: UInt32, tint: UInt32) {
-        switch kind {
-        case .transcript, .rollout: (0xe08a00, 0xfdf0dc)
-        case .subagents: (0xd9a63a, 0xfbf4e2)
-        case .toolResults, .generatedImages: (0x4e7bea, 0xe9effc)
-        case .fileHistory: (0x8e63e0, 0xf1ecfb)
-        case .sessionEnvironment, .other: (0x8f8e87, 0xefeee9)
-        }
-    }
+    private var colors: (bar: Color, tint: Color) { Palette.sessionPart(kind) }
 
     var body: some View {
         HStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 4).fill(Color(hex: colors.tint)).frame(width: 20, height: 24)
+            RoundedRectangle(cornerRadius: 4).fill(colors.tint).frame(width: 20, height: 24)
                 .overlay(alignment: .bottom) {
-                    RoundedRectangle(cornerRadius: 1).fill(Color(hex: colors.bar)).frame(width: 11, height: 3).padding(.bottom, 3)
+                    RoundedRectangle(cornerRadius: 1).fill(colors.bar).frame(width: 11, height: 3).padding(.bottom, 3)
                 }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {

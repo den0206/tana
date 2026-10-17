@@ -70,7 +70,7 @@ struct CleanupHistoryView: View {
             }
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
-        .hairline(Color(hex: 0xf6f5f1))
+        .hairline(Palette.rowHair)
         .accessibilityElement(children: .combine)
     }
 

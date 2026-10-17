@@ -56,6 +56,35 @@ enum Palette {
 
     static let danger = Color(hex: 0xb42318)
     static let dangerDot = Color(hex: 0xd92d20)
+    static let dangerFill = Color(hex: 0xfdecea)
+
+    /// Row separators in lists and tables, lighter than `hair`.
+    static let rowHair = Color(hex: 0xf6f5f1)
+    static let listHair = Color(hex: 0xf3f2ee)
+    /// Long body text in popovers.
+    static let prose = Color(hex: 0x3d3c37)
+    static let placeholder = Color(hex: 0xa8a499)
+    static let barDimmed = Color(hex: 0xe6e3da)
+    static let selectedMeta = Color(hex: 0x4a6a12)
+
+    /// Project avatars follow the list order; `unknownProject` marks a project without a path.
+    static let projectTints = [Color(hex: 0xe2f2b8), Color(hex: 0xfbe3c2), Color(hex: 0xe2dcf7), Color(hex: 0xd6ecf7)]
+    static let unknownProject = Color(hex: 0xeeece6)
+
+    /// Heat map levels, from no change to the most.
+    static let heatMap = [
+        Color(hex: 0xeeede7), Color(hex: 0xe2efc9), Color(hex: 0xbbdb87), Color(hex: 0x8fbc48), Color(hex: 0x578820),
+    ]
+
+    static func sessionPart(_ kind: SessionPartKind) -> (bar: Color, tint: Color) {
+        switch kind {
+        case .transcript, .rollout: (Color(hex: 0xe08a00), Color(hex: 0xfdf0dc))
+        case .subagents: (Color(hex: 0xd9a63a), Color(hex: 0xfbf4e2))
+        case .toolResults, .generatedImages: (Color(hex: 0x4e7bea), Color(hex: 0xe9effc))
+        case .fileHistory: (Color(hex: 0x8e63e0), Color(hex: 0xf1ecfb))
+        case .sessionEnvironment, .other: (Color(hex: 0x8f8e87), Color(hex: 0xefeee9))
+        }
+    }
 }
 
 /// What a row moves: drives the dot and tile colours shared by tabs, the review sheet and Recently moved.

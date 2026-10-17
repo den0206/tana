@@ -62,7 +62,7 @@ private struct FolderNoticeSheet: View {
                 .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(notice.isError ? Palette.danger : Palette.okInk)
                 .frame(width: 48, height: 48)
-                .background(notice.isError ? Color(hex: 0xfdecea) : Palette.okFill, in: .circle)
+                .background(notice.isError ? Palette.dangerFill : Palette.okFill, in: .circle)
                 .accessibilityLabel(notice.isError ? String(localized: "Failed") : String(localized: "Done"))
                 .padding(.bottom, 4)
             Text(notice.title).font(.system(size: 17, weight: .bold)).multilineTextAlignment(.center)

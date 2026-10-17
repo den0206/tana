@@ -41,7 +41,7 @@ struct FileDetailPopover: View {
             }
             .font(.system(size: 13))
             Text("\(artifact.classification.reason) \(activityText)")
-                .font(.system(size: 13)).foregroundStyle(Color(hex: 0x3d3c37)).lineSpacing(3)
+                .font(.system(size: 13)).foregroundStyle(Palette.prose).lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([artifact.url]) }
                 .buttonStyle(FullWidthButtonStyle())

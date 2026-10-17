@@ -238,7 +238,7 @@ private struct ConversationHistogram: View {
                     let shape = UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
                     let columnStart = Double(index) / Double(weeks.count) * chart.size.width + 2
                     // Split the weekly bar at the same coordinate as the slider's knob.
-                    shape.fill(dimmed ? Color(hex: 0xe6e3da) : Palette.green)
+                    shape.fill(dimmed ? Palette.barDimmed : Palette.green)
                         .overlay(alignment: .leading) {
                             if !dimmed {
                                 GeometryReader { column in
@@ -338,7 +338,7 @@ struct FolderAccessSection: View {
                     Button(row.action, action: row.run)
                         .buttonStyle(SweepButtonStyle(prominent: row.prominent, height: 32, padding: 12, radius: 8, size: 13))
                 }
-                .padding(.horizontal, 18).padding(.vertical, 12).hairline(Color(hex: 0xf6f5f1))
+                .padding(.horizontal, 18).padding(.vertical, 12).hairline(Palette.rowHair)
             }
         }
         .paperCard(ring: firstRun ? Palette.lime : Palette.ring, lineWidth: firstRun ? 2 : 1)

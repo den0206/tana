@@ -148,7 +148,7 @@ struct AgentContentList: View {
                     accent: tab == .unknown ? Palette.purpleCheck : Palette.check)
             }
             Image(systemName: isFolder ? "folder.fill" : "doc")
-                .font(.system(size: 13)).foregroundStyle(Color(hex: 0xa8a499))
+                .font(.system(size: 13)).foregroundStyle(Palette.placeholder)
                 .frame(width: 16).accessibilityHidden(true)
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Button {
@@ -171,6 +171,6 @@ struct AgentContentList: View {
         .padding(.leading, CGFloat(20 + (row.level - 1) * 26)).padding(.trailing, 20)
         .frame(height: 38)
         .background(shown ? Palette.rowActive : ticked && tab != .kept ? (tab == .unknown ? Palette.purpleRow : Palette.safeRow) : Palette.card)
-        .hairline(Color(hex: 0xf3f2ee))
+        .hairline(Palette.listHair)
     }
 }
