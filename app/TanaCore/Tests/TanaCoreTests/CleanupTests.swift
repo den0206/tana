@@ -41,13 +41,13 @@ private final class CleanupFixture: @unchecked Sendable {
 
     deinit { try? FileManager.default.removeItem(at: home.deletingLastPathComponent()) }
 
-    func stagingRepository(_ name: String, ageSeconds: TimeInterval) throws {
+    func stagingRepository(_ name: String, ageSeconds: TimeInterval, headBytes: Int = 0) throws {
         let directory = home.appending(path: ".tmp/\(name)")
         for sub in ["objects", "refs"] {
             try FileManager.default.createDirectory(at: directory.appending(path: sub), withIntermediateDirectories: true)
         }
         let head = directory.appending(path: "HEAD")
-        try Data("ref: refs/heads/main\n".utf8).write(to: head)
+        try (Data("ref: refs/heads/main\n".utf8) + Data(count: headBytes)).write(to: head)
         try FileManager.default.setAttributes(
             [.modificationDate: Date().addingTimeInterval(-ageSeconds)], ofItemAtPath: head.path)
     }
@@ -251,5 +251,20 @@ func cleanupPlanHonorsTotalEntryAndByteLimits(longNames: Bool) async throws {
     let plan = CleanupPlanner.plan(
         artifacts: await fixture.scan(), roots: [fixture.root], providers: fixture.providers, scanID: 1)
     #expect(plan.units.count == ResourceLimits.maxPlanItems)
+    #expect(plan.unplannableCount == 1)
+}
+
+@Test func itemsPlannedLastCannotCrowdOutTheRest() async throws {
+    let fixture = try CleanupFixture()
+    for i in 0..<ResourceLimits.maxPlanItems {
+        try fixture.stagingRepository("safe-\(i)", ageSeconds: 8 * 86_400)
+    }
+    // Largest, so it would be planned first without `plansLast`.
+    try fixture.stagingRepository("safe-option", ageSeconds: 8 * 86_400, headBytes: 4096)
+    let plan = CleanupPlanner.plan(
+        artifacts: await fixture.scan(), roots: [fixture.root], providers: fixture.providers, scanID: 1,
+        plansLast: { $0.relativePath.hasPrefix(".tmp/safe-option/") })
+    #expect(plan.units.count == ResourceLimits.maxPlanItems)
+    #expect(!plan.units.contains { $0.relativePath == ".tmp/safe-option" })
     #expect(plan.unplannableCount == 1)
 }

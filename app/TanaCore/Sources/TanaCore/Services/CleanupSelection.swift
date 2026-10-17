@@ -62,6 +62,13 @@ public struct CleanupSelection: Sendable {
         return files + transcripts
     }
 
+    /// Conversations listed only as unselected options: every one on the agent page without ticks.
+    /// They are planned after the Safe items the review starts with (`CleanupPlanner.plan`).
+    public func plansLast(_ artifact: Artifact) -> Bool {
+        guard case .manual = mode, ticked == nil else { return false }
+        return artifact.isCleanableConversation
+    }
+
     /// Planned conversations that start unselected. Conversations are never selected by default on
     /// the agent page; the Overview selects those older than the kept days.
     public func initiallyDeselected(in plan: CleanupPlan) -> Set<CleanupGroup.ID> {

@@ -125,9 +125,11 @@ public enum CleanupPlanner {
     /// Builds a bounded plan from Safe items and quiet conversations. Every unit has passed the same
     /// checks the move repeats, so the review lists only what can currently move.
     /// Unverified files are planned only with `includeUnverified`, for items the user picked one by one.
+    /// Artifacts for which `plansLast` is true are charged after all others, so items listed only as
+    /// unselected options cannot use up the budget before the ones the review starts with.
     public static func plan(
         artifacts: [Artifact], roots: [AuthorizedRoot], providers: [AgentID: any AgentProvider], scanID: Int,
-        includeUnverified: Bool = false
+        includeUnverified: Bool = false, plansLast: @Sendable (Artifact) -> Bool = { _ in false }
     ) -> CleanupPlan {
         let rootsByID = Dictionary(uniqueKeysWithValues: roots.map { ($0.id, $0) })
         var identities: [UUID: ArtifactFingerprint] = [:]
@@ -142,7 +144,9 @@ public enum CleanupPlanner {
         var unplannable = 0
 
         // Largest first, so many tiny Safe items cannot use up the plan before the conversations.
-        for artifact in artifacts.sorted(by: { $0.sizeBytes > $1.sizeBytes }) {
+        let ordered = artifacts.map { (artifact: $0, last: plansLast($0)) }
+            .sorted { $0.last != $1.last ? !$0.last : $0.artifact.sizeBytes > $1.artifact.sizeBytes }.map(\.artifact)
+        for artifact in ordered {
             if Task.isCancelled { break }
             guard includeUnverified || artifact.effectiveSafety != .unknown else { continue }
             guard let root = rootsByID[artifact.rootID], let provider = providers[artifact.agent],

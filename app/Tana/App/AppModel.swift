@@ -341,7 +341,7 @@ final class AppModel {
                 let worker = Task.detached {
                     CleanupPlanner.plan(
                         artifacts: artifacts, roots: agentRoots, providers: AgentProviders.all, scanID: scanID,
-                        includeUnverified: selection.includesUnverified)
+                        includeUnverified: selection.includesUnverified, plansLast: selection.plansLast)
                 }
                 let plan = await withTaskCancellationHandler {
                     await worker.value

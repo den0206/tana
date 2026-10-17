@@ -84,6 +84,17 @@ private struct SelectionFixture {
         #expect(selection.coversAllSafeItems)
     }
 
+    @Test func onlyUntickedAgentPageDefersConversations() throws {
+        let fixture = try SelectionFixture()
+        let conversation = try fixture.item("projects/p/\(SelectionFixture.old).jsonl")
+        let safe = try fixture.item("cache/a")
+        let untick = CleanupSelection(mode: .manual(ticked: []), now: fixture.now)
+        #expect(untick.plansLast(conversation))
+        #expect(!untick.plansLast(safe))
+        #expect(!CleanupSelection(mode: .manual(ticked: [try fixture.id("cache/a")]), now: fixture.now).plansLast(conversation))
+        #expect(!CleanupSelection(mode: .sweep(keepDays: 30), now: fixture.now).plansLast(conversation))
+    }
+
     @Test func manualTicksPlanOnlyTheTickedGroupsIncludingUnverified() throws {
         let fixture = try SelectionFixture()
         let ticked: Set = [try fixture.id("projects/p/\(SelectionFixture.fresh).jsonl"), try fixture.id("telemetry/t")]
