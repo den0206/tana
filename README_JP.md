@@ -75,8 +75,8 @@ CONFIG=release bash scripts/build-app.sh
 ## Project layout
 
 ```text
-app/Tana/          SwiftUI macOS app
-app/TanaCore/      Swift package and core tests
+app/Tana/               SwiftUI macOS app
+app/TanaCore/           Swift package and core tests
 app/Config/             Sandbox entitlements
 scripts/                Build, validation, packaging
 .github/workflows/      CI and release

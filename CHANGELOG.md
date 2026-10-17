@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The agent page review no longer leaves Safe items out of the plan when there are many conversations.
+- Moved items can be put back after their agent folder is removed and added again.
+- A stale folder bookmark is renewed automatically instead of asking for the folder again.
+- Rescanning one agent keeps the items ticked for the others.
+
 ## [0.1.0] - 2026-10-17
 
 ### Changed

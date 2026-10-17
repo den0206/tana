@@ -75,8 +75,8 @@ Push `release/Ver_X.Y.Z` to run tests, sign and notarize a DMG, upload a Mac App
 ## Project layout
 
 ```text
-app/Tana/          SwiftUI macOS app
-app/TanaCore/      Swift package and core tests
+app/Tana/               SwiftUI macOS app
+app/TanaCore/           Swift package and core tests
 app/Config/             Sandbox entitlements
 scripts/                Build, validation, packaging
 .github/workflows/      CI and release
