@@ -56,8 +56,22 @@ struct BookmarkStore {
                 resolvingBookmarkData: root.bookmark, options: .withSecurityScope, relativeTo: nil,
                 bookmarkDataIsStale: &stale)
         else { return .failure(.unresolvable) }
-        if stale { return .failure(.stale) }
+        if stale, !refresh(root, url: url) { return .failure(.stale) }
         return .success(url)
+    }
+
+    /// A stale bookmark still resolves; it is recreated while access is open, after the folder
+    /// passes the same checks as when it was added. Returns false when the user must select it again.
+    private func refresh(_ root: StoredRoot, url: URL) -> Bool {
+        let access = ScopedAccess(urls: [url])
+        defer { access.stop() }
+        guard access.isAccessing(url), AuthorizedRootValidator.validate(url) == nil,
+            AgentProviders.all[root.agent]?.detect(rootURL: url) == true,
+            let bookmark = try? url.bookmarkData(
+                options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
+        else { return false }
+        let roots = load().map { $0.id == root.id ? StoredRoot(id: root.id, agent: root.agent, bookmark: bookmark) : $0 }
+        return (try? save(roots)) != nil
     }
 
     /// `existing` are resolved URLs of the roots already granted; they are compared by file identity.

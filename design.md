@@ -1060,6 +1060,7 @@ Full Disk Access・root権限に依存しない。
 各Agentに複数rootを登録できる。PathのコピーDBを別途持たず、bookmarkをsource of truthとする。
 
 解決時にstale・取得不能・権限拒否を確認する。
+staleのbookmarkは、アクセスを開始でき、追加時と同じ検証（folderの検証とAgentの検出）を通る場合だけ作り直して保存する。通らなければ再選択を求める。
 アクセスの有効性が確認できないbookmarkではscan / cleanupを進めず、再選択を求める。
 開始したsecurity-scoped accessは成功・失敗・取消の全経路で終了する。
 依存taskや実行中のTrash操作が終わる前にscopeを解放しない。
