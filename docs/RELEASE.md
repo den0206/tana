@@ -9,26 +9,31 @@
 - 下記SecretsをGitHub repository settingsに登録する。
 - App Store Connectに `com.den0206.tana` のmacOSアプリを作成する。
 
+Xkeysのアプリ `com.den0206.tana` にtanaのMac App Store用プロファイルを取り込む。鍵・証明書はチーム共通のものを選び、次の9項目を書き出す。
+
 | Secret | 内容 |
 |---|---|
-| `MACOS_CERT_P12` | Developer ID Application証明書・秘密鍵のp12をbase64化 |
-| `MACOS_CERT_PASSWORD` | 上記p12のパスワード |
-| `MACOS_SIGN_IDENTITY` | Developer ID Applicationの署名名 |
-| `NOTARY_APPLE_ID` | 公証用Apple ID |
-| `NOTARY_TEAM_ID` | 公証・Developer ID署名・App Store署名で共通のApple Developer Team ID |
-| `NOTARY_PASSWORD` | Appleのアプリ用パスワード |
-| `MAS_CERT_P12` | Apple DistributionとMac Installer Distributionの証明書・秘密鍵を含むp12のbase64 |
-| `MAS_CERT_PASSWORD` | 上記p12のパスワード |
-| `MAS_SIGN_IDENTITY` | Apple Distributionの署名名 |
-| `MAS_INSTALLER_IDENTITY` | Mac Installer Distributionの署名名 |
-| `MAS_PROVISIONING_PROFILE` | このBundle ID用Mac App Store Connect profileのbase64 |
-| `ASC_KEY_ID` | App Store Connect API key ID |
+| `APPLE_TEAM_ID` | Apple Developer Team ID |
+| `BUILD_CERTIFICATE_BASE64` | Rebornと共通のDeveloper ID Applicationの .p12 |
+| `P12_PASSWORD` | 上記 .p12の保存済みパスワード |
+| `MAS_CERT_P12` | I-m-Thinkingと共通のApple Distribution＋Mac Installer Distributionの .p12（2027/10/03期限） |
+| `MAS_CERT_PASSWORD` | 上記 .p12の保存済みパスワード |
+| `BUILD_PROVISION_PROFILE_BASE64` | `com.den0206.tana` のMac App Store用プロファイル |
+| `ASC_KEY_ID` | App Store Connect Team API key ID |
 | `ASC_ISSUER_ID` | API issuer ID |
-| `ASC_KEY_P8` | API秘密鍵のp8ファイル本文 |
+| `ASC_KEY_P8_BASE64` | Reborn・I-m-Thinkingと共通のTeam APIキーの .p8のbase64 |
 
-両方の配布経路で同じApple Developer Teamを使います。CIでは `NOTARY_TEAM_ID` を `TEAM_ID` と `MAS_TEAM_ID` に渡します。一時KeychainのパスワードはCI内でランダム生成するため、登録不要です。
+Xkeysの「CI 用の Secret ファイルを作成…」で2つの .p12を選ぶ。Developer IDは既定の変数名のまま、App Store用の変数名を `MAS_CERT_P12`、そのパスワードを `MAS_CERT_PASSWORD` に変更して名前の重複を避ける。パスワードは両方とも非空が必要。2027/10/09期限のnandemo用証明書は、このプロファイルとは一致しないため選ばない。
 
-証明書はKeychain Accessから秘密鍵込みで書き出します。署名名は `security find-identity -v -p codesigning` で確認します。証明書・profileの有効期限を確認し、別アプリのprofileを流用しないでください。
+.envは秘密鍵を含むためgitに追加せず、GitHubへの登録後に削除する。
+
+```sh
+gh secret set --repo den0206/tana --env-file '/保存先/Tana.ci-secrets.env'
+```
+
+両配布経路で `APPLE_TEAM_ID` を使う。一時KeychainのパスワードはCI内で生成する。署名用IDは指定Teamの証明書から用途別に1件ずつ検出し、0件・複数件なら停止する。プロファイルのTeam・Bundle ID・期限・Apple Distributionとの一致もビルド前に確認する。公証とApp StoreアップロードにはTeam APIキーを使用する。
+
+旧 `MACOS_CERT_P12`・`MACOS_CERT_PASSWORD`・`MACOS_SIGN_IDENTITY`・`NOTARY_APPLE_ID`・`NOTARY_TEAM_ID`・`NOTARY_PASSWORD`・`MAS_SIGN_IDENTITY`・`MAS_INSTALLER_IDENTITY`・`MAS_PROVISIONING_PROFILE`・`ASC_KEY_P8` は新CIでは使わない。新CIの成功を確認してから削除する。`MAS_CERT_P12`・`MAS_CERT_PASSWORD`・`ASC_KEY_ID`・`ASC_ISSUER_ID` は引き続き必要。
 
 ## 実行
 
@@ -67,4 +72,4 @@ codesign --verify --strict .build/release/Tana.app
 
 ローカルの既定buildはad-hoc署名で、公証しません。公開配布にはRelease workflowを使用します。
 
-App Storeパッケージだけを生成する場合は、`MAS_TEAM_ID` に `NOTARY_TEAM_ID` と同じ値を設定し、Secrets表と同名の署名環境変数、`MARKETING_VERSION`、`BUILD_NUMBER`、profileのファイルパスを示す `PROVISIONING_PROFILE` を設定し、`bash scripts/build-appstore.sh` を実行します。出力は `.build/appstore/export/` です。このスクリプト単体ではアップロードしません。
+App Storeパッケージだけを生成する場合は、`MAS_TEAM_ID` に `APPLE_TEAM_ID` と同じ値を設定し、`MAS_SIGN_IDENTITY` と `MAS_INSTALLER_IDENTITY` に各証明書の署名名、`MARKETING_VERSION`、`BUILD_NUMBER`、profileのファイルパスを示す `PROVISIONING_PROFILE` を設定し、`bash scripts/build-appstore.sh` を実行します。出力は `.build/appstore/export/` です。このスクリプト単体ではアップロードしません。

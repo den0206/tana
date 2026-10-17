@@ -1,5 +1,9 @@
 """Exercise build arguments and reject invalid DMG inputs without signing credentials."""
 import json
+import datetime
+import hashlib
+import plistlib
+import textwrap
 import os
 from pathlib import Path
 import subprocess
@@ -10,6 +14,24 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class PackagingTests(unittest.TestCase):
+    def test_release_profile_must_match_team_app_certificate_and_expiry(self):
+        workflow = (ROOT / '.github/workflows/release.yml').read_text()
+        check = textwrap.dedent(workflow.split("          python3 - <<'PYPROFILE'\n", 1)[1].split('          PYPROFILE', 1)[0])
+        certificate = b'fixture-certificate'
+        profile = {'TeamIdentifier': ['TEST123456'],
+                   'Entitlements': {'com.apple.application-identifier': 'TEST123456.com.den0206.tana'},
+                   'ExpirationDate': datetime.datetime(2099, 1, 1), 'DeveloperCertificates': [certificate]}
+        for changes, accepted in [({}, True), ({'TeamIdentifier': ['OTHER']}, False),
+                                   ({'Entitlements': {'com.apple.application-identifier': 'TEST123456.other'}}, False),
+                                   ({'ExpirationDate': datetime.datetime(2000, 1, 1)}, False),
+                                   ({'DeveloperCertificates': [b'other']}, False)]:
+            with self.subTest(changes=changes), tempfile.TemporaryDirectory() as directory:
+                Path(directory, 'profile.plist').write_bytes(plistlib.dumps(profile | changes))
+                environment = os.environ | {'RUNNER_TEMP': directory, 'APPLE_TEAM_ID': 'TEST123456',
+                                             'MAS_SIGN_IDENTITY': hashlib.sha1(certificate).hexdigest().upper()}
+                result = subprocess.run(['python3', '-c', check], env=environment, capture_output=True)
+                self.assertEqual(result.returncode == 0, accepted, result.stderr)
+
     def test_build_defaults_and_distribution_overrides(self):
         with tempfile.TemporaryDirectory() as directory:
             temporary = Path(directory)

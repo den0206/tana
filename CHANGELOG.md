@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Release signing and notarization use Xkeys-exported secrets and validate the App Store profile before building.
+
 ### Added
 
 - Inspect Claude Code and Codex storage with bounded scans and conversation previews.
