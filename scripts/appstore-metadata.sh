@@ -1,8 +1,11 @@
 #!/bin/bash
-# Apply the listing in appstore/ to App Store Connect for version X.Y.Z.
+# Apply the listing in appstore/ to App Store Connect for version X.Y.Z, or --pull it back into appstore/.
 # Screenshots, App Privacy, age rating, pricing and review submission stay in App Store Connect.
 #
-#   bash scripts/appstore-metadata.sh 0.1.0
+#   bash scripts/appstore-metadata.sh [X.Y.Z]          # appstore/ -> App Store Connect
+#   bash scripts/appstore-metadata.sh --pull [X.Y.Z]   # App Store Connect -> appstore/ (read only)
+# Without X.Y.Z, the version being edited is used (--pull falls back to the newest).
+# Give X.Y.Z to rename the editable version, such as the "1.0" a new app starts with.
 #
 # ASC_KEY_ID / ASC_ISSUER_ID come from the environment or .secret (KEY=value); ASC_KEY_P8 is the
 # .p8 path (or ASC_KEY_P8_BASE64 from the environment or .secret); otherwise the .p8 is
@@ -11,12 +14,15 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIR="$ROOT/appstore"
-VERSION="${1:?usage: appstore-metadata.sh X.Y.Z}"
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must be X.Y.Z" >&2; exit 2; }
-LOCALES=(ja en-US)
+PULL=false
+if [[ "${1:-}" == --pull ]]; then PULL=true; shift; fi
+VERSION="${1:-}"
+[[ -z "$VERSION" || "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "usage: appstore-metadata.sh [--pull] [X.Y.Z]" >&2; exit 2; }
+LOCALES=()
+for d in "$DIR"/*/; do LOCALES+=("$(basename "$d")"); done
 
 # Check limits before changing anything.
-for locale in "${LOCALES[@]}"; do
+$PULL || for locale in "${LOCALES[@]}"; do
   python3 - "$DIR/$locale" <<'PY'
 import pathlib, sys
 d = pathlib.Path(sys.argv[1])
@@ -70,13 +76,53 @@ upsert() {
 APP_ID="$(asc GET "/apps?filter%5BbundleId%5D=com.den0206.tana" | jq -r '.data[0].id // empty')"
 [[ -n "$APP_ID" ]] || { echo "No App Store Connect app for com.den0206.tana" >&2; exit 1; }
 
-# App information: categories, content rights, and name / subtitle / privacy policy per locale.
 APP_INFO_ID="$(asc GET "/apps/$APP_ID/appInfos" | jq -r '[.data[] | select((.attributes.state // .attributes.appStoreState)
   | IN("READY_FOR_DISTRIBUTION", "READY_FOR_SALE") | not) | .id][0] // empty')"
 [[ -n "$APP_INFO_ID" ]] || { echo "No editable app information" >&2; exit 1; }
-asc PATCH "/appInfos/$APP_INFO_ID" "$(jq -n --arg id "$APP_INFO_ID" '{data: {type: "appInfos", id: $id, relationships: {
-  primaryCategory: {data: {type: "appCategories", id: "UTILITIES"}},
-  secondaryCategory: {data: {type: "appCategories", id: "DEVELOPER_TOOLS"}}}}}')" >/dev/null
+VERSIONS="$(asc GET "/apps/$APP_ID/appStoreVersions?filter%5Bplatform%5D=MAC_OS&limit=200")"
+EDITABLE_ID="$(jq -r '[.data[] | select(.attributes.appStoreState | IN("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED",
+  "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")) | .id][0] // empty' <<<"$VERSIONS")"
+if [[ -n "$VERSION" ]]; then
+  VERSION_ID="$(jq -r --arg v "$VERSION" '[.data[] | select(.attributes.versionString == $v) | .id][0] // empty' <<<"$VERSIONS")"
+else
+  VERSION_ID="$EDITABLE_ID"
+  $PULL && VERSION_ID="${VERSION_ID:-$(jq -r '.data | max_by(.attributes.createdDate) | .id // empty' <<<"$VERSIONS")}"
+  [[ -n "$VERSION_ID" ]] || { echo "No version being edited; give X.Y.Z" >&2; exit 1; }
+  VERSION="$(jq -r --arg id "$VERSION_ID" '.data[] | select(.id == $id) | .attributes.versionString' <<<"$VERSIONS")"
+fi
+
+if $PULL; then
+  [[ -n "$VERSION_ID" ]] || { echo "No App Store version $VERSION" >&2; exit 1; }
+  save() { jq -r "$2 // \"\"" <<<"$3" > "$1"; }
+  INFO="$(asc GET "/appInfos/$APP_INFO_ID?include=primaryCategory,secondaryCategory")"
+  save "$DIR/primary_category.txt" .data.relationships.primaryCategory.data.id "$INFO"
+  save "$DIR/secondary_category.txt" .data.relationships.secondaryCategory.data.id "$INFO"
+  save "$DIR/copyright.txt" .data.attributes.copyright "$(asc GET "/appStoreVersions/$VERSION_ID")"
+  save "$DIR/review_notes.txt" .data.attributes.notes "$(asc GET "/appStoreVersions/$VERSION_ID/appStoreReviewDetail")"
+  while read -r item; do
+    d="$DIR/$(jq -r .attributes.locale <<<"$item")"; mkdir -p "$d"
+    save "$d/name.txt" .attributes.name "$item"
+    save "$d/subtitle.txt" .attributes.subtitle "$item"
+    save "$d/privacy_url.txt" .attributes.privacyPolicyUrl "$item"
+  done < <(asc GET "/appInfos/$APP_INFO_ID/appInfoLocalizations" | jq -c '.data[]')
+  while read -r item; do
+    d="$DIR/$(jq -r .attributes.locale <<<"$item")"; mkdir -p "$d"
+    save "$d/description.txt" .attributes.description "$item"
+    save "$d/keywords.txt" .attributes.keywords "$item"
+    save "$d/promotional_text.txt" .attributes.promotionalText "$item"
+    save "$d/marketing_url.txt" .attributes.marketingUrl "$item"
+    save "$d/support_url.txt" .attributes.supportUrl "$item"
+    echo "pulled [$(basename "$d")]"
+  done < <(asc GET "/appStoreVersions/$VERSION_ID/appStoreVersionLocalizations" | jq -c '.data[]')
+  echo "Pulled $VERSION into appstore/. Review with git diff."
+  exit 0
+fi
+
+# App information: categories, content rights, and name / subtitle / privacy policy per locale.
+asc PATCH "/appInfos/$APP_INFO_ID" "$(jq -n --arg id "$APP_INFO_ID" --argjson p "$(text "$DIR/primary_category.txt")" \
+  --argjson s "$(text "$DIR/secondary_category.txt")" '{data: {type: "appInfos", id: $id, relationships: {
+  primaryCategory: {data: {type: "appCategories", id: $p}},
+  secondaryCategory: {data: (if $s == "" then null else {type: "appCategories", id: $s} end)}}}}')" >/dev/null
 asc PATCH "/apps/$APP_ID" "$(jq -n --arg id "$APP_ID" \
   '{data: {type: "apps", id: $id, attributes: {contentRightsDeclaration: "DOES_NOT_USE_THIRD_PARTY_CONTENT"}}}')" >/dev/null
 INFO_LOCALIZATIONS="$(asc GET "/appInfos/$APP_INFO_ID/appInfoLocalizations")"
@@ -89,11 +135,8 @@ for locale in "${LOCALES[@]}"; do
 done
 
 # Version: reuse X.Y.Z, or renumber the one editable version (a new app starts with "1.0").
-VERSIONS="$(asc GET "/apps/$APP_ID/appStoreVersions?filter%5Bplatform%5D=MAC_OS&limit=200")"
-VERSION_ID="$(jq -r --arg v "$VERSION" '[.data[] | select(.attributes.versionString == $v) | .id][0] // empty' <<<"$VERSIONS")"
 if [[ -z "$VERSION_ID" ]]; then
-  VERSION_ID="$(jq -r '[.data[] | select(.attributes.appStoreState | IN("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED",
-    "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")) | .id][0] // empty' <<<"$VERSIONS")"
+  VERSION_ID="$EDITABLE_ID"
   [[ -n "$VERSION_ID" ]] || { echo "No editable App Store version; create $VERSION in App Store Connect" >&2; exit 1; }
   asc PATCH "/appStoreVersions/$VERSION_ID" "$(jq -n --arg id "$VERSION_ID" --arg v "$VERSION" \
     '{data: {type: "appStoreVersions", id: $id, attributes: {versionString: $v}}}')" >/dev/null

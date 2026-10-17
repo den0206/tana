@@ -55,14 +55,19 @@ App Store公開前の紹介ページには、利用できないダウンロー�
 名前・サブタイトル・プロモーション用テキスト・説明は文字数、キーワードは100バイトまでを反映前に確認する。
 
 ```sh
-bash scripts/appstore-metadata.sh 0.1.0
+bash scripts/appstore-metadata.sh          # appstore/ → App Store Connect
+bash scripts/appstore-metadata.sh --pull   # App Store Connect → appstore/（読み取りのみ）
 ```
+
+バージョンを省略すると編集中のバージョンを使う（`--pull` はなければ最新）。
+新しいバージョンを作った直後など、編集中のバージョンの番号を変える場合だけ `X.Y.Z` を付ける。
+
+App Store Connectの画面で直した場合は `--pull` で取り込み、`git diff` を確認してコミットする。
 
 `ASC_KEY_ID`・`ASC_ISSUER_ID` は環境変数か `.secret`、`.p8` は `ASC_KEY_P8`（パス）、環境変数か `.secret` の `ASC_KEY_P8_BASE64`、
 `~/.appstoreconnect/private_keys`・`~/Downloads` の `AuthKey_<id>.p8` の順に使う。XkeysのCI用.envは `set -a; source <.env>; set +a` で読み込める。
 審査の連絡先は更新のたびに必須のため、保存済みの値を送り直す。`.secret` の `REVIEW_FIRST_NAME`・`REVIEW_LAST_NAME`・`REVIEW_PHONE`（+81形式）・`REVIEW_EMAIL` があればそれを優先する。
-カテゴリ（ユーティリティ／デベロッパツール）と第三者コンテンツなしの申告も設定する。
-新規アプリの編集中バージョン（初期値1.0）は指定したバージョン番号へ変更する。
+カテゴリ（`primary_category.txt`・`secondary_category.txt` のID）と第三者コンテンツなしの申告も設定する。
 スクリーンショット、App Privacy（データを収集しない）、年齢制限、価格・配信地域、輸出コンプライアンス、審査提出は画面で行う。
 
 ## tana rename
