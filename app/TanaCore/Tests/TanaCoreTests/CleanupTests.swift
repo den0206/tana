@@ -212,7 +212,11 @@ private final class CleanupFixture: @unchecked Sendable {
     #expect(await session.next() == .result(unitID: plan.units[0].id, outcome: .moved))
     let trashed = await session.trashed
     #expect(try FileManager.default.contentsOfDirectory(atPath: releases.path).sorted() == ["0.1.0", "0.3.0", "0.4.0"])
-    #expect(Restorer.restore(trashed, root: fixture.root) == nil)
+    // The folder was removed and added again, so it has a new root ID; other folders still do not match.
+    let readded = AuthorizedRoot(id: UUID(), agent: .codex, url: fixture.home)
+    let other = AuthorizedRoot(id: UUID(), agent: .codex, url: fixture.trashFolder)
+    #expect(Restorer.restore(trashed, root: other) == .invalidPath)
+    #expect(Restorer.restore(trashed, root: readded) == nil)
     #expect(FileManager.default.fileExists(atPath: releases.appending(path: "0.2.0/codex").path))
 }
 

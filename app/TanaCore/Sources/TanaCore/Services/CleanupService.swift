@@ -335,7 +335,8 @@ public actor CleanupSession {
                     trashed.append(
                         TrashedItem(
                             groupID: groupID, rootID: unit.rootID, relativePath: unit.relativePath,
-                            trashPath: destination.path, sizeBytes: unit.sizeBytes))
+                            trashPath: destination.path, sizeBytes: unit.sizeBytes,
+                            rootIdentity: rootIdentities[unit.rootID]))
                 }
                 return .moved
             } catch {

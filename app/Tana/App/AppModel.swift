@@ -435,11 +435,13 @@ final class AppModel {
         let batch = restoreBatches[index]
         let items = batch.items.filter { $0.groupID == groupID }
         guard !items.isEmpty else { return String(localized: "This item is no longer in the restore record.") }
-        guard let root = grantedRoots.first(where: { $0.id == items.first?.rootID }) else {
+        // Identity is read inside access, so a folder added again under a new ID still matches.
+        let candidates = grantedRoots.filter { $0.agent == batch.agent }
+        let access = ScopedAccess(urls: candidates.map(\.url))
+        defer { access.stop() }
+        guard let root = candidates.first(where: { root in items.allSatisfy { $0.belongs(to: root) } }) else {
             return String(localized: "The folder these items came from is no longer granted. Put them back from the Trash in Finder.")
         }
-        let access = ScopedAccess(urls: [root.url])
-        defer { access.stop() }
         guard access.isAccessing(root.url) else { return BookmarkError.accessDenied.message }
         if let failure = Restorer.restore(items, root: root) { return failure.message }
 

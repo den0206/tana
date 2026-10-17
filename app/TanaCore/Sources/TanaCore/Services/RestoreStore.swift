@@ -8,13 +8,32 @@ public struct TrashedItem: Codable, Sendable, Hashable {
     public let relativePath: String
     public let trashPath: String
     public let sizeBytes: Int64
+    /// Identity of the agent folder, so the record still matches after the folder is removed and
+    /// added again under a new root ID. Absent in records written before it was kept.
+    public let rootDevice: UInt64?
+    public let rootInode: UInt64?
 
-    public init(groupID: String, rootID: UUID, relativePath: String, trashPath: String, sizeBytes: Int64) {
+    public init(
+        groupID: String, rootID: UUID, relativePath: String, trashPath: String, sizeBytes: Int64,
+        rootIdentity: ArtifactFingerprint? = nil
+    ) {
         self.groupID = groupID
         self.rootID = rootID
         self.relativePath = relativePath
         self.trashPath = trashPath
         self.sizeBytes = sizeBytes
+        rootDevice = rootIdentity?.deviceID
+        rootInode = rootIdentity?.inode
+    }
+
+    /// The item came from `root`: the same root ID, or the same folder registered again.
+    /// Must be called inside the root's security-scoped access.
+    public func belongs(to root: AuthorizedRoot) -> Bool {
+        if rootID == root.id { return true }
+        guard let rootDevice, let rootInode, let current = ArtifactFingerprint.read(path: root.url.path) else {
+            return false
+        }
+        return current.isDirectory && current.deviceID == rootDevice && current.inode == rootInode
     }
 }
 
@@ -115,7 +134,7 @@ public enum Restorer {
         var moves: [(from: URL, to: URL)] = []
         for item in items {
             let components = item.relativePath.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-            guard item.rootID == root.id, !components.isEmpty,
+            guard item.belongs(to: root), !components.isEmpty,
                 components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." })
             else { return .invalidPath }
             var parent = root.url

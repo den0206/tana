@@ -1645,7 +1645,7 @@ Sandboxではprocessを観測できず、証明を要求する設計ではCleanu
 - D2: 静止期間は会話が24時間、Safe項目が7日。経過日数による一括選択は Overview の1日〜最古の会話のスライダー（7 / 30 / 90 / All）で行う。会話の古さは本文と専用関連fileの最新日時。
 - D3: 会話の単位は、本体とIDで紐付く専用関連file。共有memory・履歴・DBは含めない。Reviewに内訳を表示する。
 - D4: v0.1はCodexのDB / indexに触れない。一覧情報と内容の写し（`thread_history_1.sqlite`）がDBに残ることをReviewに明記する。検証1の結果で再判断する。
-- D5: `trashItem` の移動先URLと元pathを復元記録として保存し、単位ごとに戻す。pathのみ・直近20回・30日で失効・手動消去可。アプリはコピーを持たず、Trashを空にした後は復元できない。
+- D5: `trashItem` の移動先URLと元pathを復元記録として保存し、単位ごとに戻す。pathとAgent folderのdevice/inodeのみ・直近20回・30日で失効・手動消去可。folderを削除して追加し直した場合（root IDが変わる）は、device/inodeが一致するrootへ戻す。アプリはコピーを持たず、Trashを空にした後は復元できない。
 - D6: Codexの旧daemon releaseは、`current` と直前の1版を残し、それより低いversionをSafeとする。静止期間は適用しない（file の mtime は導入時刻であり、古さではなくversionで識別するため）。検証2のうち起動・再起動・更新確認が通ったため有効にした（`docs/FEASIBILITY.md`）。
 - D7: 設定file（`~/.claude.json` / settings）の掃除は扱わない。
 
