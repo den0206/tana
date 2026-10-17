@@ -81,7 +81,7 @@ final class AppModel {
     private(set) var lastCompletion: [AgentID: ScanCompletion] = [:]
     private(set) var results = ScanResultStore()
     var cleanup: CleanupState?
-    /// Cleanup groups ticked in the agent lists. Cleared by every scan, because IDs belong to one scan.
+    /// Cleanup groups ticked in the agent lists. A scan clears the ticks of the agents it rescans only.
     var cleanupSelection: Set<CleanupGroup.ID> = []
     /// Recent moves that can still be put back (design §48 D5). Paths only.
     private(set) var restoreBatches: [RestoreBatch]
@@ -232,7 +232,8 @@ final class AppModel {
         let targets = grantedRoots.filter { agents.contains($0.agent) }
         guard !targets.isEmpty else { return }
         let scope = Set(targets.map(\.agent))
-        cleanupSelection = []
+        let rescanned = grantedRoots.filter { scope.contains($0.agent) }.map { $0.id.uuidString + "/" }
+        cleanupSelection = cleanupSelection.filter { id in !rescanned.contains { id.hasPrefix($0) } }
         results.removeAll(agents: scope)
         for agent in scope { lastCompletion[agent] = nil }
 
