@@ -59,7 +59,7 @@ jobs:
         run: |
           python3 scripts/check-localizations.py
           python3 -m unittest discover -s scripts/tests
-          swift test --package-path app/TanaCore
+          swift test --package-path app/TanaCore --build-system swiftbuild
       - name: Prepare signing
         run: |
           umask 077

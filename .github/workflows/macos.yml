@@ -24,7 +24,7 @@ jobs:
       - name: Localizations
         run: python3 scripts/check-localizations.py
       - name: Core tests
-        run: swift test --package-path app/TanaCore
+        run: swift test --package-path app/TanaCore --build-system swiftbuild
       - name: SwiftUI build
         run: >-
           xcodebuild
