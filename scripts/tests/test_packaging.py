@@ -2,6 +2,7 @@
 import json
 import datetime
 import hashlib
+import importlib.util
 import plistlib
 import textwrap
 import os
@@ -31,6 +32,20 @@ class PackagingTests(unittest.TestCase):
                                              'MAS_SIGN_IDENTITY': hashlib.sha1(certificate).hexdigest().upper()}
                 result = subprocess.run(['python3', '-c', check], env=environment, capture_output=True)
                 self.assertEqual(result.returncode == 0, accepted, result.stderr)
+
+    def test_changelog_notes_and_cut(self):
+        spec = importlib.util.spec_from_file_location('release_changelog', ROOT / 'scripts/release-changelog.py')
+        changelog = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(changelog)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, 'CHANGELOG.md')
+            path.write_text('# Changelog\n\n## [Unreleased]\n\n### Added\n\n- New.\n\n## [0.1.0] - 2026-10-17\n\n- Old.\n')
+            changelog.main(['cut', '0.2.0', '2026-11-01'], path)
+            changelog.main(['cut', '0.2.0', '2026-11-02'], path)
+            self.assertEqual(path.read_text(), '# Changelog\n\n## [Unreleased]\n\n## [0.2.0] - 2026-11-01\n\n'
+                             '### Added\n\n- New.\n\n## [0.1.0] - 2026-10-17\n\n- Old.\n')
+            with self.assertRaises(SystemExit):
+                changelog.main(['notes'], path)
 
     def test_build_defaults_and_distribution_overrides(self):
         with tempfile.TemporaryDirectory() as directory:

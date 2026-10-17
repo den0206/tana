@@ -51,7 +51,8 @@ git push origin release/Ver_0.1.0
 7. Mac App Store用archiveを作成し、Xcodeで署名済みpkgをexport。
 8. pkgをApp Store Connectへアップロード。
 9. `vX.Y.Z` のGitHub ReleaseにDMGとCHANGELOGのノートを添付。
-10. App Store Connectで処理完了を確認し、ビルド・掲載情報を選択して手動で審査へ提出。
+10. mainの `CHANGELOG.md` で `[Unreleased]` を `## [X.Y.Z] - YYYY-MM-DD` へ移し、`[skip ci]` 付きでmainへ自動コミット。
+11. App Store Connectで処理完了を確認し、ビルド・掲載情報を選択して手動で審査へ提出。
 
 公開DMGはApple Silicon向けです。App Sandboxは両方の配布経路で有効です。GitHub Releasesの閲覧範囲はリポジトリの公開設定に従います。
 
@@ -59,7 +60,7 @@ git push origin release/Ver_0.1.0
 
 アプリのバージョンはブランチの `X.Y.Z`、ビルド番号は `run_number.run_attempt` です。既存の `vX.Y.Z` は上書きしません。公開後の修正は新しいpatch versionを使います。公開前に失敗した場合はworkflow全体を再実行できますが、App Storeへのアップロード済みビルドは残り、再実行では新しいビルド番号になります。
 
-`CHANGELOG.md` はCIで変更・mainへ自動コミットしません。公開後に `[Unreleased]` の項目を `## [X.Y.Z] - YYYY-MM-DD` へ移して、次の変更のための空の `[Unreleased]` を残してください。
+リリースノートは `[Unreleased]` に手で書き、CIが `scripts/release-changelog.py` で切り出す。GitHub Releaseの本文は公開するブランチの `[Unreleased]`、mainへの反映は公開時点のmainの `[Unreleased]` を使う。release ブランチを切った後にmainへ項目を足すと、その項目も今回の版に移るため、公開が済むまで足さない。mainへのpushに失敗した場合は、ローカルで `python3 scripts/release-changelog.py cut X.Y.Z YYYY-MM-DD` を実行してコミットする。同じ版は二度移さない。App Storeの「新機能」は自動入力しないため、2回目以降の版で手入力する。
 
 ## ローカル確認
 
