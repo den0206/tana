@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-10-17
+
 ### Changed
 
 - Release signing and notarization use Xkeys-exported secrets and validate the App Store profile before building.
