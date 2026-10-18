@@ -3191,6 +3191,16 @@
         }
       }
     },
+    "Version %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バージョン %@"
+          }
+        }
+      }
+    },
     "Wait for the current scan or cleanup to finish.": {
       "localizations": {
         "ja": {

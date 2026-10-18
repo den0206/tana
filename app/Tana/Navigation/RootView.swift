@@ -100,6 +100,13 @@ private struct SidebarView: View {
                         .font(.system(size: 10))
                         .foregroundStyle(Palette.muted)
                         .fixedSize()
+                    if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                        Text(verbatim: "v\(version)")
+                            .font(.system(size: 10))
+                            .foregroundStyle(Palette.muted)
+                            .fixedSize()
+                            .accessibilityLabel(Text("Version \(version)"))
+                    }
                 }
             }
             .padding(.horizontal, 10)
