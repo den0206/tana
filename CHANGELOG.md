@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-10-18
+
 ### Fixed
 
 - The agent page review no longer leaves Safe items out of the plan when there are many conversations.
