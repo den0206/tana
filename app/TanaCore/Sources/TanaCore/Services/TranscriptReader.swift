@@ -87,6 +87,16 @@ public enum TranscriptReader {
         of url: URL, after cursor: TranscriptCursor?, provider: any AgentProvider,
         maxPageBytes: Int = TranscriptReader.maxPageBytes, maxMessages: Int = TranscriptReader.maxMessagesPerPage
     ) -> TranscriptPage {
+        // Read chunks and parsed records are autoreleased; "Load to End" reads up to 200 pages in one
+        // task, so without a per-page pool each page's 1MiB stays alive until the task ends.
+        autoreleasepool {
+            pageInPool(of: url, after: cursor, provider: provider, maxPageBytes: maxPageBytes, maxMessages: maxMessages)
+        }
+    }
+
+    private static func pageInPool(
+        of url: URL, after cursor: TranscriptCursor?, provider: any AgentProvider, maxPageBytes: Int, maxMessages: Int
+    ) -> TranscriptPage {
         let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         guard fd >= 0 else { return .failed(.unreadable) }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)

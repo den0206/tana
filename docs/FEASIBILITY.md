@@ -162,7 +162,9 @@ ad-hoc署名・App Sandbox有効のbuildで `Tana --scan-probe [N]` を実行し
 
 - 会話の先頭は1件あたり最大1MiBを読む。読み取りのDataとJSONの解析結果がbatch（1,000件）単位のpoolに溜まり、会話の多い環境で件数に比例して増えていた。`SessionHead.scan` をfileごとのpoolで囲んで解消した。
 - 一覧は区分ごとに500件、会話は10,000件までなので、件数上限まで走査してもRSSは約50MBで頭打ちになる。
-- `ResourceLimits.standard` の値（500,000 / 1,000 / 500）は変更せず確定とする。上限到達までの約12秒はスキャン中の表示と取消で扱う。
+- `ResourceLimits.standard` の値（500,000 / 1,000 / 500）は変更せず確定とする。
+- 会話の閲覧（Load to End、最大200ページ）: 画面に出ない記録だけの194MBのJSONLを読むと、peak RSSが38MBから439MBに増えた。ページの読み取りがTask単位のpoolに溜まっていたため、`TranscriptReader.page` をページごとのpoolで囲み、42MBに抑えた（Coreの一時テストで計測）。
+- Claude の会話ID一覧（`projects/` の列挙）にも、Codexと同じ件数上限とfolderごとのpoolを付けた。上限を超えたら一覧は不完全として扱い、孤立fileをSafeにしない。上限到達までの約12秒はスキャン中の表示と取消で扱う。
 
 ## 5. Sandbox (partial)
 

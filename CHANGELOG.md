@@ -8,7 +8,7 @@
 - Moved items can be put back after their agent folder is removed and added again.
 - A stale folder bookmark is renewed automatically instead of asking for the folder again.
 - Rescanning one agent keeps the items ticked for the others.
-- Scanning many conversations uses far less memory.
+- Scanning many conversations and reading a long conversation to the end use far less memory.
 
 ## [0.1.0] - 2026-10-17
 

@@ -21,19 +21,27 @@ public struct ClaudeCodeProvider: AgentProvider {
         ProviderContext(root: root, conversationIDs: Self.conversationIDs(in: root.url))
     }
 
-    /// Lists `projects/<encoded-cwd>/<session-id>.jsonl`. Nil if any folder cannot be listed.
+    /// Lists `projects/<encoded-cwd>/<session-id>.jsonl`. Nil if any folder cannot be listed or the
+    /// listing is implausibly large, as for Codex.
     private static func conversationIDs(in root: URL) -> Set<String>? {
         let fm = FileManager.default
         let projects = root.appending(path: "projects")
         guard let names = try? fm.contentsOfDirectory(atPath: projects.path) else { return nil }
         var ids: Set<String> = []
+        var visited = names.count
         for name in names {
-            let project = projects.appending(path: name).path
-            guard ArtifactFingerprint.read(path: project)?.isDirectory == true else { continue }
-            guard let files = try? fm.contentsOfDirectory(atPath: project) else { return nil }
-            for file in files where file.hasSuffix(".jsonl") && PathRules.isUUID(file.dropLast(6)) {
-                ids.insert(String(file.dropLast(6)))
+            let complete: Bool = autoreleasepool {
+                let project = projects.appending(path: name).path
+                guard ArtifactFingerprint.read(path: project)?.isDirectory == true else { return true }
+                guard let files = try? fm.contentsOfDirectory(atPath: project) else { return false }
+                visited += files.count
+                guard visited <= ResourceLimits.standard.maxScannedItems else { return false }
+                for file in files where file.hasSuffix(".jsonl") && PathRules.isUUID(file.dropLast(6)) {
+                    ids.insert(String(file.dropLast(6)))
+                }
+                return true
             }
+            if !complete { return nil }
         }
         return ids
     }
