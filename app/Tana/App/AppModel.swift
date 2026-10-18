@@ -387,13 +387,26 @@ final class AppModel {
                 cleanupSession = nil
             }
             if cleanup?.stopRequested == true { await session.cancel() }
-            // Saved after every move, so a crash or quit mid-run still leaves a record of what moved.
+            // Saved at most once a second and at the end: rewriting the whole record after every move
+            // costs up to the record's size per move. A crash loses at most the last second of records;
+            // those items are still in the Trash and can be put back from Finder.
             var batchIDs: [AgentID: UUID] = [:]
+            var unsaved = false
+            var lastSave = ContinuousClock.now
             while case .result(_, let unitID, let outcome) = await session.next() {
                 cleanup?.outcomes[unitID] = outcome
-                if outcome == .moved { recordTrashed(await session.trashed, batchIDs: &batchIDs) }
+                if outcome == .moved {
+                    recordTrashed(await session.trashed, batchIDs: &batchIDs)
+                    unsaved = true
+                }
+                if unsaved, ContinuousClock.now - lastSave >= .seconds(1) {
+                    saveRestoreBatches()
+                    unsaved = false
+                    lastSave = .now
+                }
                 if cleanup?.stopRequested == true { await session.cancel() }
             }
+            if unsaved { saveRestoreBatches() }
             if let outcomes = cleanup?.outcomes { recordHistory(state.selectedGroups, outcomes: outcomes) }
             cleanup?.phase = .finished
         }
@@ -409,7 +422,6 @@ final class AppModel {
                 restoreBatches.insert(batch, at: 0)
             }
         }
-        saveRestoreBatches()
     }
 
     private func recordHistory(_ groups: [CleanupGroup], outcomes: [CleanupUnit.ID: CleanupOutcome]) {
