@@ -63,7 +63,7 @@ macOS CIで Core 全テストと署名なしSwiftUI Debug buildを検証する�
 
 ## 未実装（v0.1 の残り）
 
-1. 署名済み Sandbox build での resource 上限の再測定（`ResourceLimits` は暫定値）
+なし。resource 上限は2026-10-18に Sandbox build で再計測し確定（FEASIBILITY §4）。
 
 ## メモ
 

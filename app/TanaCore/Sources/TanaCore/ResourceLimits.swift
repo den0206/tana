@@ -1,4 +1,4 @@
-/// Provisional values from docs/FEASIBILITY.md §4. Re-measure on a signed Sandbox build.
+/// Measured on a Sandbox build with `Tana --scan-probe` (docs/FEASIBILITY.md §4, 2026-10-18).
 public struct ResourceLimits: Sendable {
     public var maxScannedItems: Int
     public var maxBatchSize: Int

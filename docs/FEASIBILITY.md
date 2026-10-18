@@ -136,7 +136,7 @@
 - `FileManager.DirectoryEnumerator` の URL と `FileHandle.read(upToCount:)` の Data は autorelease pool に溜まる。結果を保持しなくてもメモリが増えるため、batch ごとの `autoreleasepool` を必須にする。
 - 読み取り上限があれば、改行のない巨大なrecordでもメモリはboundedに保てる。
 
-暫定の上限値（Sandbox build で再計測するまでの初期値）:
+上限値（2026-10-18 に Sandbox build で再計測し確定）:
 
 | 定数 | 暫定値 | 根拠 |
 |---|---|---|
@@ -145,6 +145,24 @@
 | `MAX_CONTENT_INSPECTION_BYTES` | 1MB / file | 先頭の `session_meta` の抽出には十分 |
 | `MAX_CONTENT_RECORD_BYTES` | 256KB | 64KBでは最初のユーザー発言（実データで約74KB）を読み飛ばした。64KBでの計測は上の表。256KBは未計測 |
 | `MAX_PREVIEW_BYTES` | 256KB | 表示用。要UI確認 |
+
+### 2026-10-18 Sandbox build での再計測
+
+ad-hoc署名・App Sandbox有効のbuildで `Tana --scan-probe [N]` を実行した。アプリと同じ `ScanSession` → `ScanResultStore` の経路を通り、peak RSS は `ru_maxrss`。合成treeはapp container内に作り（会話10,000件と残りのcache file）、計測後に削除する。
+
+| ケース | 結果 |
+|---|---|
+| 実データ（許可済みの2 root、26k entries、会話389件）、修正前のDebug | 1.3秒 / 108.4MB |
+| 同上、会話の先頭読み取りをfileごとの `autoreleasepool` で囲んだ後 | 1.0秒 / 27.1MB |
+| 合成 100k files、Debug | 2.7秒 / 53.7MB |
+| 合成 500k entries（`itemLimit` で停止）、Debug | 14.0秒 / 54.4MB |
+| 同上、Release（最適化） | 12.3秒 / 50.9MB |
+
+所見:
+
+- 会話の先頭は1件あたり最大1MiBを読む。読み取りのDataとJSONの解析結果がbatch（1,000件）単位のpoolに溜まり、会話の多い環境で件数に比例して増えていた。`SessionHead.scan` をfileごとのpoolで囲んで解消した。
+- 一覧は区分ごとに500件、会話は10,000件までなので、件数上限まで走査してもRSSは約50MBで頭打ちになる。
+- `ResourceLimits.standard` の値（500,000 / 1,000 / 500）は変更せず確定とする。上限到達までの約12秒はスキャン中の表示と取消で扱う。
 
 ## 5. Sandbox (partial)
 

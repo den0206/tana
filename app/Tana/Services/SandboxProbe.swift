@@ -98,6 +98,95 @@ enum SandboxProbe {
         report("trashProbe", "left in the Trash; run again to test restore after relaunch")
     }
 
+    /// `Tana --scan-probe [N]` scans the granted roots the way the app does and prints time, entries and
+    /// peak RSS (design §45 resources). With N, it first scans a synthetic Claude tree of N files in
+    /// the app container (10,000 conversations, the rest cache files), then removes it.
+    static func runScan() {
+        let args = CommandLine.arguments
+        let count = args.firstIndex(of: "--scan-probe").flatMap { args.indices.contains($0 + 1) ? Int(args[$0 + 1]) : nil }
+        report("scanProbe.baselineRSS", megabytes(peakRSS()))
+        if let count {
+            let root = URL.temporaryDirectory.appending(path: "tana-scan-probe/.claude", directoryHint: .isDirectory)
+            defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+            do {
+                try makeSyntheticTree(at: root, files: count)
+            } catch {
+                report("scanProbe.synthetic", "create failed: \(error.localizedDescription)")
+                return
+            }
+            scan([AuthorizedRoot(id: UUID(), agent: .claudeCode, url: root)], label: "synthetic\(count)")
+        }
+
+        let store = BookmarkStore()
+        let roots = store.load().compactMap { stored -> AuthorizedRoot? in
+            guard case .success(let url) = store.resolve(stored) else { return nil }
+            return AuthorizedRoot(id: stored.id, agent: stored.agent, url: url)
+        }
+        let access = ScopedAccess(urls: roots.map(\.url))
+        defer { access.stop() }
+        let granted = roots.filter { access.isAccessing($0.url) }
+        if !granted.isEmpty { scan(granted, label: "granted") }
+    }
+
+    private static func scan(_ roots: [AuthorizedRoot], label: String) {
+        let start = ContinuousClock.now
+        let done = DispatchSemaphore(value: 0)
+        // ponytail: blocks the launching thread; fine for a DEBUG probe that exits afterwards.
+        Task.detached {
+            let session = ScanSession(roots: roots, providers: AgentProviders.all)
+            var results = ScanResultStore()
+            var scanned = 0
+            while true {
+                switch await session.next() {
+                case .batch(let batch):
+                    results.add(batch.artifacts)
+                    scanned = batch.scannedItems
+                case .finished(let completion):
+                    let sessions = AgentID.allCases.reduce(0) { $0 + results.sessions(agent: $1).count }
+                    report("scanProbe.\(label)", "entries=\(scanned) aggregated=\(results.aggregatedCount) "
+                        + "listed=\(results.aggregatedCount - results.omittedItemCount) sessions=\(sessions) completion=\(completion)")
+                    done.signal()
+                    return
+                }
+            }
+        }
+        done.wait()
+        report("scanProbe.\(label).seconds", String(format: "%.2f", (ContinuousClock.now - start) / .seconds(1)))
+        report("scanProbe.\(label).peakRSS", megabytes(peakRSS()))
+    }
+
+    private static func makeSyntheticTree(at root: URL, files: Int) throws {
+        let manager = FileManager.default
+        let line = Data(#"{"type":"user","cwd":"/Users/sample/project","message":{"role":"user","content":"probe"}}"# .utf8 + [10])
+        let conversations = min(files, ResourceLimits.maxSessions)
+        // One pool per folder, or the creation itself dominates the peak RSS being measured.
+        for start in stride(from: 0, to: files, by: 1_000) {
+            try autoreleasepool {
+                let dir = start < conversations
+                    ? root.appending(path: "projects/-p\(start / 1_000)", directoryHint: .isDirectory)
+                    : root.appending(path: "cache/d\(start / 1_000)", directoryHint: .isDirectory)
+                try manager.createDirectory(at: dir, withIntermediateDirectories: true)
+                for i in start..<min(start + 1_000, files) {
+                    let name = i < conversations ? UUID().uuidString.lowercased() + ".jsonl" : "f\(i)"
+                    guard manager.createFile(atPath: dir.appending(path: name).path, contents: line) else {
+                        throw CocoaError(.fileWriteUnknown)
+                    }
+                }
+            }
+        }
+        report("scanProbe.afterCreateRSS", megabytes(peakRSS()))
+    }
+
+    private static func peakRSS() -> Int {
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        return usage.ru_maxrss  // bytes on macOS
+    }
+
+    private static func megabytes(_ bytes: Int) -> String {
+        String(format: "%.1fMB", Double(bytes) / 1_048_576)
+    }
+
     private static func reportLocks(in root: URL, label: String) {
         let dir = root.appending(path: "thread-writer-locks")
         let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
@@ -111,7 +200,7 @@ enum SandboxProbe {
         )
     }
 
-    private static func report(_ key: String, _ value: String) {
+    nonisolated private static func report(_ key: String, _ value: String) {
         print("\(key): \(value)")
     }
 }

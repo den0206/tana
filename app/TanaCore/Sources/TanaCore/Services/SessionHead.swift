@@ -158,6 +158,12 @@ enum SessionHead {
     /// the byte limit is never parsed or mistaken for a corrupt record.
     @discardableResult
     static func scan(_ url: URL, visit: ([String: Any]) -> Bool) -> Report {
+        // Read buffers and parsed records are autoreleased; without a per-file pool, a scan batch of
+        // conversations holds up to 1MiB each until the batch ends.
+        autoreleasepool { scanInPool(url, visit: visit) }
+    }
+
+    private static func scanInPool(_ url: URL, visit: ([String: Any]) -> Bool) -> Report {
         var report = Report()
         let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         guard fd >= 0 else { report.end = .unreadable; return report }

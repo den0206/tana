@@ -18,6 +18,10 @@ struct TanaApp: App {
             SandboxProbe.runTrash()
             exit(0)
         }
+        if CommandLine.arguments.contains("--scan-probe") {
+            SandboxProbe.runScan()
+            exit(0)
+        }
         #endif
         _model = State(initialValue: AppModel())
     }
