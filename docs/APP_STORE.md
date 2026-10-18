@@ -51,7 +51,7 @@ App Store公開前の紹介ページには、利用できないダウンロー�
 
 ## 掲載情報の反映
 
-掲載文・キーワード・URL・著作権・審査用メモは `appstore/` で管理し、App Store Connect APIで反映する。
+掲載文・キーワード・URL・著作権・審査用メモ・年齢制限の回答（`age_rating.json`）は `appstore/` で管理し、App Store Connect APIで反映する。
 名前・サブタイトル・プロモーション用テキスト・説明は文字数、キーワードは100バイトまでを反映前に確認する。
 
 ```sh
@@ -68,7 +68,7 @@ App Store Connectの画面で直した場合は `--pull` で取り込み、`git 
 `~/.appstoreconnect/private_keys`・`~/Downloads` の `AuthKey_<id>.p8` の順に使う。XkeysのCI用.envは `set -a; source <.env>; set +a` で読み込める。
 審査の連絡先は更新のたびに必須のため、保存済みの値を送り直す。`.secret` の `REVIEW_FIRST_NAME`・`REVIEW_LAST_NAME`・`REVIEW_PHONE`（+81形式）・`REVIEW_EMAIL` があればそれを優先する。
 カテゴリ（`primary_category.txt`・`secondary_category.txt` のID）と第三者コンテンツなしの申告も設定する。
-スクリーンショット、App Privacy（データを収集しない）、年齢制限、価格・配信地域、輸出コンプライアンス、審査提出は画面で行う。
+スクリーンショット、App Privacy（データを収集しない）、価格・配信地域、輸出コンプライアンス、審査提出は画面で行う。
 
 ## tana rename
 

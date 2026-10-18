@@ -1,6 +1,6 @@
 #!/bin/bash
 # Apply the listing in appstore/ to App Store Connect for version X.Y.Z, or --pull it back into appstore/.
-# Screenshots, App Privacy, age rating, pricing and review submission stay in App Store Connect.
+# Screenshots, App Privacy, pricing and review submission stay in App Store Connect.
 #
 #   bash scripts/appstore-metadata.sh [X.Y.Z]          # appstore/ -> App Store Connect
 #   bash scripts/appstore-metadata.sh --pull [X.Y.Z]   # App Store Connect -> appstore/ (read only)
@@ -97,6 +97,8 @@ if $PULL; then
   INFO="$(asc GET "/appInfos/$APP_INFO_ID?include=primaryCategory,secondaryCategory")"
   save "$DIR/primary_category.txt" .data.relationships.primaryCategory.data.id "$INFO"
   save "$DIR/secondary_category.txt" .data.relationships.secondaryCategory.data.id "$INFO"
+  asc GET "/appInfos/$APP_INFO_ID/ageRatingDeclaration" | jq --sort-keys '.data.attributes | with_entries(select(.value != null))' \
+    > "$DIR/age_rating.json"
   save "$DIR/copyright.txt" .data.attributes.copyright "$(asc GET "/appStoreVersions/$VERSION_ID")"
   save "$DIR/review_notes.txt" .data.attributes.notes "$(asc GET "/appStoreVersions/$VERSION_ID/appStoreReviewDetail")"
   while read -r item; do
@@ -118,13 +120,17 @@ if $PULL; then
   exit 0
 fi
 
-# App information: categories, content rights, and name / subtitle / privacy policy per locale.
+# App information: categories, content rights, age rating, and name / subtitle / privacy policy per locale.
 asc PATCH "/appInfos/$APP_INFO_ID" "$(jq -n --arg id "$APP_INFO_ID" --argjson p "$(text "$DIR/primary_category.txt")" \
   --argjson s "$(text "$DIR/secondary_category.txt")" '{data: {type: "appInfos", id: $id, relationships: {
   primaryCategory: {data: {type: "appCategories", id: $p}},
   secondaryCategory: {data: (if $s == "" then null else {type: "appCategories", id: $s} end)}}}}')" >/dev/null
 asc PATCH "/apps/$APP_ID" "$(jq -n --arg id "$APP_ID" \
   '{data: {type: "apps", id: $id, attributes: {contentRightsDeclaration: "DOES_NOT_USE_THIRD_PARTY_CONTENT"}}}')" >/dev/null
+AGE_RATING_ID="$(asc GET "/appInfos/$APP_INFO_ID/ageRatingDeclaration" | jq -r .data.id)"
+asc PATCH "/ageRatingDeclarations/$AGE_RATING_ID" "$(jq --arg id "$AGE_RATING_ID" \
+  '{data: {type: "ageRatingDeclarations", id: $id, attributes: .}}' "$DIR/age_rating.json")" >/dev/null
+echo "age rating"
 INFO_LOCALIZATIONS="$(asc GET "/appInfos/$APP_INFO_ID/appInfoLocalizations")"
 for locale in "${LOCALES[@]}"; do
   d="$DIR/$locale"
@@ -172,4 +178,4 @@ if [[ -n "$REVIEW_ID" ]] && [[ "$(jq 'length' <<<"$REVIEW_ATTRIBUTES")" -lt 6 ]]
 fi
 upsert appStoreReviewDetails "$REVIEW_ID" "$REVIEW_ATTRIBUTES" appStoreVersion "$VERSION_ID"
 echo "App Review information"
-echo "Done. Set screenshots, App Privacy, age rating, pricing and availability in App Store Connect, then submit."
+echo "Done. Set screenshots, App Privacy, pricing and availability in App Store Connect, then submit."
