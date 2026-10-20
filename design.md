@@ -4,7 +4,7 @@
 - Status: v0.1 in progress — Scan / Paper Lime UI, Cleanup under the four-gate safety model (§48: Safe items, conversation units, user-confirmed unverified files) and in-app restore implemented; GUI behavior and a release-signed Sandbox build not yet verified
 - Target: macOS GUI application / macOS 26+
 - Distribution: signed/notarized DMG on this repository’s GitHub Releases + Mac App Store from v0.1 (see docs/RELEASE.md)
-- Primary Agents: Claude Code / Codex
+- Primary Agents: Claude Code / Codex / Cursor（§50）
 - Primary Stack: Swift / SwiftUI / Swift Concurrency
 - Reference App: `den0206/aI-m-Thinking`
 - UI References: CleanMyMac / Pearcleaner / AppCleaner / CleanAgent
@@ -482,7 +482,9 @@ ScanService
   │
   ├── ClaudeCodeProvider
   │
-  └── CodexProvider
+  ├── CodexProvider
+  │
+  └── CursorProvider
   │
   ▼
 ClassificationEngine
@@ -548,11 +550,12 @@ Providerが返すのは保存先の候補URLだけである。
 ```text
 ClaudeCodeProvider
 CodexProvider
+CursorProvider
 ```
 
 Providerは、既知の保存形式・分類rule・session関連ファイルの紐付け・終了確認根拠を定義する。
 未知の形式はUnknownとして表示し、自動提案から除外する。個別regular fileの手動選択とリスク確認による例外は§48に従う。
-新Agent用のProviderはMVPでは用意しない。
+MVP後に追加したAgentはCursorのみ（§50）。それ以外の新Agent用Providerは用意しない。
 
 ---
 
@@ -560,7 +563,7 @@ Providerは、既知の保存形式・分類rule・session関連ファイルの�
 
 MVPは具体的な `ScanService` を使用する。
 将来のRust差し替えだけを目的とした `AgentScanning` protocolは導入しない。
-AgentProviderはClaude Code / Codexの2実装で共有する。
+AgentProviderはClaude Code / Codex / Cursorの3実装で共有する。
 
 ScanはUI / MainActorから分離したactorで所有し、enumerator・file handle・scoped accessのlifecycleを管理する。
 MainActorから、次の有限batchを必要になった時だけ取得するpull型とする。
@@ -1045,7 +1048,7 @@ Acquire scoped access during scan / cleanup
 Release access when all dependent work ends
 ```
 
-標準の `.claude` / `.codex` 等へ案内するが、home全体の選択は求めない。
+標準の `.claude` / `.codex` / `.cursor` 等へ案内するが、home全体の選択は求めない。
 許可前は「アクセス未許可」と表示し、フォルダ選択を取消した場合はscanしない。
 Sandbox下でも、許可前に標準保存先の存在確認（`lstat` / `fileExists`）はできる。中身の一覧はできない（`docs/FEASIBILITY.md` §5）。
 許可前は「Found — access not granted」または「Access not granted」と表示する。
@@ -1370,6 +1373,7 @@ Agents:
 ```text
 Claude Code
 Codex
+Cursor（§50。会話のReview移動と表示のみ。Safeなし）
 ```
 
 Features:
@@ -1423,7 +1427,6 @@ system cache cleaner
 memory cleaner
 malware scanner
 AI classifier
-Cursor
 Gemini
 Kiro
 OpenCode
@@ -1650,6 +1653,7 @@ Sandboxではprocessを観測できず、証明を要求する設計ではCleanu
 - D5: `trashItem` の移動先URLと元pathを復元記録として保存し、単位ごとに戻す。pathとAgent folderのdevice/inodeのみ・直近20回・30日で失効・手動消去可。folderを削除して追加し直した場合（root IDが変わる）は、device/inodeが一致するrootへ戻す。アプリはコピーを持たず、Trashを空にした後は復元できない。
 - D6: Codexの旧daemon releaseは、`current` と直前の1版を残し、それより低いversionをSafeとする。静止期間は適用しない（file の mtime は導入時刻であり、古さではなくversionで識別するため）。検証2のうち起動・再起動・更新確認が通ったため有効にした（`docs/FEASIBILITY.md`）。
 - D7: 設定file（`~/.claude.json` / settings）の掃除は扱わない。
+- D8: Cursorには検証済みのSafe ruleがない。cursor-agentの旧版はCodex D6と同じ形（`.local/bin/cursor-agent` のsymlinkが指す版と直前の1版を残す）だが、移動後に再取得・起動できるかを検証するまではUnknownとする（§50）。
 
 対象カタログ:
 
@@ -1663,6 +1667,8 @@ Sandboxではprocessを観測できず、証明を要求する設計ではCleanu
 | Codex `cache/`・`models_cache.json` | Safe | 欠落時はcache missとして再取得する（codex-rsのsource。TTLは5分〜3時間）。7日以上変更なし | file |
 | Claude `cache/`・`shell-snapshots/`・`debug/`・旧版の `todos/` `statsig/` `logs/` `image-cache/` | Safe | 公式directory referenceが「削除しても失うものなし」と記載。7日以上変更なし | file |
 | Claude `telemetry/`・`plans/` | Unknown | telemetryは公式資料に記載なし。plansはAgentには不要だがユーザーが読み返しうる | — |
+| Cursor 会話 | Review | `projects/<slug>/agent-transcripts/<id>/<id>.jsonl`。lockの根拠なし、24時間静止 | 会話（本体のみ） |
+| Cursor の cache・log・cursor-agent 旧版・`agent-tools/`・`terminals/` | Unknown | 再生成・再取得を未検証（§50） | — |
 | DB、`.tmp/plugins`、設定、認証、memory、履歴、symlink | Protected | 現行どおり | — |
 
 実装前の検証（synthetic dataと隔離した `CODEX_HOME` / 疑似Trashで行う）:
@@ -1680,3 +1686,21 @@ Sandboxではprocessを観測できず、証明を要求する設計ではCleanu
 現行仕様は `docs/UI_REDESIGN.md`。
 両 Agent の対象は1つの確認シートにまとめる。失敗・Stop で全 Agent の残りを停止する。
 安全モデルは§48を維持し、日数判定と対象量の表示をスキャン集計・確認計画で統一する。
+
+# 50. Cursor（2026-10-20）
+
+Cursor IDE / cursor-agent のデータを、Claude Code・Codexと同じ `AgentProvider` で扱う。Providerは1つ（`CursorProvider`）で、rootの中身から種類を判別する。
+
+| root | 必須 | 判別 | 主な中身 |
+|---|---|---|---|
+| `~/.cursor` | 必須（標準の案内先） | `ide_state.json` / `cli-config.json` / `skills-cursor` のいずれか | 会話（`projects/<slug>/agent-transcripts/`）、tool出力、端末出力、拡張機能 |
+| `~/Library/Application Support/Cursor` | 任意（フォルダ設定で `~/.cursor` の下に折りたたんで表示し、登録後も同じ位置に出す） | `User/globalStorage` があり、`AgentStores` か `User/globalStorage/anysphere.*` がある | IDEの会話DB（`state.vscdb`）、cursor-agent本体、Electronのcache・log |
+
+- 2つ目のrootは、許可しなくても1つ目だけで動く。Sandboxでは許可したfolderの中しか読めず、`~/.cursor` から2つ目へのsymlinkもないため、別に許可を求める。
+- 会話: `agent-transcripts/<id>/<id>.jsonl` をReviewの会話単位とする。専用の関連directoryは定義せず、本体だけを移動する（空になった `<id>/` は残る）。同じdirectory内の他のfileは関連fileとし、本体がなければ孤立した関連fileとしてSafe。
+- 会話の記録形式は `{"role", "message": {"content": [text | tool_use]}}` と `{"type": "turn_ended"}`。user発言の題名は `<user_query>` の中身。cwdは記録されないため、projectは `<slug>` で分ける。
+- `Backups/`（未保存のエディタ内容）・`User/History/`（ローカル履歴）・`User/globalStorage`・`User/workspaceStorage`・Electronの状態file・Cookie等はProtected。Electronのcache・`logs/` はUnknown。
+- IDEの会話（`state.vscdb` の `cursorDiskKV`）はDBのためProtected。開かず、容量だけを表示する（§48 D4と同じ扱い）。
+- 稼働の根拠（lock）は見つかっていない。会話は静止期間（24時間）だけで判定する。
+- Cursorの日次cleanup marker（`projects/.agent-data-cleanup-<date>`）はProtected。Cursor自身が会話を整理している可能性があるため、移動前後の挙動は未検証。
+- 確認した版: Cursor 3.24 / cursor-agent 2026.10.01（実データはこのMac1台、会話2件）。

@@ -3559,12 +3559,12 @@
         }
       }
     },
-    "See the conversations and files that Claude Code and Codex store on your Mac. Choose what to move to the Trash.": {
+    "See the conversations and files that Claude Code, Codex, and Cursor store on your Mac. Choose what to move to the Trash.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude CodeやCodexがMacに保存した会話やファイルを確認して、不要なデータを整理できます。"
+            "value": "Claude Code、Codex、CursorがMacに保存した会話やファイルを確認して、不要なデータを整理できます。"
           }
         }
       }
@@ -3675,6 +3675,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "使い方を見る"
+          }
+        }
+      }
+    },
+    "Each Cursor agent conversation moves as its transcript alone. A moved conversation can no longer be resumed. Chats in the Cursor editor stay in its database and are not moved. It has been unchanged for 24 hours, but quitting Cursor cannot be verified.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cursorのエージェントの会話は、本文のファイルだけを移動します。移動した会話は再開できません。Cursorエディタ内のチャットはデータベースに残り、移動しません。24時間変更されていませんが、Cursorの終了は確認できません。"
+          }
+        }
+      }
+    },
+    "No Cursor data is verified as safe to move yet. Only files left from a conversation that no longer exists appear here, after 7+ days unchanged. Nothing is selected for you — tick what you want to move.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cursorには、移動しても安全と確認できたデータがまだありません。ここには、本文がなくなった会話の残りのファイルのうち、7日以上変更されていないものだけを表示します。初期状態では未選択です。移動する項目を選んでください。"
+          }
+        }
+      }
+    },
+    "Select the “%@” folder, then click Grant Access. Only this folder will be scanned.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」を選択し、「アクセスを許可」を押してください。このフォルダだけをスキャンします。"
+          }
+        }
+      }
+    },
+    "Optional folders (%lld)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任意のフォルダ（%lld）"
+          }
+        }
+      }
+    },
+    "Expanded": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展開"
+          }
+        }
+      }
+    },
+    "Collapsed": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折りたたみ"
           }
         }
       }

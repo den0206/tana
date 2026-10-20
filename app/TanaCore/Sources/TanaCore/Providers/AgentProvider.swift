@@ -85,6 +85,7 @@ public enum AgentProviders {
     public static let all: [AgentID: any AgentProvider] = [
         .claudeCode: ClaudeCodeProvider(),
         .codex: CodexProvider(),
+        .cursor: CursorProvider(),
     ]
 }
 

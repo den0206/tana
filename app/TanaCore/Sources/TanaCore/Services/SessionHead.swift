@@ -67,7 +67,7 @@ public struct SessionInfo: Sendable, Hashable {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    private static func content(of tag: String, in text: String) -> String? {
+    static func content(of tag: String, in text: String) -> String? {
         guard let open = text.range(of: "<\(tag)>"),
             let close = text.range(of: "</\(tag)>", range: open.upperBound..<text.endIndex)
         else { return nil }

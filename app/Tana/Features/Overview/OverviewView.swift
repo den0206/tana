@@ -301,10 +301,12 @@ struct FolderAccessSection: View {
     @Environment(AppModel.self) private var model
     @State private var changing: RootEntry?
     @State private var addsFolder = false
+    /// Agents whose optional folders are shown under their main folder.
+    @State private var showsOptional: Set<AgentID> = []
 
     private struct Row: Identifiable {
         let id: String
-        let agent: String
+        var agent: String
         let path: String
         let status: String
         let statusColor: Color
@@ -312,6 +314,9 @@ struct FolderAccessSection: View {
         var size = ""
         let action: String
         var prominent = false
+        /// Set on an agent's last folder row when it has optional folders to disclose.
+        var optionalFor: (agent: AgentID, count: Int)?
+        var isOptional = false
         let run: () -> Void
     }
 
@@ -327,18 +332,33 @@ struct FolderAccessSection: View {
             ForEach(rows) { row in
                 HStack(spacing: 14) {
                     Text(row.agent).fontWeight(.semibold).frame(width: 110, alignment: .leading)
-                    HStack(spacing: 8) {
-                        Circle().fill(row.dot).frame(width: 8, height: 8).accessibilityHidden(true)
-                        Text(row.path).font(.system(size: 13, design: .monospaced)).lineLimit(1).truncationMode(.middle)
-                            .layoutPriority(1)
-                        Text(row.status).font(.system(size: 12)).foregroundStyle(row.statusColor).lineLimit(1).help(row.status)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            Circle().fill(row.dot).frame(width: 8, height: 8).accessibilityHidden(true)
+                            Text(row.path).font(.system(size: row.isOptional ? 12 : 13, design: .monospaced)).lineLimit(1)
+                                .truncationMode(.middle).layoutPriority(1)
+                            Text(row.status).font(.system(size: 12)).foregroundStyle(row.statusColor).lineLimit(1).help(row.status)
+                        }
+                        if let optional = row.optionalFor {
+                            let expanded = showsOptional.contains(optional.agent)
+                            Button {
+                                if expanded { showsOptional.remove(optional.agent) } else { showsOptional.insert(optional.agent) }
+                            } label: {
+                                Label("Optional folders (\(optional.count))", systemImage: expanded ? "chevron.down" : "chevron.right")
+                                    .font(.system(size: 12)).foregroundStyle(Palette.link)
+                            }
+                            .buttonStyle(.plain).padding(.leading, 16)
+                            .accessibilityValue(expanded ? String(localized: "Expanded") : String(localized: "Collapsed"))
+                        }
                     }
+                    .padding(.leading, row.isOptional ? 16 : 0)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Text(row.size).monospacedDigit().foregroundStyle(Palette.muted).frame(width: 72, alignment: .trailing)
                     Button(row.action, action: row.run)
-                        .buttonStyle(SweepButtonStyle(prominent: row.prominent, height: 32, padding: 12, radius: 8, size: 13))
+                        .buttonStyle(SweepButtonStyle(
+                            prominent: row.prominent, height: row.isOptional ? 28 : 32, padding: 12, radius: 8, size: row.isOptional ? 12 : 13))
                 }
-                .padding(.horizontal, 18).padding(.vertical, 12).hairline(Palette.rowHair)
+                .padding(.horizontal, 18).padding(.vertical, row.isOptional ? 8 : 12).hairline(Palette.rowHair)
             }
         }
         .paperCard(ring: firstRun ? Palette.lime : Palette.ring, lineWidth: firstRun ? 2 : 1)
@@ -364,7 +384,9 @@ struct FolderAccessSection: View {
     private var rows: [Row] {
         var rows: [Row] = []
         for agent in AgentID.allCases {
-            let roots = model.roots(for: agent)
+            let optional = model.optionalFolders(for: agent)
+            let optionalIDs = Set(optional.compactMap(\.root?.id))
+            let roots = model.roots(for: agent).filter { !optionalIDs.contains($0.id) }
             if roots.isEmpty {
                 let found = model.foundBeforeGrant.contains(agent)
                 let path = AgentFolders.suggested(for: agent)
@@ -376,27 +398,24 @@ struct FolderAccessSection: View {
                 ) { model.addFolder(for: agent) })
             }
             for (index, root) in roots.enumerated() {
-                let path = root.url.map(RealHome.abbreviate) ?? AgentFolders.suggested(for: agent) ?? String(localized: "Unavailable folder")
                 let size = index == 0 && model.lastCompletion[agent] != nil ? model.results.total(agent: agent).bytes.fileSize : ""
-                switch root.status {
-                case .needsReselect(let message):
+                rows.append(row(for: root, size: size))
+            }
+            guard !optional.isEmpty else { continue }
+            rows[rows.count - 1].optionalFor = (agent, optional.count)
+            guard showsOptional.contains(agent) else { continue }
+            for (folder, root) in optional {
+                if let root {
+                    var row = row(for: root)
+                    row.agent = ""
+                    row.isOptional = true
+                    rows.append(row)
+                } else {
                     rows.append(Row(
-                        id: root.id.uuidString, agent: agent.displayName, path: path, status: message,
-                        statusColor: Palette.danger, dot: Palette.dangerDot, action: String(localized: "Select Again…"), prominent: true
-                    ) { model.addFolder(for: agent, replacing: root.id) })
-                case .granted(let detected):
-                    var status = (String(localized: "Access granted"), Palette.okInk, Palette.green)
-                    if !detected {
-                        status = (String(localized: "Not an agent data folder — not scanned"), Palette.warnInk, Palette.orange)
-                    } else if case .scanning(let agents, _) = model.scanState, agents.contains(agent) {
-                        status = (String(localized: "Scanning…"), Palette.body, Palette.green)
-                    } else if let completion = model.lastCompletion[agent], completion != .complete {
-                        status = (String(localized: "Scanned · partial results"), Palette.warnInk, Palette.orange)
-                    }
-                    rows.append(Row(
-                        id: root.id.uuidString, agent: agent.displayName, path: path, status: status.0,
-                        statusColor: status.1, dot: status.2, size: size, action: String(localized: "Change…")
-                    ) { changing = root })
+                        id: folder.path, agent: "", path: RealHome.abbreviate(folder),
+                        status: String(localized: "Access not granted"), statusColor: Palette.muted, dot: Palette.grey,
+                        action: String(localized: "Select Folder…"), isOptional: true
+                    ) { model.addFolder(for: agent, at: folder) })
                 }
             }
         }
@@ -406,6 +425,31 @@ struct FolderAccessSection: View {
             statusColor: Palette.muted, dot: Palette.grey, action: String(localized: "Add Folder…")
         ) { addsFolder = true })
         return rows
+    }
+
+    private func row(for root: RootEntry, size: String = "") -> Row {
+        let agent = root.agent
+        let path = root.url.map(RealHome.abbreviate) ?? AgentFolders.suggested(for: agent) ?? String(localized: "Unavailable folder")
+        switch root.status {
+        case .needsReselect(let message):
+            return Row(
+                id: root.id.uuidString, agent: agent.displayName, path: path, status: message,
+                statusColor: Palette.danger, dot: Palette.dangerDot, action: String(localized: "Select Again…"), prominent: true
+            ) { model.addFolder(for: agent, replacing: root.id) }
+        case .granted(let detected):
+            var status = (String(localized: "Access granted"), Palette.okInk, Palette.green)
+            if !detected {
+                status = (String(localized: "Not an agent data folder — not scanned"), Palette.warnInk, Palette.orange)
+            } else if case .scanning(let agents, _) = model.scanState, agents.contains(agent) {
+                status = (String(localized: "Scanning…"), Palette.body, Palette.green)
+            } else if let completion = model.lastCompletion[agent], completion != .complete {
+                status = (String(localized: "Scanned · partial results"), Palette.warnInk, Palette.orange)
+            }
+            return Row(
+                id: root.id.uuidString, agent: agent.displayName, path: path, status: status.0,
+                statusColor: status.1, dot: status.2, size: size, action: String(localized: "Change…")
+            ) { changing = root }
+        }
     }
 }
 

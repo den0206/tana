@@ -196,3 +196,84 @@ private func codex(_ path: String, currentRelease: String? = "0.160.1") -> Artif
     #expect(link.category == .symbolicLink)
     #expect(link.safety == .protected)
 }
+
+private func cursor(_ path: String, root kind: String = "home", keptVersions: String? = nil) -> ArtifactClassification {
+    let root = AuthorizedRoot(id: UUID(), agent: .cursor, url: URL(fileURLWithPath: "/nonexistent/Cursor"))
+    var values = [CursorProvider.rootKindKey: kind]
+    values[CursorProvider.keptVersionsKey] = keptVersions
+    return CursorProvider().classify(
+        components: path.split(separator: "/").map(String.init), isSymbolicLink: false,
+        context: ProviderContext(root: root, values: values, conversationIDs: [sessionID]))
+}
+
+@Suite struct CursorRules {
+    private static let cli = "User/globalStorage/anysphere.cursor-agent-worker/agent-cli/.local/share/cursor-agent/versions"
+
+    @Test func transcriptIsAConversationAndItsFolderIsRelated() {
+        let transcript = cursor("projects/-Users-me-app/agent-transcripts/\(sessionID)/\(sessionID).jsonl")
+        #expect(transcript.isConversation)
+        #expect(transcript.groupKey == sessionID)
+        let related = cursor("projects/-Users-me-app/agent-transcripts/\(sessionID)/extra.txt")
+        #expect(related.category == .sessionRelated)
+        #expect(related.safety == .review)
+        let orphan = "projects/p/agent-transcripts/22222222-2222-4222-8222-222222222222/extra.txt"
+        #expect(cursor(orphan).safety == .safe)
+        #expect(
+            CursorProvider().cleanupDirectory(for: cursor(orphan), components: orphan.split(separator: "/").map(String.init))
+                == ["projects", "p", "agent-transcripts", "22222222-2222-4222-8222-222222222222"])
+    }
+
+    @Test func nothingIsSafeOutsideOrphans() {
+        for path in [
+            "mcp.json", "cli-config.json", "ide_state.json", "statsig-cache.json", "extensions/x/package.json",
+            "ai-tracking/ai-code-tracking.db", "projects/.agent-data-cleanup-2026-10-20", "projects/p/mcps/a/tool.json",
+            "projects/p/agent-notes/n.md", "projects/p/canvases/a.tsx",
+        ] {
+            #expect(cursor(path).safety == .protected, "\(path)")
+        }
+        for path in ["projects/p/agent-tools/a.txt", "projects/p/terminals/1.txt", "unexpected/file"] {
+            #expect(cursor(path).safety == .unknown, "\(path)")
+        }
+        for path in [
+            "User/globalStorage/state.vscdb", "User/globalStorage/state.vscdb-wal", "User/workspaceStorage/a/state.vscdb",
+            "User/settings.json", "Cookies", "AgentStores/cursor_agent_stores/x/files/y", "Backups/a/file",
+            "User/History/a/entries.json", "User/workspaceStorage/a/workspace.json", "Local State", "code.lock",
+        ] {
+            #expect(cursor(path, root: "appSupport").safety == .protected, "\(path)")
+        }
+        for path in ["Cache/Cache_Data/f_0001", "logs/20261020/main.log"] {
+            #expect(cursor(path, root: "appSupport").safety == .unknown, "\(path)")
+        }
+    }
+
+    @Test func onlyAgentVersionsOlderThanThePreviousOneAreUnverified() {
+        let kept = "2026.10.01-e373342\n2026.09.20-aaaaaaa"
+        #expect(cursor("\(Self.cli)/2026.10.01-e373342/index.js", root: "appSupport", keptVersions: kept).safety == .protected)
+        #expect(cursor("\(Self.cli)/2026.09.20-aaaaaaa/index.js", root: "appSupport", keptVersions: kept).safety == .protected)
+        #expect(cursor("\(Self.cli)/2026.09.01-bbbbbbb/index.js", root: "appSupport", keptVersions: kept).safety == .unknown)
+        // Without the link to the version in use, nothing is offered.
+        #expect(cursor("\(Self.cli)/2026.09.01-bbbbbbb/index.js", root: "appSupport").safety == .protected)
+    }
+
+    @Test func titleAndTranscriptUseTheUserQuery() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "tana-cursor-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "\(sessionID).jsonl")
+        let lines: [[String: Any]] = [
+            ["role": "user", "message": ["content": [["type": "text", "text": "<timestamp>Monday</timestamp>\n<user_query>\nfix the build\n</user_query>"]]]],
+            ["role": "assistant", "message": ["content": [["type": "text", "text": "Looking."], ["type": "tool_use", "name": "Read", "input": [:]]]]],
+            ["type": "turn_ended", "status": "success"],
+        ]
+        try Data(lines.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) }
+            .joined(separator: "\n").appending("\n").utf8).write(to: file)
+
+        let info = try #require(
+            CursorProvider().sessionInfo(components: ["projects", "p", "agent-transcripts", sessionID, "\(sessionID).jsonl"], url: file))
+        #expect(info.title == "fix the build")
+        #expect(info.projectID == "p")
+        let page = TranscriptReader.page(of: file, after: nil, provider: CursorProvider())
+        #expect(page.messages.map(\.text) == ["fix the build", "Looking."])
+        #expect(page.messages.last?.tools == ["Read"])
+    }
+}

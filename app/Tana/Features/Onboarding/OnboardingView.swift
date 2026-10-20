@@ -123,7 +123,7 @@ struct OnboardingView: View {
     @ViewBuilder private var content: some View {
         switch model.onboarding.step {
         case .welcome:
-            description("See the conversations and files that Claude Code and Codex store on your Mac. Choose what to move to the Trash.")
+            description("See the conversations and files that Claude Code, Codex, and Cursor store on your Mac. Choose what to move to the Trash.")
             VStack(spacing: 10) {
                 ForEach(AgentID.allCases) { agent in
                     HStack(spacing: 12) {
@@ -143,11 +143,34 @@ struct OnboardingView: View {
             description("Choose the folders you want to scan and grant access. You can start with just one agent.")
             ForEach(AgentID.allCases) { agent in
                 VStack(alignment: .leading, spacing: 8) {
-                    let roots = model.roots(for: agent)
+                    let optional = model.optionalFolders(for: agent)
+                    let optionalIDs = Set(optional.compactMap(\.root?.id))
+                    let roots = model.roots(for: agent).filter { !optionalIDs.contains($0.id) }
                     if roots.isEmpty {
                         folderRow(agent: agent, root: nil)
                     } else {
                         ForEach(roots) { root in folderRow(agent: agent, root: root) }
+                    }
+                    if !optional.isEmpty {
+                        DisclosureGroup {
+                            ForEach(optional, id: \.folder) { folder, root in
+                                HStack(spacing: 10) {
+                                    Text(RealHome.abbreviate(folder)).font(.system(size: 12, design: .monospaced))
+                                        .foregroundStyle(Palette.muted).lineLimit(1).truncationMode(.middle)
+                                    if case .granted(detected: true) = root?.status {
+                                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.okInk)
+                                            .accessibilityLabel("Access granted")
+                                    }
+                                    Spacer()
+                                    Button(root == nil ? String(localized: "Select Folder…") : String(localized: "Select Again…")) {
+                                        chooseFolder(for: agent, at: folder, replacing: root?.id)
+                                    }
+                                    .buttonStyle(.plain).foregroundStyle(Palette.link)
+                                }
+                            }
+                        } label: {
+                            Text("Optional folders (\(optional.count))").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                        }
                     }
                     if let notice = notices[agent], notice.isError {
                         Text(notice.message).font(.system(size: 12)).foregroundStyle(Palette.danger)
@@ -249,8 +272,8 @@ struct OnboardingView: View {
         }
     }
 
-    private func chooseFolder(for agent: AgentID, replacing rootID: UUID? = nil) {
-        if let notice = model.addFolder(for: agent, replacing: rootID, showsNotice: false) {
+    private func chooseFolder(for agent: AgentID, at folder: URL? = nil, replacing rootID: UUID? = nil) {
+        if let notice = model.addFolder(for: agent, at: folder, replacing: rootID, showsNotice: false) {
             notices[agent] = notice
         }
     }

@@ -31,6 +31,11 @@ nonisolated enum AgentFolders {
         AgentProviders.all[agent]?.defaultRootCandidates(homeDirectory: RealHome.url).first
     }
 
+    /// Further standard folders the agent can use without them, such as Cursor's Application Support.
+    static func optional(for agent: AgentID) -> [URL] {
+        Array(AgentProviders.all[agent]?.defaultRootCandidates(homeDirectory: RealHome.url).dropFirst() ?? [])
+    }
+
     static func suggested(for agent: AgentID) -> String? {
         standard(for: agent).map(RealHome.abbreviate)
     }

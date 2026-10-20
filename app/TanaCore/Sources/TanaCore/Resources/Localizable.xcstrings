@@ -940,6 +940,146 @@
           }
         }
       }
+    },
+    "Agent conversation state kept by Cursor. Protected until cleanup is verified.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cursorが保持するエージェントの会話の状態です。整理しても問題ないか確認できるまで保護します。"
+          }
+        }
+      }
+    },
+    "Agent conversation transcript. Removing it loses the conversation and the ability to resume it.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントの会話の本文です。削除すると会話が失われ、再開できなくなります。"
+          }
+        }
+      }
+    },
+    "An older cursor-agent version. Whether Cursor can download it again is not verified.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "古いcursor-agentのバージョンです。Cursorが再ダウンロードできるかは確認していません。"
+          }
+        }
+      }
+    },
+    "Browser storage that may hold sign-in data. Contents are never opened.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログイン情報を含む場合があるブラウザのストレージです。内容は開きません。"
+          }
+        }
+      }
+    },
+    "Cursor database. Contents are never opened.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cursorのデータベースです。内容は開きません。"
+          }
+        }
+      }
+    },
+    "Files belonging to one agent conversation.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1つのエージェントの会話に属するファイルです。"
+          }
+        }
+      }
+    },
+    "MCP server settings, which may contain secrets. Contents are never opened.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCPサーバーの設定です。秘密情報を含む場合があるため、内容は開きません。"
+          }
+        }
+      }
+    },
+    "MCP tool descriptions or canvases for this project.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプロジェクトのMCPツールの説明、またはキャンバスです。"
+          }
+        }
+      }
+    },
+    "Marker of Cursor’s own daily cleanup.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cursor自身が毎日行う整理の記録です。"
+          }
+        }
+      }
+    },
+    "Notes shared by the agent across conversations in this project.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプロジェクトの会話間でエージェントが共有するメモです。"
+          }
+        }
+      }
+    },
+    "The cursor-agent version in use or the one before it, or the version in use cannot be determined.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用中またはその直前のcursor-agentのバージョンです。または、使用中のバージョンを判定できませんでした。"
+          }
+        }
+      }
+    },
+    "Editor and extension state for Cursor and its workspaces.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cursorとワークスペース、拡張機能の状態です。"
+          }
+        }
+      }
+    },
+    "State used by the running Cursor app.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起動中のCursorが使う状態です。"
+          }
+        }
+      }
+    },
+    "Unsaved editor contents or local file history. Removing it can lose your edits.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未保存のエディタ内容、またはファイルのローカル履歴です。削除すると編集内容が失われる場合があります。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

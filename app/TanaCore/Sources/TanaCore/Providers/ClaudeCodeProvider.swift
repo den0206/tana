@@ -10,11 +10,12 @@ public struct ClaudeCodeProvider: AgentProvider {
         [homeDirectory.appending(path: ".claude", directoryHint: .isDirectory)]
     }
 
+    /// `~/.cursor` also has `projects`, so it is excluded.
     public func detect(rootURL: URL) -> Bool {
         let fm = FileManager.default
         return ["projects", "settings.json", "file-history"].contains {
             fm.fileExists(atPath: rootURL.appending(path: $0).path)
-        }
+        } && !CursorProvider.isHome(rootURL)
     }
 
     public func prepare(root: AuthorizedRoot) -> ProviderContext {

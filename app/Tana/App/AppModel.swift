@@ -154,12 +154,22 @@ final class AppModel {
         roots.filter { $0.agent == agent }
     }
 
+    /// The agent's optional standard folders, with the root added for each, if any.
+    func optionalFolders(for agent: AgentID) -> [(folder: URL, root: RootEntry?)] {
+        let roots = roots(for: agent)
+        return AgentFolders.optional(for: agent).map { folder in
+            (folder, roots.first { $0.url.map(RealHome.abbreviate) == RealHome.abbreviate(folder) })
+        }
+    }
+
     // MARK: Folder access
 
     @discardableResult
-    func addFolder(for agent: AgentID, replacing rootID: UUID? = nil, showsNotice: Bool = true) -> FolderNotice? {
+    func addFolder(
+        for agent: AgentID, at folder: URL? = nil, replacing rootID: UUID? = nil, showsNotice: Bool = true
+    ) -> FolderNotice? {
         guard cleanup == nil else { return nil }
-        let candidate = AgentFolders.standard(for: agent)
+        let candidate = folder ?? AgentFolders.standard(for: agent)
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -167,7 +177,11 @@ final class AppModel {
         panel.canCreateDirectories = false
         panel.showsHiddenFiles = true
         panel.prompt = String(localized: "Grant Access")
-        if let candidate {
+        if let candidate, candidate.deletingLastPathComponent().standardizedFileURL != RealHome.url.standardizedFileURL {
+            panel.message =
+                String(localized: "Select the “\(candidate.lastPathComponent)” folder, then click Grant Access. Only this folder will be scanned.")
+            panel.directoryURL = candidate.deletingLastPathComponent()
+        } else if let candidate {
             panel.message =
                 String(localized: "Select the “\(candidate.lastPathComponent)” folder in your home folder, then click Grant Access. Only this folder will be scanned.")
             // Open at the parent so the folder itself is visible and selectable.

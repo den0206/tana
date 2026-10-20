@@ -72,7 +72,7 @@ private final class BatchFixture: @unchecked Sendable {
         #expect(trashed[.claudeCode]?.count == 2)
         // Both providers move cache files individually.
         #expect(trashed[.codex]?.count == 2)
-        for agent in AgentID.allCases {
+        for agent in [AgentID.claudeCode, .codex] {
             let items = try #require(trashed[agent])
             #expect(Restorer.availability(of: items) == .available)
             let root = try #require(fixture.roots.first { $0.agent == agent })

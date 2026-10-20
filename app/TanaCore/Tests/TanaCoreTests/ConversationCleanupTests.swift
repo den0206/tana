@@ -26,17 +26,22 @@ private final class ConversationFixture: @unchecked Sendable {
     init(_ agent: AgentID) throws {
         base = FileManager.default.temporaryDirectory.appending(path: "tana-conversation-\(UUID())")
         root = AuthorizedRoot(id: UUID(), agent: agent, url: base.appending(path: "home"))
-        transcriptPath = agent == .codex
-            ? "sessions/2026/10/12/rollout-2026-10-12T10-00-00-\(conversationID).jsonl"
-            : "projects/project/\(conversationID).jsonl"
-        relatedPaths = agent == .codex
-            ? ["generated_images/\(conversationID)/image.png"]
-            : ["projects/project/\(conversationID)/subagents/agent-a.jsonl",
-               "projects/project/\(conversationID)/note.txt", "file-history/\(conversationID)/checkpoint"]
+        switch agent {
+        case .codex:
+            transcriptPath = "sessions/2026/10/12/rollout-2026-10-12T10-00-00-\(conversationID).jsonl"
+            relatedPaths = ["generated_images/\(conversationID)/image.png"]
+        case .cursor:
+            transcriptPath = "projects/project/agent-transcripts/\(conversationID)/\(conversationID).jsonl"
+            relatedPaths = []
+        case .claudeCode:
+            transcriptPath = "projects/project/\(conversationID).jsonl"
+            relatedPaths = ["projects/project/\(conversationID)/subagents/agent-a.jsonl",
+                "projects/project/\(conversationID)/note.txt", "file-history/\(conversationID)/checkpoint"]
+        }
         try FileManager.default.createDirectory(at: base.appending(path: "Trash"), withIntermediateDirectories: true)
         for path in [transcriptPath] + relatedPaths + [
             "history.jsonl", "config.toml", "settings.json", "auth.json", "state_5.sqlite",
-            "projects/project/memory/MEMORY.md",
+            "projects/project/memory/MEMORY.md", "ide_state.json",
         ] {
             try write(path)
         }
@@ -79,7 +84,7 @@ private final class ConversationFixture: @unchecked Sendable {
 }
 
 @Suite struct ConversationCleanupTests {
-    @Test(arguments: [AgentID.claudeCode, .codex])
+    @Test(arguments: [AgentID.claudeCode, .codex, .cursor])
     func movesAndRestoresTheConversationAsOneUnit(agent: AgentID) async throws {
         let fixture = try ConversationFixture(agent)
         let plan = await fixture.plan()
@@ -87,7 +92,7 @@ private final class ConversationFixture: @unchecked Sendable {
         #expect(plan.groups.count == 1)
         #expect(group.isConversation)
         #expect(group.units.first?.relativePath == fixture.transcriptPath)
-        #expect(group.units.count == (agent == .codex ? 2 : 3))
+        #expect(group.units.count == [.codex: 2, .cursor: 1, .claudeCode: 3][agent])
 
         let (outcomes, trashed) = await fixture.run(plan)
         #expect(outcomes == Array(repeating: .moved, count: group.units.count))

@@ -84,7 +84,7 @@ public struct ArtifactClassification: Sendable, Hashable {
     /// A conversation transcript: the first item of a conversation cleanup unit (design §48).
     public var isConversation: Bool {
         category == .session && safety == .review && groupKey.map(PathRules.isUUID) == true
-            && ["claude.session.v1", "codex.rollout.v1"].contains(ruleID)
+            && ["claude.session.v1", "codex.rollout.v1", "cursor.transcript.v1"].contains(ruleID)
     }
 
     /// How long an item must stay unchanged before it can move: 24 hours for conversations and for
