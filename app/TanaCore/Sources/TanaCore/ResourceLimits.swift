@@ -18,7 +18,7 @@ public struct ResourceLimits: Sendable {
     public static let heatMapYears = 10
 
     public static let maxAuthorizedRoots = 16
-    /// Conversations summarized for the Sessions view. Each holds one transcript artifact.
+    /// Conversations summarized for the Sessions view, per agent. Each holds one transcript artifact.
     public static let maxSessions = 10_000
 
     /// Entries a rule-defined directory may contain and still be moved as one unit (design §14).

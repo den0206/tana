@@ -174,7 +174,7 @@ private struct ProjectConversations: View {
                                 session: session, bubbleWidth: (geometry.size.width - 56 - 40) * 0.84,
                                 onOpen: { onOpen(session.id) })
                         }
-                        if model.results.omittedSessionCount > 0 {
+                        if let agent = sessions.first?.agent, model.results.omittedSessionCount(agent: agent) > 0 {
                             Text("Some conversations exceed the summary limit and are not listed.")
                                 .font(.system(size: 12)).foregroundStyle(Palette.warnInk)
                         }
