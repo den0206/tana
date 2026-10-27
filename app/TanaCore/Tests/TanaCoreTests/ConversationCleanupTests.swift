@@ -174,6 +174,21 @@ private final class ConversationFixture: @unchecked Sendable {
         #expect(fixture.exists(fixture.transcriptPath))
     }
 
+    @Test func skippedUnitSkipsTheRestOfItsConversation() async throws {
+        let fixture = try ConversationFixture(.claudeCode)
+        let plan = await fixture.plan()
+        let trash = fixture.trash
+        // The transcript's move changes the second unit after the whole group passed its check.
+        let session = CleanupSession(plan: plan, roots: [fixture.root], providers: AgentProviders.all) { url in
+            try fixture.write("projects/project/\(conversationID)/added")
+            return try trash(url)
+        }
+        var outcomes: [CleanupOutcome] = []
+        while case .result(_, let outcome) = await session.next() { outcomes.append(outcome) }
+        #expect(outcomes == [.moved, .skipped(.itemChanged), .skipped(.itemChanged)])
+        #expect(fixture.exists("file-history/\(conversationID)/checkpoint"))
+    }
+
     @Test func codexLockIsCheckedDuringPlanningAndBeforeMove() async throws {
         let fixture = try ConversationFixture(.codex)
         let plan = await fixture.plan()

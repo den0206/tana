@@ -915,6 +915,7 @@ Agent内の履歴一覧から完全に除去されることや、すべての関
 Permanent Delete API、rule定義のないdirectoryの移動、アプリ内UndoはMVPでは提供しない。
 
 複数件の移動はtransactionではなく、sessionの関連fileが一部だけ移動される場合がある。
+移動の直前検証でunitが1件でもSkippedになったら、同じ単位の残りのunitも移動せずSkippedにする。会話本体を残したまま関連fileだけを動かさない。
 Trash操作で失敗したら新しいitemの開始を停止し、結果を次に分ける。
 
 ```text
