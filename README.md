@@ -7,7 +7,7 @@
 
 **English** | [日本語](README_JP.md)
 
-Inspect and clean up local Claude Code / Codex data on macOS. Review storage usage and conversations, move eligible items to Trash, and restore recently moved items.
+Inspect and clean up local Claude Code / Codex / Cursor data on macOS. Review storage usage and conversations, move eligible items to Trash, and restore recently moved items.
 
 <p align="center">
   <img src="media/tana-demo.gif" width="720" alt="tana demo">
