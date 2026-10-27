@@ -152,6 +152,29 @@ private final class TranscriptTree {
     }
 }
 
+@Suite struct SessionLimitTests {
+    private func transcript(_ agent: AgentID, _ id: String) -> Artifact {
+        Artifact(
+            agent: agent, rootID: UUID(), url: URL(fileURLWithPath: "/synthetic/\(id).jsonl"), relativePath: "projects/p/\(id).jsonl",
+            classification: .init(category: .session, safety: .review, ruleID: "claude.session.v1", groupKey: id, reason: "Synthetic"),
+            activity: .notApplicable, sizeBytes: 1, modifiedAt: nil, fingerprint: nil)
+    }
+
+    @Test func eachAgentHasItsOwnConversationLimit() {
+        var results = ScanResultStore()
+        results.add((0...ResourceLimits.maxSessions).map { _ in transcript(.claudeCode, UUID().uuidString.lowercased()) })
+        results.add([transcript(.codex, UUID().uuidString.lowercased())])
+        #expect(results.sessions(agent: .claudeCode).count == ResourceLimits.maxSessions)
+        #expect(results.omittedSessionCount(agent: .claudeCode) == 1)
+        #expect(results.sessions(agent: .codex).count == 1)
+
+        // Rescanning another agent keeps this agent's notice.
+        results.removeAll(agents: [.codex])
+        #expect(results.omittedSessionCount(agent: .claudeCode) == 1)
+        #expect(results.omittedSessionCount == 1)
+    }
+}
+
 @Suite struct SessionSearchTests {
     @Test func conversationSearchMatchesEveryWordInTitleOrProject() {
         var results = ScanResultStore()

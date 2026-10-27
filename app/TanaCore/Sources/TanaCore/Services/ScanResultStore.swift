@@ -66,8 +66,10 @@ public struct ScanResultStore: Sendable {
     private var sessionFileTotals: [ScanTotalKey: ScanTotal] = [:]
     /// Real path of each project, learned from any transcript that records it.
     private var projectPaths: [String: String] = [:]
-    /// Conversations left out of `sessions` after it reached `ResourceLimits.maxSessions`.
-    public private(set) var omittedSessionCount = 0
+    /// Conversations kept in `sessions` for each agent, bounded by `ResourceLimits.maxSessions`.
+    private var sessionCounts: [AgentID: Int] = [:]
+    /// Conversations left out of `sessions` after their agent reached `ResourceLimits.maxSessions`.
+    private var omittedSessions: [AgentID: Int] = [:]
     private let maxItemsPerGroup: Int
 
     public init(maxItemsPerGroup: Int = ResourceLimits.standard.maxResultItemsPerGroup) {
@@ -124,10 +126,11 @@ public struct ScanResultStore: Sendable {
         guard Self.isSessionFile(artifact), let id = classification.groupKey else { return false }
         let key = "\(artifact.rootID.uuidString)/\(id)"
         if sessions[key] == nil {
-            guard sessions.count < ResourceLimits.maxSessions else {
-                if classification.isConversation { omittedSessionCount += 1 }
+            guard sessionCounts[artifact.agent, default: 0] < ResourceLimits.maxSessions else {
+                if classification.isConversation { omittedSessions[artifact.agent, default: 0] += 1 }
                 return false
             }
+            sessionCounts[artifact.agent, default: 0] += 1
             sessions[key] = SessionSummary(rootID: artifact.rootID, agent: artifact.agent, sessionID: id)
         }
         let kind = AgentProviders.all[artifact.agent]?.sessionPart(components: artifact.relativePath.split(separator: "/").map(String.init)) ?? .other
@@ -150,6 +153,11 @@ public struct ScanResultStore: Sendable {
         return true
     }
 
+    public func omittedSessionCount(agent: AgentID) -> Int { omittedSessions[agent] ?? 0 }
+
+    /// All agents together, for the Overview.
+    public var omittedSessionCount: Int { omittedSessions.values.reduce(0, +) }
+
     public func sessions(agent: AgentID) -> [SessionSummary] {
         sessions.values.filter { $0.agent == agent }
     }
@@ -167,7 +175,8 @@ public struct ScanResultStore: Sendable {
         sessions = sessions.filter { !agents.contains($0.value.agent) }
         sessionFileTotals = sessionFileTotals.filter { !agents.contains($0.key.agent) }
         projectPaths = projectPaths.filter { key, _ in !agents.contains { key.hasPrefix($0.rawValue + "/") } }
-        omittedSessionCount = 0
+        sessionCounts = sessionCounts.filter { !agents.contains($0.key) }
+        omittedSessions = omittedSessions.filter { !agents.contains($0.key) }
         if totals.isEmpty { heatMap = HeatMapData() }
     }
 
