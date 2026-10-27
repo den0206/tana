@@ -693,6 +693,16 @@
         }
       }
     },
+    "Access could not be saved. Check that the disk has free space.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセス許可を保存できませんでした。ディスクの空き容量を確認してください。"
+          }
+        }
+      }
+    },
     "Access was denied. Select the folder again.": {
       "localizations": {
         "ja": {
