@@ -11,6 +11,7 @@ enum BookmarkError: Error {
     case stale
     case unresolvable
     case accessDenied
+    case saveFailed
     case invalid(RootValidationError)
     case notAgentFolder(expected: AgentID, looksLike: AgentID?)
 
@@ -20,6 +21,7 @@ enum BookmarkError: Error {
         case .stale: String(localized: "The folder moved or changed. Select it again.")
         case .unresolvable: String(localized: "The folder can no longer be found. Select it again.")
         case .accessDenied: String(localized: "Access was denied. Select the folder again.")
+        case .saveFailed: String(localized: "Access could not be saved. Check that the disk has free space.")
         case .invalid(.overlapsExistingRoot): String(localized: "This folder is the same as, inside, or contains a folder already added.")
         case .invalid(.tooManyRoots): String(localized: "Too many folders are registered.")
         case .invalid(.symbolicLink): String(localized: "Select the real folder, not a symbolic link.")
@@ -109,7 +111,7 @@ struct BookmarkStore {
                 at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(roots).write(to: fileURL, options: .atomic)
         } catch {
-            throw .unresolvable
+            throw .saveFailed
         }
     }
 }

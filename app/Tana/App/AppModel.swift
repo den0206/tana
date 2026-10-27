@@ -457,8 +457,10 @@ final class AppModel {
 
     /// Puts one moved group back. Returns a message when nothing, or not everything, was restored.
     func restore(groupID: String, in batchID: UUID) -> String? {
-        guard !isScanning, cleanup == nil, let index = restoreBatches.firstIndex(where: { $0.id == batchID })
-        else { return String(localized: "Wait for the current scan or cleanup to finish.") }
+        guard !isScanning, cleanup == nil else { return String(localized: "Wait for the current scan or cleanup to finish.") }
+        guard let index = restoreBatches.firstIndex(where: { $0.id == batchID }) else {
+            return String(localized: "This item is no longer in the restore record.")
+        }
         let batch = restoreBatches[index]
         let items = batch.items.filter { $0.groupID == groupID }
         guard !items.isEmpty else { return String(localized: "This item is no longer in the restore record.") }
