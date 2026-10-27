@@ -344,6 +344,10 @@ public actor CleanupSession {
             }
         }
         if case .failed = outcome { stopped = true }
+        // A conversation must not lose its related files while its transcript stays (design §20).
+        if case .skipped(let reason) = outcome {
+            queue = queue.map { ($0.unit, $0.groupID, $0.preset ?? .skipped(reason)) }
+        }
         return .result(unitID: unit.id, outcome: outcome)
     }
 
