@@ -12,7 +12,7 @@ public enum ActivityProbe {
     /// Queries advisory lock state with `F_GETLK`. Never acquires a lock, so it cannot
     /// block the agent. On macOS this also reports `flock` locks.
     public static func lockState(path: String) -> LockState {
-        let fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        let fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         guard fd >= 0 else { return errno == ENOENT ? .absent : .unavailable }
         defer { close(fd) }
 
