@@ -346,4 +346,26 @@ private final class ConversationFixture: @unchecked Sendable {
         store.clear()
         #expect(store.load().isEmpty)
     }
+
+    @Test func storeDropsOldestBatchesBeyondItsByteLimit() throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "tana-restore-\(UUID())/restore.json")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let store = RestoreStore(fileURL: file)
+        let now = Date()
+        let path = String(repeating: "a", count: 1_000)
+        let items = (0..<100).map {
+            TrashedItem(groupID: "g\($0)", rootID: UUID(), relativePath: path, trashPath: "/t/\(path)", sizeBytes: 1)
+        }
+        // About 200KiB each, so 20 batches exceed 1MiB.
+        let batches = (0..<20).map {
+            RestoreBatch(date: now.addingTimeInterval(-Double($0) * 60), agent: .codex, items: items)
+        }
+        try store.save(batches)
+
+        let size = try #require(try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int)
+        #expect(size <= RestoreStore.maxBytes)
+        let loaded = store.load(now: now)
+        #expect(!loaded.isEmpty && loaded.count < batches.count)
+        #expect(loaded.first?.date == batches[0].date)
+    }
 }
