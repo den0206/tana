@@ -7,7 +7,7 @@
 
 [English](README.md) | **日本語**
 
-Claude Code / Codex がMacに保存するデータを調査・整理するアプリです。ストレージ使用量や会話を確認し、整理対象をゴミ箱へ移動できます。最近移動した項目はアプリから復元できます。
+Claude Code / Codex / Cursor がMacに保存するデータを調査・整理するアプリです。ストレージ使用量や会話を確認し、整理対象をゴミ箱へ移動できます。最近移動した項目はアプリから復元できます。
 
 <p align="center">
   <img src="media/tana-demo.gif" width="720" alt="tanaの操作デモ">
