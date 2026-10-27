@@ -166,6 +166,23 @@ ad-hoc署名・App Sandbox有効のbuildで `Tana --scan-probe [N]` を実行し
 - 会話の閲覧（Load to End、最大200ページ）: 画面に出ない記録だけの194MBのJSONLを読むと、peak RSSが38MBから439MBに増えた。ページの読み取りがTask単位のpoolに溜まっていたため、`TranscriptReader.page` をページごとのpoolで囲み、42MBに抑えた（Coreの一時テストで計測）。
 - Claude の会話ID一覧（`projects/` の列挙）にも、Codexと同じ件数上限とfolderごとのpoolを付けた。上限を超えたら一覧は不完全として扱い、孤立fileをSafeにしない。上限到達までの約12秒はスキャン中の表示と取消で扱う。
 
+### 2026-10-27 1件ごとのpoolとAgentごとの会話上限
+
+`ScanSession.fill` と `DirectorySnapshot.read` を1 entryごとの `autoreleasepool` に変え、会話の上限（`maxSessions`）をAgentごとに数えるようにした後、Sandbox有効のDebug buildで再計測した。
+
+| ケース | 結果 |
+|---|---|
+| 合成 100k files、Debug | 8.8秒 / 53.1MB（変更前 53.7MB） |
+| 合成 500k entries（`itemLimit` で停止）、Debug | 28.0秒 / 51.9MB（変更前 54.4MB） |
+| `ScanResultStore` に会話10,000件（1 Agent）、Coreの一時テスト | +24MB |
+| 同上、3 Agent × 10,000件 | +81MB（peak 約118MB） |
+
+所見:
+
+- 1件ごとのpoolでScanのpeak RSSは増えず、500k件では約2.5MB下がった。秒数は合成treeの作成直後でcacheの状態が違うため、変更前と比べない。
+- 会話の上限をAgentごとにしたので、3 Agentすべてが上限に達すると会話の要約だけで約81MBになる。1 Agentだけの場合は今までと同じ。
+- 一時テストは計測後に削除した。
+
 ## 5. Sandbox (partial)
 
 `app/Tana` を App Sandbox の entitlement（`app-sandbox` / `files.user-selected.read-write` / `files.bookmarks.app-scope`）付きで ad-hoc 署名の Debug build にし、`Tana --sandbox-probe` で確認した。

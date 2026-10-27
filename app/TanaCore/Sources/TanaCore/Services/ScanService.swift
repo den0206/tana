@@ -77,7 +77,7 @@ public actor ScanSession {
                 current = nil
                 break
             }
-            let exhausted = autoreleasepool { fill(&artifacts) }
+            let exhausted = fill(&artifacts)
             if exhausted { current = nil }
             if Task.isCancelled { return finish(.cancelled) }
         }
@@ -130,9 +130,14 @@ public actor ScanSession {
             cursor.errors.count = 0
         }
         while artifacts.count < limits.maxBatchSize, scannedItems < limits.maxScannedItems {
-            guard let url = cursor.enumerator.nextObject() as? URL else { return true }
-            scannedItems += 1
-            if let artifact = makeArtifact(url, cursor: cursor) { artifacts.append(artifact) }
+            // One pool per entry: enumerator URLs and resource values are autoreleased.
+            let exhausted: Bool = autoreleasepool {
+                guard let url = cursor.enumerator.nextObject() as? URL else { return true }
+                scannedItems += 1
+                if let artifact = makeArtifact(url, cursor: cursor) { artifacts.append(artifact) }
+                return false
+            }
+            if exhausted { return true }
         }
         return false
     }
