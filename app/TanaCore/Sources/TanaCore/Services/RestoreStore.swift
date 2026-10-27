@@ -52,10 +52,11 @@ public struct RestoreBatch: Codable, Sendable, Identifiable {
     }
 }
 
-/// Bounded record of recent moves: the newest 20 runs, each kept for 30 days.
+/// Bounded record of recent moves: the newest 20 runs, each kept for 30 days, within 1MiB.
 public struct RestoreStore: Sendable {
     public static let maxBatches = 20
     public static let maxAge: TimeInterval = 30 * 86_400
+    public static let maxBytes = 1024 * 1024
 
     let fileURL: URL
 
@@ -64,7 +65,7 @@ public struct RestoreStore: Sendable {
     }
 
     public func load(now: Date = Date()) -> [RestoreBatch] {
-        guard let data = try? Data(contentsOf: fileURL),
+        guard let data = try? Data(contentsOf: fileURL), data.count <= Self.maxBytes,
             let batches = try? JSONDecoder().decode([RestoreBatch].self, from: data)
         else { return [] }
         return Array(
@@ -72,10 +73,18 @@ public struct RestoreStore: Sendable {
                 .sorted { $0.date > $1.date }.prefix(Self.maxBatches))
     }
 
+    /// The oldest runs are left out when the record would exceed `maxBytes`; their items stay in
+    /// the Trash and can be put back from Finder (design §20).
     public func save(_ batches: [RestoreBatch]) throws {
+        var batches = batches.sorted { $0.date > $1.date }
+        var data = try JSONEncoder().encode(batches)
+        while data.count > Self.maxBytes, !batches.isEmpty {
+            batches.removeLast()
+            data = try JSONEncoder().encode(batches)
+        }
         try FileManager.default.createDirectory(
             at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(batches).write(to: fileURL, options: .atomic)
+        try data.write(to: fileURL, options: .atomic)
     }
 
     public func clear() {
