@@ -1,0 +1,5 @@
+• Inspect and clean up Cursor data.
+• Optionally scan automatically when tana opens (off by default).
+• When a conversation cannot move, its related files stay with it.
+• Better conversation lists and memory use when you have many conversations.
+• Clearer error messages.

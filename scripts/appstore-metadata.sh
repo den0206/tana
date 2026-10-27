@@ -26,9 +26,9 @@ $PULL || for locale in "${LOCALES[@]}"; do
   python3 - "$DIR/$locale" <<'PY'
 import pathlib, sys
 d = pathlib.Path(sys.argv[1])
-limits = {'name.txt': 30, 'subtitle.txt': 30, 'promotional_text.txt': 170, 'description.txt': 4000}
+limits = {'name.txt': 30, 'subtitle.txt': 30, 'promotional_text.txt': 170, 'description.txt': 4000, 'whats_new.txt': 4000}
 for name, limit in limits.items():
-    if len((d / name).read_text().strip()) > limit:
+    if (d / name).exists() and len((d / name).read_text().strip()) > limit:
         raise SystemExit(f'{d.name}/{name} exceeds {limit} characters')
 if len((d / 'keywords.txt').read_text().strip().encode()) > 100:
     raise SystemExit(f'{d.name}/keywords.txt exceeds 100 bytes')
@@ -97,7 +97,7 @@ if $PULL; then
   INFO="$(asc GET "/appInfos/$APP_INFO_ID?include=primaryCategory,secondaryCategory")"
   save "$DIR/primary_category.txt" .data.relationships.primaryCategory.data.id "$INFO"
   save "$DIR/secondary_category.txt" .data.relationships.secondaryCategory.data.id "$INFO"
-  asc GET "/appInfos/$APP_INFO_ID/ageRatingDeclaration" | jq --sort-keys '.data.attributes | with_entries(select(.value != null))' \
+  asc GET "/appInfos/$APP_INFO_ID/ageRatingDeclaration" | jq --sort-keys '.data.attributes | del(.ageRatingOverride) | with_entries(select(.value != null))' \
     > "$DIR/age_rating.json"
   save "$DIR/copyright.txt" .data.attributes.copyright "$(asc GET "/appStoreVersions/$VERSION_ID")"
   save "$DIR/review_notes.txt" .data.attributes.notes "$(asc GET "/appStoreVersions/$VERSION_ID/appStoreReviewDetail")"
@@ -114,6 +114,7 @@ if $PULL; then
     save "$d/promotional_text.txt" .attributes.promotionalText "$item"
     save "$d/marketing_url.txt" .attributes.marketingUrl "$item"
     save "$d/support_url.txt" .attributes.supportUrl "$item"
+    save "$d/whats_new.txt" .attributes.whatsNew "$item"
     echo "pulled [$(basename "$d")]"
   done < <(asc GET "/appStoreVersions/$VERSION_ID/appStoreVersionLocalizations" | jq -c '.data[]')
   echo "Pulled $VERSION into appstore/. Review with git diff."
@@ -158,7 +159,9 @@ for locale in "${LOCALES[@]}"; do
   upsert appStoreVersionLocalizations "$id" "$(jq -n --argjson d "$(text "$d/description.txt")" \
     --argjson k "$(text "$d/keywords.txt")" --argjson p "$(text "$d/promotional_text.txt")" \
     --argjson m "$(text "$d/marketing_url.txt")" --argjson s "$(text "$d/support_url.txt")" \
-    '{description: $d, keywords: $k, promotionalText: $p, marketingUrl: $m, supportUrl: $s}')" appStoreVersion "$VERSION_ID" "$locale"
+    --argjson w "$([[ -s "$d/whats_new.txt" ]] && text "$d/whats_new.txt" || echo null)" \
+    '{description: $d, keywords: $k, promotionalText: $p, marketingUrl: $m, supportUrl: $s}
+      + if $w then {whatsNew: $w} else {} end')" appStoreVersion "$VERSION_ID" "$locale"
   echo "version text [$locale]"
 done
 
