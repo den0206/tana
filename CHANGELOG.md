@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Added
+
+- Inspect and clean up Cursor data in `~/.cursor`, with `~/Library/Application Support/Cursor` as an optional second folder.
+- Option to scan every granted agent when tana opens, beside Scan All Agents and in the app menu. Off by default.
+
+### Fixed
+
+- When a conversation's transcript cannot move, its related files stay with it.
+- A special file in place of a Codex lock file no longer stops the scan.
+- Each agent has its own conversation list limit, so one agent with many conversations no longer hides the others.
+- Messages now say when folder access could not be saved, and when an item is no longer in the restore record.
+
+### Changed
+
+- The restore record is kept within 1 MiB. The oldest cleanups are dropped first; their items stay in the Trash.
+- Scans release memory after each item.
+
 ## [0.1.1] - 2026-10-18
 
 ### Fixed
