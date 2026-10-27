@@ -26,6 +26,7 @@ description: tana の変更をマージ前にレビューし、design.mdとの�
 ## 検証と報告
 
 変更に必要な既存build / test / 文書検証を実行する。Gitがあれば `git diff --check` も行う。
+ユーザーに見える変更があるのに `CHANGELOG.md` の `[Unreleased]` に記載がなければ要修正とする（`python3 scripts/release-changelog.py notes` で確認できる）。
 文書・Skillだけなら参照・手順・形式の整合を確認し、アプリbuildを要求しない。
 filesystem / Trash / Agent照会はsynthetic dataと隔離した保存先で検証し、実ユーザーsessionで破壊的な試行をしない。
 署名済みSandbox実機確認が必要な事項をunit test合格だけで検証済みとしない。

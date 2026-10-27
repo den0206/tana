@@ -36,4 +36,5 @@ tana は他のAgentの肥大化したデータを扱うアプリなので、tana
   - それ以外: Core の一時テストで `getrusage(RUSAGE_SELF).ru_maxrss` を比べる。並列実行で値が揺れるので、測ったら一時テストは消し、結果を `docs/FEASIBILITY.md` §4 に記録する。
 - 繰り返しScanしてもRSSが増え続けないこと（design §3.2-10）。
 - `swift test`（`app/TanaCore`）と `python3 scripts/check-localizations.py` が通ること。
+- ユーザーに見える変更は `CHANGELOG.md` の `[Unreleased]` に英語で書き、同じcommitに含める。空のままではrelease workflowが止まる。
 - マージ前のレビューは `.claude/skills/review-for-merge` に従う。
