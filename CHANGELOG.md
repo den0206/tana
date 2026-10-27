@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-10-27
+
 ### Added
 
 - Inspect and clean up Cursor data in `~/.cursor`, with `~/Library/Application Support/Cursor` as an optional second folder.
