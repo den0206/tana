@@ -4,6 +4,7 @@ SEE WHAT TAKES UP SPACE
 • View storage by agent and category, and its daily distribution in a heat map.
 • Preview conversations and related file details before choosing what to clean up.
 • When limits or errors leave a scan incomplete, tana shows the scope of the results.
+• Optionally scan automatically when tana opens (off by default).
 
 REVIEW BEFORE MOVING TO THE TRASH
 • Items are checked again right before they move. In-use items and protected settings, credentials, and databases are never moved.
@@ -20,4 +21,5 @@ PROCESSED ON YOUR MAC
 
 Sizes shown are logical file sizes. Moving items to the Trash does not necessarily free the same amount of disk space. Back up important data before cleanup.
 
+Supported agents: Claude Code, Codex, and Cursor
 Languages: English and Japanese

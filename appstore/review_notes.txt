@@ -1,12 +1,12 @@
 No account or sign-in is required.
 
-tana inspects data that Claude Code (~/.claude) and Codex (~/.codex) store on the Mac. The app is sandboxed and only reads folders that the user selects in a standard Open panel. Selection is stored as a security-scoped bookmark.
+tana inspects data that Claude Code (~/.claude), Codex (~/.codex), and Cursor (~/.cursor) store on the Mac. The app is sandboxed and only reads folders that the user selects in a standard Open panel. Selection is stored as a security-scoped bookmark.
 
 How to grant folder access
 1. Launch tana. The onboarding window opens. Click "Get started".
 2. On "Add the agents you use", click "Select Folder…" next to Claude Code.
 3. The Open panel opens at your home folder with hidden files shown. Select the ".claude" folder and click "Grant Access". The row shows "Access granted".
-   (If you have Codex, repeat for ".codex".)
+   (If you have Codex or Cursor, repeat for ".codex" or ".cursor".)
 4. Click "Next", then "Start first scan".
 Folder access can be changed later from Overview (Command-,). The onboarding can be reopened from the sidebar.
 
@@ -18,9 +18,10 @@ If Claude Code is not installed, create sample data in Terminal before step 2:
   touch -t 202601010000 ~/.claude/projects/-Users-sample-project/$ID.jsonl ~/.claude/cache/sample.bin
 
 What to try
-- Overview: storage by agent and category; Heat Map in the sidebar.
+- Overview: storage by agent and category; HeatMap in the sidebar.
+- Overview: "Scan at launch" beside "Scan All Agents" scans the granted folders when tana opens. It is off by default.
 - Claude Code: open the sample conversation to preview it.
 - Select items and move them to the Trash after the confirmation sheet.
-- Recently Moved: restore the moved items to their original location.
+- Recently moved: restore the moved items to their original location.
 
 Nothing is sent over the network. Help menu links open the support and privacy pages in the browser.
