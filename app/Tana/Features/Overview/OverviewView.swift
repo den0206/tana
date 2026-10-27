@@ -48,6 +48,7 @@ struct OverviewView: View {
 
 private struct ScanStatusRow: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(AppModel.scanOnLaunchKey) private var scanOnLaunch = false
     let completion: ScanCompletion
 
     var body: some View {
@@ -64,6 +65,9 @@ private struct ScanStatusRow: View {
                 Text(status.text).fontWeight(.semibold).foregroundStyle(status.ink)
                 Text(status.detail).foregroundStyle(Palette.muted).lineLimit(1)
                 Spacer()
+                Toggle("Scan at launch", isOn: $scanOnLaunch)
+                    .toggleStyle(.checkbox)
+                    .help(String(localized: "Scans every agent with a granted folder when tana opens."))
                 Button("Scan All Agents", systemImage: "arrow.clockwise") { model.startScan() }
                     .buttonStyle(SweepButtonStyle())
                     .disabled(model.grantedRoots.isEmpty || model.cleanup != nil)

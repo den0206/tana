@@ -2481,6 +2481,16 @@
         }
       }
     },
+    "Scan at launch": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起動時にScan"
+          }
+        }
+      }
+    },
     "Scan cancelled": {
       "localizations": {
         "ja": {
@@ -2577,6 +2587,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "スキャン中… 部分集計"
+          }
+        }
+      }
+    },
+    "Scans every agent with a granted folder when tana opens.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tanaを開いた時に、フォルダを許可したすべてのAgentをScanします。"
           }
         }
       }

@@ -21,7 +21,7 @@ tana は他のAgentの肥大化したデータを扱うアプリなので、tana
   - `Roots/roots.json`: bookmark。最大 `maxAuthorizedRoots` 件
   - `Tana/restore.json`: 復元記録。pathのみ、直近20回・30日・1MiB
   - `History/cleanup-history.json`: 集計のみ。直近100件・256KiB
-  - `UserDefaults` の `onboardingCompleted`
+  - `UserDefaults` の `onboardingCompleted`・`scanOnLaunch`（真偽値のみ）
 - 本文・題名・project名・credentialは、ディスク・ログ・診断のどこにも書かない。cache・ログfileは作らない。
 - 一時fileは作った処理の中で、`defer` を使って必ず消す。
 

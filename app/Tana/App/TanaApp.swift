@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct TanaApp: App {
     @State private var model: AppModel
+    @AppStorage(AppModel.scanOnLaunchKey) private var scanOnLaunch = false
 
     init() {
         #if DEBUG
@@ -39,6 +40,7 @@ struct TanaApp: App {
             CommandGroup(replacing: .appSettings) {
                 Button("Folder Settings…") { model.showFolders() }
                     .keyboardShortcut(",", modifiers: .command)
+                Toggle("Scan at launch", isOn: $scanOnLaunch)
             }
             CommandGroup(replacing: .help) {
                 Link("tana Support", destination: websiteURL("support.html"))
