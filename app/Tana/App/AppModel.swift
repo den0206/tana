@@ -108,7 +108,11 @@ final class AppModel {
         if !roots.isEmpty { UserDefaults.standard.set(true, forKey: "onboardingCompleted") }
         onboarding = OnboardingState(
             completed: UserDefaults.standard.bool(forKey: "onboardingCompleted"), hasSavedFolders: !roots.isEmpty)
+        // Off by default. Only granted roots are scanned, so agents without a folder are skipped.
+        if onboarding.step == nil, UserDefaults.standard.bool(forKey: AppModel.scanOnLaunchKey) { startScan() }
     }
+
+    static let scanOnLaunchKey = "scanOnLaunch"
 
     func showOnboarding() {
         guard !isScanning, cleanup == nil else { return }

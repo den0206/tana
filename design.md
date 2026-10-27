@@ -110,6 +110,7 @@ Rustは将来、
 8. 大容量ファイルをApp Supportへ複製しない。
 9. Scan時に対象ファイルを丸ごとcacheしない。
 10. 永続ストレージ増加量をテストする。
+11. 設定は `UserDefaults` の真偽値だけを保存する: `onboardingCompleted`、`scanOnLaunch`（起動時の自動Scan、既定はOff）。pathや結果は保存しない。
 
 保存可能:
 
