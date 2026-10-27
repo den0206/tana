@@ -467,7 +467,7 @@ enum DirectorySnapshot {
         var entries = ["": top]
         var bytes = 256
         let base = url.standardizedFileURL.pathComponents.count
-        while let child = enumerator.nextObject() as? URL {
+        while let child = autoreleasepool(invoking: { enumerator.nextObject() as? URL }) {
             let relative = child.standardizedFileURL.pathComponents.dropFirst(base).joined(separator: "/")
             let entryBytes = 256 + 2 * relative.utf8.count
             guard entries.count < maxEntries, entryBytes <= maxBytes - bytes,
